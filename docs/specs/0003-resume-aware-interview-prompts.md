@@ -1,6 +1,6 @@
 # 0003 Résumé-aware interviewers (Vapi prompt changes)
 
-Status: proposed 29 Oct 2026, waiting for the owner's OK (AGENTS.md: squad prompts change only after confirmation).
+Status: applied 29 Oct 2026 after the owner's OK. Live in Vapi; conditions are written as `{% if resume_brief and resume_brief != "" %}` so a missing variable also reads as before.
 
 ## Why
 
@@ -61,7 +61,7 @@ Round times, question counts, tone, closing and time-management rules, the tools
 
 ## Rollout
 
-1. Backup of all three assistants as they are now: kept outside git (taken 29 Oct 2026 before any change).
+1. Backup of all three assistants before the change: `/home/yzi/backups/vapi-assistants-before-0003-20261029.json` on YZIVPS (outside git).
 2. Apply the three edits through the Vapi API (`PATCH /assistant/{id}`, `model.messages` only).
-3. One full test interview with an experienced résumé and one with a fresher résumé.
+3. One full test interview with an experienced résumé and one with a fresher résumé (still to do).
 4. Rollback: PATCH the backed-up `model` back.
