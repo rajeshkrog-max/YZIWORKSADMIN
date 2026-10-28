@@ -51,7 +51,18 @@ export async function buildMockReportFromSession(session) {
 // — to check that missing data hides instead of showing empty.
 export function buildMockReport({ route = 'student', firstName = 'Priya', variant = null } = {}) {
   let transcripts = SAMPLE_TRANSCRIPTS
-  let llmJson = SAMPLE_LLM_OUTPUT
+  // Level, growth kinds and a résumé link, so the preview shows every section.
+  let llmJson = {
+    ...SAMPLE_LLM_OUTPUT,
+    candidateLevel: 'fresher',
+    growth: SAMPLE_LLM_OUTPUT.growth.map((g, i) => ({ ...g, kind: ['more_specific', 'not_shown', 'gap'][i % 3] })),
+    resumeLinks: [
+      {
+        resumeFact: 'built a mapping table so totals matched',
+        tip: 'When you were asked about a problem you solved, this was a ready example: the issue, your fix and the result.',
+      },
+    ],
+  }
 
   if (variant === 'gaps') {
     transcripts = { ...transcripts, final: transcripts.final.filter((t) => t.start < 62) }
@@ -70,6 +81,7 @@ export function buildMockReport({ route = 'student', firstName = 'Priya', varian
     chosenOffer: SAMPLE_OFFER,
     firstName,
     interviewDate: new Date().toISOString().slice(0, 10),
+    resumeText: SAMPLE_RESUME_TEXT,
   })
   return report
 }

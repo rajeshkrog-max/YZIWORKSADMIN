@@ -20,7 +20,7 @@ export const RESUME_PROFILE_PROPERTIES = {
 // Added to the résumé check's prompt, in the "If it IS a résumé" list.
 export const RESUME_PROFILE_INSTRUCTIONS = `  - level: "fresher" (student, recent graduate, or under 1 year of paid work), "early" (1–3 years of paid work) or "experienced" (more than 3 years). Count internships as under a year unless they add up to more.
   - yearsExperience: total years of paid work as a number (e.g. 0, 1.5, 6), or null if the résumé does not say
-  - brief: 2–3 plain sentences an interviewer can rely on: latest role and employer type, the main tools or skills they actually used, and one or two real projects or results. Only facts that are in the text; no praise, no guesses, no contact details.`
+  - brief: 2–3 plain sentences an interviewer can rely on: latest role and employer type, the main tools or skills they actually used, and one or two real projects or results. Only facts that are in the text; no praise, no guesses, no contact details. Write it without the person's name and without he/she/they, in note form (e.g. "Senior support specialist at a B2B SaaS company since 2019. Runs the Zendesk queue…").`
 
 // Résumé check output → the stored profile ({ level, yearsExperience, brief }), or null fields when absent.
 export function resumeProfile(check) {
