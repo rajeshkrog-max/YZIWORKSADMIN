@@ -269,7 +269,7 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
     { size: 9, color: MUTED },
   )
   text(
-    "How Sera scores: each answer is rated 1–5 per skill against a written rubric for an entry-level candidate; the scores are then computed in code. Below 50 Needs work, 50–69 Getting there, 70+ Ready. Expected levels are YZI's own targets.",
+    "How Sera scores: each answer is rated 1–5 per skill against a written rubric for an entry-level candidate; the scores are then computed in code. A 3 (a clear, relevant answer for a fresher) is 60. Below 45 Needs work, 45–64 Getting there, 65+ Ready. Expected levels are YZI's own targets.",
     { size: 8, color: MUTED, lead: 1.4 },
   )
 

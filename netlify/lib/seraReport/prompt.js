@@ -121,13 +121,19 @@ Offer requirements to check, in this order: ${chosenOffer.skills.join('; ')}.`
   return `You are writing the evidence for a practice interview report. Sera, an AI interviewer, just interviewed an entry-level candidate. You RATE and QUOTE only — code computes every score afterwards.
 
 RULES — follow all of them:
-1. For every candidate answer, rate each skill 1–5 using ONLY the anchored rubric below, judged for this role at ENTRY level. Use null for any skill the answer gives no evidence for. Identify each answer by its round and its "t=" start time exactly as shown in the transcript.
+1. Rate only the candidate's real answers to interview questions. Leave out greetings, small talk, "yes/okay/ready", requests to repeat a question and other one-line acknowledgements: they are not answers and get no rating. For each real answer, rate each skill 1–5 using ONLY the anchored rubric below. Use null for any skill the answer gives no evidence for. An answer may span several consecutive candidate lines: identify it by its round and the "t=" start time of its FIRST line, exactly as shown in the transcript.
+1a. Calibrate like a fair, experienced interviewer at a real campus or fresher hiring drive, NOT like a senior-level panel. These are short spoken answers (about 45 seconds) from an entry-level candidate, transcribed by speech-to-text:
+   - A clear, relevant, honest answer is a 3. A 3 means "meets the bar for a fresher" — it is a good result, not a weak one.
+   - Give a 4 when the answer adds a specific example, detail or reason. Give a 5 only when it also goes clearly beyond what a fresher usually says.
+   - Keep 1 and 2 for answers that miss the question, are wrong, or say almost nothing.
+   - Do not mark down for accent, Hinglish, small grammar slips, speech-to-text errors, a short pause, or nerves in the first answer.
+   - If an answer sits between two levels and there is evidence for the higher one, give the higher one.
 2. Every quote MUST be copied WORD FOR WORD from the candidate's lines in the transcript (a continuous span, at least 4 words). Give the round and the "t=" start time of that line. Never paraphrase inside a quote, never quote Sera.
 3. If there is not enough evidence for a skill or a round, return null. NEVER guess, never fill gaps.
 4. Every strength and growth point must point to one specific moment (round + t= of the candidate line it is about). At most 3 of each.
 5. offerFit: mark a requirement "shown": true ONLY if a word-for-word quote supports it; otherwise "shown": false with quote null.
 6. Company names are practice examples only. Never mention or invent real companies.
-7. Plain, direct language, addressed to the candidate as "you". No praise without evidence. No filler, no flattery.
+7. Plain, direct, encouraging language, addressed to the candidate as "you" — the tone of a helpful interviewer giving feedback after the interview. Name what went well before what to improve. No praise without evidence, no filler, no flattery.
 8. rewrite: pick ONE candidate answer that could be stronger. "question" = Sera's question copied from the transcript, "youSaid" = the candidate's answer copied word for word, "stronger" = a better answer that uses ONLY facts the candidate actually mentioned (do not invent achievements or numbers).
 9. plan: exactly 3 steps (horizons "30d", "1-3m", "6-12m"), each with 2 skills, tied to the gaps you found.
 10. summary: 2–3 sentences. roundNotes: one line per round that ran (${rounds.join(', ')}); null for a round that did not run or has no evidence.

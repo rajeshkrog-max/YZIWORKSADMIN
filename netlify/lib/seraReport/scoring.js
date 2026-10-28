@@ -5,16 +5,23 @@ import { bandFor, ratingToScore } from '../../../src/config/seraRubric.js'
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null)
 const valid = (r) => Number.isInteger(r) && r >= 1 && r <= 5
 
+// With `trimFrom` values or more, leave out the single best and worst (one
+// stumble or one lucky answer doesn't decide the score, as on a panel).
+const trimmedMean = (xs, trimFrom) => {
+  if (!trimFrom || xs.length < trimFrom) return mean(xs)
+  return mean([...xs].sort((a, b) => a - b).slice(1, -1))
+}
+
 // ratings: [{ round, timestamp, ratings: { skillId: 1–5 | null } }] (verified answers)
 // rubricConfig: RUBRIC_CONFIG from src/config/seraRubric.js
 // → { skills: { id: 0–100 | null }, rounds: { id: 0–100 | null }, overall: 0–100 | null, band }
 export function scoreFromRatings(ratings, rubricConfig) {
-  const { skills, minRatedAnswersPerRound, minSkillsForOverall } = rubricConfig
+  const { skills, minRatedAnswersPerRound, minSkillsForOverall, trimFrom } = rubricConfig
 
   const skillScores = {}
   for (const skill of skills) {
     const values = ratings.map((a) => a.ratings?.[skill.id]).filter(valid)
-    const avg = mean(values)
+    const avg = trimmedMean(values, trimFrom)
     skillScores[skill.id] = avg === null ? null : ratingToScore(avg)
   }
 
@@ -24,7 +31,7 @@ export function scoreFromRatings(ratings, rubricConfig) {
       .filter((a) => a.round === id)
       .map((a) => mean(Object.values(a.ratings ?? {}).filter(valid)))
       .filter((v) => v !== null)
-    roundScores[id] = perAnswer.length >= minRatedAnswersPerRound ? ratingToScore(mean(perAnswer)) : null
+    roundScores[id] = perAnswer.length >= minRatedAnswersPerRound ? ratingToScore(trimmedMean(perAnswer, trimFrom)) : null
   }
 
   const scored = skills.filter((s) => skillScores[s.id] !== null)

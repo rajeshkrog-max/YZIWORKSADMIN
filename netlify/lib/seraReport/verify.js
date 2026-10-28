@@ -17,10 +17,12 @@ function findQuote(quote, transcript) {
   return { text: quote.text.trim(), round: best.round, timestamp: best.start }
 }
 
-// A "moment" must be a real candidate line (same round, start within ±3 s).
+// A "moment" must be a real candidate line (same round, start within ±3 s,
+// or a time inside that line when speech-to-text split one answer up).
+const within = (t, ts) => Math.abs(t.start - ts) <= MOMENT_TOLERANCE_SECONDS || (ts >= t.start && ts <= t.end)
 function findMoment(item, transcript) {
   const line = transcript.find(
-    (t) => t.role === 'user' && t.round === item?.round && Math.abs(t.start - item?.timestamp) <= MOMENT_TOLERANCE_SECONDS,
+    (t) => t.role === 'user' && t.round === item?.round && Number.isFinite(item?.timestamp) && within(t, item.timestamp),
   )
   return line ? { round: line.round, timestamp: line.start } : null
 }

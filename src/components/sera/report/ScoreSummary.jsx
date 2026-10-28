@@ -99,7 +99,8 @@ function ScoreSummary({ report, sections }) {
           </p>
           <p>
             The numbers are then worked out in code, not by the AI: each skill is the average of its ratings, turned into 0–100,
-            and your overall score is a weighted average of the skills. Below 50 is "Needs work", 50–69 "Getting there", 70 and above "Ready".
+            and your overall score is a weighted average of the skills. A rating of 3 (a clear, relevant answer for a fresher) is 60; 5 is 100.
+            Below 45 is "Needs work", 45–64 "Getting there", 65 and above "Ready".
           </p>
           <p>
             If an answer doesn't show a skill, that skill isn't rated — it's never guessed. Every quote on this page is copied

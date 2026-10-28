@@ -87,15 +87,32 @@ test('scores are computed in code from 1–5 ratings', () => {
     { round: 'screening', timestamp: 2, ratings: { communication: 5, roleKnowledge: null, problemSolving: 3, composure: null, judgement: null } },
   ]
   const scores = scoreFromRatings(ratings, RUBRIC_CONFIG)
-  assert.equal(scores.skills.communication, 88) // mean 4.5 → (3.5 / 4) × 100 = 87.5
-  assert.equal(scores.skills.roleKnowledge, 25) // 2 → 25
-  assert.equal(scores.skills.problemSolving, 50) // 3 → 50
+  assert.equal(scores.skills.communication, 90) // mean 4.5 → 4.5 × 20
+  assert.equal(scores.skills.roleKnowledge, 40) // 2 → 40
+  assert.equal(scores.skills.problemSolving, 60) // 3 → 60
   assert.equal(scores.skills.composure, null)
-  // overall = weighted mean of the scored skills: (88×.25 + 25×.25 + 50×.2) / .7 = 54.6
-  assert.equal(scores.overall, 55)
+  // overall = weighted mean of the scored skills: (90×.25 + 40×.25 + 60×.2) / .7 = 63.6
+  assert.equal(scores.overall, 64)
   assert.equal(scores.band, 'getting_there')
-  // round: answer means (4+2+3)/3 = 3 and (5+3)/2 = 4 → 3.5 → (2.5 / 4) × 100 = 62.5
-  assert.equal(scores.rounds.screening, 63)
+  // round: answer means (4+2+3)/3 = 3 and (5+3)/2 = 4 → 3.5 → 70
+  assert.equal(scores.rounds.screening, 70)
+})
+
+test('a fresher who meets the bar (all 3s) is not marked "Needs work"; mostly 3s with some 4s is "Ready"', () => {
+  const answer = (r, t) => ({ round: 'screening', timestamp: t, ratings: { communication: r, roleKnowledge: r, problemSolving: r, composure: r, judgement: r } })
+  const allThrees = scoreFromRatings([answer(3, 1), answer(3, 2)], RUBRIC_CONFIG)
+  assert.equal(allThrees.overall, 60)
+  assert.equal(allThrees.band, 'getting_there')
+  const someFours = scoreFromRatings([answer(3, 1), answer(4, 2), answer(3, 3), answer(4, 4)], RUBRIC_CONFIG)
+  assert.equal(someFours.overall, 70) // trimmed: drops one 3 and one 4 → mean 3.5
+  assert.equal(someFours.band, 'ready')
+})
+
+test('with 4+ ratings the single best and worst are left out', () => {
+  const ratings = [1, 4, 4, 5].map((r, i) => ({ round: 'hr', timestamp: i, ratings: { communication: r } }))
+  const scores = scoreFromRatings(ratings, RUBRIC_CONFIG)
+  assert.equal(scores.skills.communication, 80) // 4, 4 left → 80 (untrimmed mean 3.5 would be 70)
+  assert.equal(scores.rounds.hr, 80)
 })
 
 test('too few scored skills → no overall score and no band', () => {
@@ -135,7 +152,7 @@ test('the DEV mock reports pass validate()', () => {
 
 test('the prompt carries the rules and the rubric', () => {
   const prompt = buildReportPrompt({ transcript: SAMPLE_TRANSCRIPT, resumeHighlights: 'Sales dashboard', route: 'student', rounds: ['screening', 'hr', 'final'], chosenOffer: SAMPLE_OFFER })
-  for (const needle of ['WORD FOR WORD', 'return null', 'NEVER guess', 'Never mention or invent real companies', 'JSON only', '5 = Crisp']) {
+  for (const needle of ['WORD FOR WORD', 'return null', 'NEVER guess', 'Never mention or invent real companies', 'JSON only', '5 = Crisp', 'A clear, relevant, honest answer is a 3', 'Leave out greetings']) {
     assert.ok(prompt.includes(needle), needle)
   }
 })

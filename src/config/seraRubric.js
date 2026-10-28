@@ -5,6 +5,10 @@
 //
 // The LLM rates each answer 1–5 per skill against these anchors; every number
 // on the report is then computed in code from those ratings.
+//
+// Calibrated like a real campus / fresher interview scorecard: a clear, relevant,
+// honest spoken answer is a 3 ("meets the bar"), a specific example or reason
+// makes it a 4. The anchors describe a ~45 s spoken answer, not an essay.
 
 export const SERA_SKILLS = [
   {
@@ -28,9 +32,9 @@ export const SERA_SKILLS = [
     anchors: {
       1: 'No working knowledge of the tools or tasks for this role.',
       2: 'Names tools or tasks but cannot say how they were used.',
-      3: 'Describes real tasks done with the tools, with basic accuracy.',
-      4: 'Explains how and why the work was done, with specific details.',
-      5: 'Explains trade-offs and alternatives; knowledge clearly beyond the basics.',
+      3: 'Describes a real task done with the tools (project, internship or coursework), with basic accuracy.',
+      4: 'Explains how the work was done, with at least one specific detail or reason.',
+      5: 'Also explains why they chose that way or an alternative; knowledge clearly beyond the basics.',
     },
   },
   {
@@ -42,8 +46,8 @@ export const SERA_SKILLS = [
       1: 'Cannot describe how they would approach a problem.',
       2: 'Jumps to an answer without steps or reasons.',
       3: 'Describes a sensible first step or a simple sequence.',
-      4: 'Breaks the problem into steps and explains the reasoning.',
-      5: 'Considers constraints and risks, and checks their own result.',
+      4: 'Gives clear steps and a reason for them.',
+      5: 'Also mentions a constraint or risk, or how they would check the result.',
     },
   },
   {
@@ -53,10 +57,10 @@ export const SERA_SKILLS = [
     expected: 60,
     anchors: {
       1: 'Freezes or cannot continue after a follow-up or a hard question.',
-      2: 'Visibly thrown; answers become much weaker under pressure.',
-      3: 'Recovers after a pause; stays on topic.',
+      2: 'Thrown for the rest of the answer; cannot get back on topic.',
+      3: 'Some nerves or pauses, but recovers and stays on topic.',
       4: 'Steady under follow-ups; takes a moment and answers well.',
-      5: 'Calm and in control throughout, including on the hardest question.',
+      5: 'Calm and in control, including on the hardest question.',
     },
   },
   {
@@ -68,17 +72,18 @@ export const SERA_SKILLS = [
       1: 'Choices described would clearly cause problems at work.',
       2: 'Reasonable intent but misses obvious priorities or people.',
       3: 'Sensible choices for simple situations.',
-      4: 'Weighs priorities and people involved; explains why.',
-      5: 'Mature judgement; anticipates consequences and communicates them.',
+      4: 'Picks a sensible priority, thinks of the people involved, and says why.',
+      5: 'Mature judgement; anticipates a consequence and says how they would handle it.',
     },
   },
 ]
 
-// Verdict bands on the overall 0–100 score (fixed thresholds).
+// Verdict bands on the overall 0–100 score (fixed thresholds). Ready ≈ an
+// average rating of 3.25 (meets the bar, with some specifics), Needs work ≈ below 2.25.
 export const SCORE_BANDS = [
   { id: 'needs_work', label: 'Needs work', min: 0 },
-  { id: 'getting_there', label: 'Getting there', min: 50 },
-  { id: 'ready', label: 'Ready', min: 70 },
+  { id: 'getting_there', label: 'Getting there', min: 45 },
+  { id: 'ready', label: 'Ready', min: 65 },
 ]
 
 export const RUBRIC_CONFIG = {
@@ -86,12 +91,14 @@ export const RUBRIC_CONFIG = {
   bands: SCORE_BANDS,
   minRatedAnswersPerRound: 2, // fewer → the round shows "Not enough to score"
   minSkillsForOverall: 3, // fewer scored skills → no overall score
-  cutShortRatio: 0.6, // a round shorter than 60% of its planned time was cut short
-  minUserWordsPerRound: 25, // fewer candidate words in a round → "Not enough to score"
+  cutShortRatio: 0.4, // a round shorter than 40% of its planned time was cut short
+  minUserWordsPerRound: 15, // fewer candidate words in a round → "Not enough to score"
+  trimFrom: 4, // with this many ratings or more, the single best and worst are left out
 }
 
-// 1–5 rating → 0–100 score.
-export const ratingToScore = (rating) => Math.round(((rating - 1) / 4) * 100)
+// 1–5 rating → 0–100 score (1 = 20, 3 = 60, 5 = 100), like a percentage on a
+// 5-point scorecard. Ratings never reach 0: a 1 still means the candidate answered.
+export const ratingToScore = (rating) => Math.round(rating * 20)
 
 export const bandFor = (score) =>
   score == null ? null : [...SCORE_BANDS].reverse().find((band) => score >= band.min)?.id ?? null
