@@ -795,6 +795,9 @@ export function useSeraInterview() {
           if (!state) return
           if (state.offersShown && roundIndexRef.current === 0) showOffers()
           if (state.round === 'final' && roundIndexRef.current === 2) enterFinal()
+          // Sonia's round is over and the server's end-call did not close the call: leave it from here.
+          // The SDK's call-end then finishes the interview as an assistant-ended call.
+          if (state.hangUp && callActiveRef.current) vapiRef.current?.stop().catch(() => {})
         }, 2000)
       },
 

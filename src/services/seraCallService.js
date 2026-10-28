@@ -42,11 +42,12 @@ export async function releaseReservation(session) {
 
 // Where is the live call? The server learns it from Vapi (the show_offers tool call, and which
 // assistant is speaking), so the page follows it even if an in-call message never arrives.
-// → { offersShown: boolean, round: 'screening' | 'hr' | 'final' | null } | null
+// hangUp: the interview is over (the server ended the call) but the call is still open, so the page leaves it.
+// → { offersShown: boolean, round: 'screening' | 'hr' | 'final' | null, hangUp: boolean } | null
 export async function fetchCallState(session) {
   const { status, data } = await postJson('/api/sera/session/get', { sessionId: session?.sessionId })
   if (status !== 200 || !data) return null
-  return { offersShown: data.offersShown === true, round: data.callRound ?? null }
+  return { offersShown: data.offersShown === true, round: data.callRound ?? null, hangUp: data.hangUp === true }
 }
 
 // Zero-LLM-cost read of the report the server generated once after the final

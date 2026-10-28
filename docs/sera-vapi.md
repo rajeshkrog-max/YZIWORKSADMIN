@@ -108,7 +108,7 @@ Sera's prompt must contain this rule, and her `handoff_to_assistant` must not fi
 - The whole squad flow works live: Sera → `show_offers` (229 s) → handoff to Vinit (251 s) → Vinit hands to Sonia (455 s) → Sonia (480 s).
 - The handoff **control message works** (`handed to Vinit via handoff`), and its `variableValues` fill Vinit's first line ("HR at LumaCart Digital"). They **persist into Sonia's** first message too.
 - Each **bot message carries `assistantName`** (and `assistantId`); user messages do not; tool results carry `name`. Roles seen: `bot`, `user`, `system`, `tool_calls`, `tool_call_result`.
-- Vapi delivers `assistant.started` and `speech-update` (status started/stopped, role assistant/user) to the browser by default, and `assistant.started` to the server URL by default.
+- Vapi delivers `assistant.started` and `speech-update` (status started/stopped, role assistant/user) to the browser by default. The server URL's default `serverMessages` include both as well (checked against the Vapi API reference on 28 Oct 2026; all three squad members use the default), which `speaking.js` relies on.
 
 ## Rounds and time (who ends what)
 
@@ -122,8 +122,11 @@ Vinit's and Sonia's prompts say *"You can't see a clock. The interview system �
 | HR 265 s, Vinit still talking | `handoff` to `sonia-final round` — **only if** Vapi's round signals have been arriving (otherwise it could restart Sonia) |
 | HR 275 s, no Vapi signals ever seen | assume Vinit handed off and start Sonia's timers |
 | Sonia starts (`assistant.started` / `conversation-update` with her `assistantName`) | the same two notes at 200 s and 240 s |
-| Sonia 260 s | `end-call`: Sonia has no end-call tool, so the server ends the call after her closing |
+| Sonia 260 s | `end-call` (Sonia should already have ended it with her `endCall` tool) |
+| 8 s after that end-call, call still open | `session/get` answers `hangUp: true` and the page leaves the call itself (27 Oct 2026: an accepted `end-call` did not end the call, which ran to the 900 s cap) |
 | Anything else | `maxDurationSeconds` 900 ends a call nothing else ended |
+
+The "time is up" note tells each interviewer exactly how to close (`roundNote(kind, round)` in `rounds.js`); a bare "time is up" had Sonia repeat her last question. The HR backstop handoff, the final `end-call` and the card-tap handoff all **wait until the current interviewer stops speaking** (`speaking.js`, from Vapi's `speech-update` messages; at most 20 s, 8 s for the card tap). A handoff sent mid-sentence has the rest of that sentence spoken in the next interviewer's voice: on 27 Oct 2026 the backstop cut Vinit's closing and Sonia's voice finished it.
 
 Round times live in one place, `src/config/seraRounds.js`: screening 300 (Sera ran 229 s), HR 240 (Vinit tells candidates "about four minutes"), final 240. Timers are in memory: a server restart mid-call loses them, and `maxDurationSeconds` is the backstop. The browser follows the server's round (`callRound` from `/api/sera/session/get`, polled every 2 s) and Vapi's own client messages. Its clock starts when Sera is actually audible (first `speech-update`), with a "Connecting…" state before that; the SDK reports `call-start` twice, so the second is ignored.
 

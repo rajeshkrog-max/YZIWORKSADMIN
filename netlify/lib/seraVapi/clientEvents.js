@@ -27,7 +27,9 @@ export function buildToolCallResults(message) {
     .map((c) => ({
       name: c.name,
       toolCallId: c.id,
-      result: 'The offers are on the candidate screen. Stay silent. Do not hand off; the page does that.',
+      // A real call (27 Oct 2026) had Sera say her offers line twice: the result must stop any repeat.
+      result:
+        'The offers are on the candidate screen. You have already told them. Stay silent: say nothing more and do not repeat anything. Do not hand off; the page does that.',
     }))
   return results.length ? { results } : null
 }

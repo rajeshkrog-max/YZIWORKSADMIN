@@ -90,6 +90,7 @@ import {
   reachedOffers,
   MAX_RESTARTS,
   END_CALL,
+  createSpeechTracker,
 } from '../netlify/lib/seraVapi/index.js'
 import {
   ORDER_REUSE_MS,
@@ -230,7 +231,8 @@ function isAdminEmail(email) {
 // and the résumé text stay on the server.
 function toPublicSession(session) {
   const { vapi, resumeText, ...rest } = session
-  return { ...rest, offersShown: Boolean(vapi?.offersShownAt), callRound: vapi?.round ?? null }
+  const hangUp = Boolean(vapi?.hangUpAfter && !vapi.endHandled && Date.now() >= Date.parse(vapi.hangUpAfter))
+  return { ...rest, offersShown: Boolean(vapi?.offersShownAt), callRound: vapi?.round ?? null, ...(hangUp ? { hangUp: true } : {}) }
 }
 
 // Read-modify-write one session at a time. A report takes ~30 s to build; without
@@ -305,9 +307,17 @@ const paymentCreditFor = (session) => findPaymentCredit(session.email, session.e
 const ROUND_SECONDS = Object.fromEntries(roundsFor().filter((r) => r.seconds).map((r) => [r.id, r.seconds]))
 const callSessions = new Map() // Vapi call id -> session id (the webhook's fast path)
 
+// Who is speaking, from Vapi's speech-update messages: server handoffs and the hang-up wait for quiet.
+const speech = createSpeechTracker()
+const OFFER_HANDOFF_QUIET_MAX_MS = 8000 // the page waits on the card tap, so keep this short
+// After the server's end-call, the page itself leaves the call if it is still up this much later
+// (a real call, 27 Oct 2026, kept going after an accepted end-call until the 900 s cap).
+const HANG_UP_GRACE_MS = 8000
+
 const roundTimers = createRoundTimers({
   scale: Number(process.env.SERA_ROUND_TIME_SCALE) || 1,
   send: (controlUrl, message) => sendControlMessage(controlUrl, message),
+  waitForQuiet: (sessionId) => speech.waitForQuiet(sessionId),
   isCurrent: async (sessionId, round, step) => {
     const s = await store.getSession(sessionId)
     const v = s?.vapi
@@ -325,6 +335,11 @@ const roundTimers = createRoundTimers({
     }),
   onEvent: ({ sessionId, round, step, ok, error }) => {
     console.log(`[Vapi] session ${sessionId.slice(0, 8)} ${round} timer ${step}: ${ok ? 'ok' : `FAILED ${error}`}`)
+    if (step === 'end-call') {
+      void mutateSession(sessionId, (s) => {
+        if (s.vapi && !s.vapi.endHandled) s.vapi.hangUpAfter = new Date(Date.now() + HANG_UP_GRACE_MS).toISOString()
+      }).catch((e) => console.error('[Vapi] could not record hang-up:', e))
+    }
     if (ok && step === 'assume-final') void enterRound(sessionId, 'final', { blind: true }).catch((e) => console.error('[Vapi] assume-final failed:', e))
   },
 })
@@ -346,11 +361,13 @@ async function enterRound(sessionId, round, { blind = false } = {}) {
 
 // Any Vapi server message that says which assistant is speaking. Never throws, never slow.
 async function noteRoundSignal(message) {
-  const round = roundFromServerMessage(message)
-  if (!round) return
+  if (!message || typeof message !== 'object') return
   const call = message.call ?? {}
   const sessionId = sessionIdFromCall(call) ?? callSessions.get(call.id)
   if (!sessionId) return
+  speech.note(sessionId, message) // a speech-update may not name the assistant, so before the round check
+  const round = roundFromServerMessage(message)
+  if (!round) return
   await mutateSession(sessionId, (s) => {
     if (s.vapi && !s.vapi.sawSignals) s.vapi.sawSignals = true
   })
@@ -475,6 +492,7 @@ async function processEndOfCall({ callId, sessionId: metadataSessionId, endedRea
   const sessionId = metadataSessionId ?? callSessions.get(callId) ?? (await store.findSessionByVapiCallId(callId))?.sessionId
   if (!sessionId) return
   roundTimers.clear(sessionId)
+  speech.forget(sessionId)
   const outcome = await mutateSession(sessionId, (s) => {
     if (!s.vapi || (callId && s.vapi.callId !== callId) || s.vapi.endHandled) return null // stale call / webhook retry
     s.vapi.endHandled = true
@@ -1127,6 +1145,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const { via } = await sendOfferHandoff(session.vapi.controlUrl, offer, {
           variableValues: offerHandoffVariables(session, offer),
+          waitForQuiet: () => speech.waitForQuiet(session.sessionId, { maxMs: OFFER_HANDOFF_QUIET_MAX_MS }),
         })
         console.log(`[Vapi] session ${session.sessionId}: handed to Vinit via ${via}`)
       } catch (err) {

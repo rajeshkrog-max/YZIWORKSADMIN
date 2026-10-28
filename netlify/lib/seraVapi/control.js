@@ -71,11 +71,14 @@ export const SERA_HANDOFF_NUDGE = {
 }
 
 // Sequential on purpose: the offer must be in Vinit's context before he speaks.
+// `waitForQuiet` (optional) resolves once Sera has stopped speaking: a handoff sent mid-sentence has the rest
+// of her sentence spoken in Vinit's voice.
 // → { via: 'handoff' | 'nudge' }. Throws if the offer context could not be added, or both handoff routes failed.
-export async function sendOfferHandoff(controlUrl, offer, { variableValues, fetchImpl = fetch } = {}) {
+export async function sendOfferHandoff(controlUrl, offer, { variableValues, waitForQuiet, fetchImpl = fetch } = {}) {
   if (!controlUrl) throw new Error('No Vapi controlUrl stored for this session')
   const [addMessage, handoff] = buildOfferControlMessages(offer, variableValues)
   await postControl(controlUrl, addMessage, fetchImpl)
+  if (waitForQuiet) await waitForQuiet()
   try {
     await postControl(controlUrl, handoff, fetchImpl)
     return { via: 'handoff' }

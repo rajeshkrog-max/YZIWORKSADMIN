@@ -35,11 +35,26 @@ export function roundFromServerMessage(message) {
 // Only ever forward: a late or repeated message must not move the interview backwards.
 export const isForward = (from, to) => ROUND_ORDER.indexOf(to) > ROUND_ORDER.indexOf(from ?? 'screening')
 
-export const roundNote = (kind) => ({
+// What each interviewer must do when the round's time runs out. A bare "time is up" was not enough:
+// a real call (27 Oct 2026) had Sonia answer it by repeating her last question.
+const CLOSE_NOW = {
+  screening: 'Do not ask another question. In one sentence, say the three offer cards are on screen, then call show_offers and stay silent.',
+  hr: 'Do not ask another question. Say your closing lines now in at most two short sentences, then call handoff_to_assistant.',
+  final: 'Do not ask another question or repeat one. Say your closing lines now in at most two short sentences, then call endCall.',
+}
+const WRAP_UP_SOON = 'Do not start a new topic. After the candidate finishes this answer, close the round.'
+
+export const roundNote = (kind, round) => ({
   type: 'add-message',
   // "nearly up" is read on the next turn (let them finish the sentence); "up" makes the assistant close now.
   triggerResponseEnabled: kind === 'up',
-  message: { role: 'system', content: kind === 'up' ? 'Interview system note: time is up.' : 'Interview system note: time is nearly up.' },
+  message: {
+    role: 'system',
+    content:
+      kind === 'up'
+        ? ['Interview system note: time is up.', CLOSE_NOW[round]].filter(Boolean).join(' ')
+        : ['Interview system note: time is nearly up.', round ? WRAP_UP_SOON : null].filter(Boolean).join(' '),
+  },
 })
 
 export const FORCE_HANDOFF_TO_SONIA = {
@@ -78,16 +93,22 @@ export function planForResume(plan, { elapsedSeconds = 0, done = [] } = {}) {
 }
 
 // null = a state-only step (nothing is sent to the call).
-const messageFor = (step) =>
-  step === 'nearly' ? roundNote('nearly') : step === 'up' ? roundNote('up') : step === 'force-handoff' ? FORCE_HANDOFF_TO_SONIA : step === 'end-call' ? END_CALL : null
+const messageFor = (step, round) =>
+  step === 'nearly' ? roundNote('nearly', round) : step === 'up' ? roundNote('up', round) : step === 'force-handoff' ? FORCE_HANDOFF_TO_SONIA : step === 'end-call' ? END_CALL : null
+
+// Steps that cut the current interviewer off. Sent mid-sentence, the rest of the sentence is spoken
+// in the NEXT interviewer's voice (27 Oct 2026: Vinit's closing came out as Sonia), so they wait for quiet.
+export const WAITS_FOR_QUIET = new Set(['force-handoff', 'end-call'])
 
 // One set of timers per interview session.
 //  send(controlUrl, message)           → POST to the call's live-control URL
 //  isCurrent(sessionId, round, step)   → false once the round moved on or the call ended (the step is skipped)
 //  record(sessionId, round, step)      → called BEFORE a step is sent, so a crash can lose one note but never repeat it
 //  onEvent({ sessionId, round, step, ok, error })  → logging hook
+//  waitForQuiet(sessionId)             → resolves once the interviewer has stopped speaking (or gave up waiting);
+//                                        awaited before a WAITS_FOR_QUIET step, which is then re-checked with isCurrent
 // `scale` shrinks every delay (tests only).
-export function createRoundTimers({ send, isCurrent, record, onEvent = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, scale = 1 }) {
+export function createRoundTimers({ send, isCurrent, record, onEvent = () => {}, waitForQuiet, setTimer = setTimeout, clearTimer = clearTimeout, scale = 1 }) {
   const active = new Map() // sessionId -> { round, handles }
 
   const clear = (sessionId) => {
@@ -107,8 +128,12 @@ export function createRoundTimers({ send, isCurrent, record, onEvent = () => {},
       const runStep = async (step) => {
         try {
           if (!(await isCurrent(sessionId, round, step))) return
+          if (waitForQuiet && WAITS_FOR_QUIET.has(step)) {
+            await waitForQuiet(sessionId)
+            if (!(await isCurrent(sessionId, round, step))) return // the interviewer handed off or ended meanwhile
+          }
           await record?.(sessionId, round, step)
-          const message = messageFor(step)
+          const message = messageFor(step, round)
           if (message) await send(controlUrl, message)
           onEvent({ sessionId, round, step, ok: true })
         } catch (error) {
