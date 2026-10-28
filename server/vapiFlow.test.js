@@ -236,6 +236,8 @@ test('student: ONE squad call; the browser gets the web url but never the contro
     first_name: 'Priya',
     field: 'data analysis',
     resume_highlight: 'Built a Monday sales dashboard',
+    resume_brief: '',
+    experience_level: '',
   })
   assert.equal(sent.body.squadOverrides.metadata.sessionId, 'stu-1')
   assert.equal(sent.body.squadOverrides.metadata.objectKey, 'sera-interviews/priya.pdf')
@@ -285,6 +287,8 @@ test('choose: only one of the 3 stored offers; control messages carry THAT offer
     ctc_range: `₹${chosen.ctcMinLpa}–${chosen.ctcMaxLpa} LPA`,
     requirements: chosen.skills.join(', '),
     final_twist: chosen.finalTwist,
+    resume_brief: '',
+    experience_level: '',
   })
 
   // a repeat tap is a no-op; a different card after the handoff is refused

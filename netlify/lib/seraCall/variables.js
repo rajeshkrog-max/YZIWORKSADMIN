@@ -2,6 +2,7 @@
 // The exact lists per agent are in docs/sera-interview-contract.md.
 import { cleanFirstName } from './cleanFirstName.js'
 import { getChosenOffer } from '../../../src/shared/seraSession.js'
+import { describeLevel } from '../seraResume/profile.js'
 
 export const CALL_ROUNDS = ['screening', 'hr', 'final']
 
@@ -13,12 +14,18 @@ export const formatCtcRange = (min, max) => `₹${min}–${max} LPA`
 export function buildCallVariables(session, round) {
   if (!CALL_ROUNDS.includes(round)) throw new Error(`Unknown Sera round "${round}"`)
   const first_name = cleanFirstName(session?.firstName) || 'there'
+  // From the résumé check (netlify/lib/seraResume/profile.js); empty for sessions read before it existed.
+  const resume = {
+    resume_brief: session?.resume?.brief ?? '',
+    experience_level: describeLevel(session?.resume),
+  }
 
   if (round === 'screening') {
     return {
       first_name,
       field: session?.resume?.field ?? '',
       resume_highlight: session?.resume?.highlight ?? '',
+      ...resume,
     }
   }
 
@@ -34,6 +41,7 @@ export function buildCallVariables(session, round) {
     ctc_range: formatCtcRange(offer.ctcMinLpa, offer.ctcMaxLpa),
     requirements: offer.skills.join(', '),
     screening_summary: session?.summaries?.screening ?? '',
+    ...resume,
   }
   if (round === 'hr') return hr
 

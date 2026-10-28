@@ -19,7 +19,7 @@ export function offerContextMessage(offer) {
 // Vinit's and Sonia's first messages use liquid variables ({{company}}, {{role}}...).
 // A system message does not fill them, so the handoff carries them as variable values.
 // Built by the same mapper as the call variables (buildCallVariables), not a second one.
-const HANDOFF_VARIABLES = ['first_name', 'company', 'role', 'city', 'work_mode', 'ctc_range', 'requirements', 'final_twist']
+const HANDOFF_VARIABLES = ['first_name', 'company', 'role', 'city', 'work_mode', 'ctc_range', 'requirements', 'final_twist', 'resume_brief', 'experience_level']
 export function offerHandoffVariables(session, offer) {
   const all = buildCallVariables({ ...session, chosenOfferId: offer.id }, 'final')
   return Object.fromEntries(HANDOFF_VARIABLES.map((key) => [key, all[key]]))

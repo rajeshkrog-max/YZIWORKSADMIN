@@ -115,6 +115,8 @@ test('buildCallVariables: screening', () => {
     first_name: 'Priya',
     field: 'data analysis',
     resume_highlight: SAMPLE_RESUME.highlight,
+    resume_brief: SAMPLE_RESUME.brief,
+    experience_level: 'Fresher (0–1 year of work), about 0.5 years',
   })
 })
 
@@ -128,6 +130,8 @@ test('buildCallVariables: hr', () => {
     ctc_range: '₹5–7.5 LPA',
     requirements: 'Stakeholder updates, Excel, Process mapping',
     screening_summary: SAMPLE_SUMMARIES.screening,
+    resume_brief: SAMPLE_RESUME.brief,
+    experience_level: 'Fresher (0–1 year of work), about 0.5 years',
   })
 })
 
@@ -244,12 +248,12 @@ test('end to end: résumé → offers → variables per round → report → val
   session = { ...session, resume: SAMPLE_RESUME, offers }
 
   const screening = buildCallVariables(session, 'screening')
-  assert.deepEqual(Object.keys(screening), ['first_name', 'field', 'resume_highlight'])
+  assert.deepEqual(Object.keys(screening), ['first_name', 'field', 'resume_highlight', 'resume_brief', 'experience_level'])
   assert.equal(screening.first_name, 'Priya')
 
   session = { ...session, chosenOfferId: offers[1].id, summaries: { screening: SAMPLE_SUMMARIES.screening, hr: null } }
   const hr = buildCallVariables(session, 'hr')
-  assert.deepEqual(Object.keys(hr), ['first_name', 'company', 'city', 'work_mode', 'role', 'ctc_range', 'requirements', 'screening_summary'])
+  assert.deepEqual(Object.keys(hr), ['first_name', 'company', 'city', 'work_mode', 'role', 'ctc_range', 'requirements', 'screening_summary', 'resume_brief', 'experience_level'])
 
   session = { ...session, summaries: { ...session.summaries, hr: SAMPLE_SUMMARIES.hr } }
   const final = buildCallVariables(session, 'final')

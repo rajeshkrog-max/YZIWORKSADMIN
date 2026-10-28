@@ -26,7 +26,7 @@ import { SAMPLE_OFFERS } from '../fixtures/seraOffers.js'
 
 const session = () => ({
   ...createSession({ sessionId: 's-1', route: 'student', firstName: 'Priya', email: 'p@example.com' }),
-  resume: { objectKey: 'sera-interviews/a.pdf', highlight: 'Built a Monday sales dashboard', field: 'data analysis' },
+  resume: { objectKey: 'sera-interviews/a.pdf', highlight: 'Built a Monday sales dashboard', field: 'data analysis', level: 'early', yearsExperience: 2, brief: 'Analyst at a retail chain for 2 years.' },
   offers: SAMPLE_OFFERS,
 })
 const env = { VAPI_PUBLIC_KEY: 'pub', VAPI_SQUAD_ID: 'squad-from-env' }
@@ -53,7 +53,7 @@ test('create call: one squad call, screening variables only, control enabled, sq
   assert.deepEqual(calls[0].body, {
     squadId: 'squad-from-env',
     squadOverrides: {
-      variableValues: { first_name: 'Priya', field: 'data analysis', resume_highlight: 'Built a Monday sales dashboard' },
+      variableValues: { first_name: 'Priya', field: 'data analysis', resume_highlight: 'Built a Monday sales dashboard', resume_brief: 'Analyst at a retail chain for 2 years.', experience_level: 'Early career (1–3 years of work), about 2 years' },
       maxDurationSeconds: MAX_CALL_SECONDS,
       metadata: { email: 'p@example.com', sessionId: 's-1', objectKey: 'sera-interviews/a.pdf' },
       monitorPlan: { controlEnabled: true },
@@ -117,6 +117,8 @@ test("control: the handoff carries the variable values Vinit's and Sonia's first
     ctc_range: `₹${offer.ctcMinLpa}–${offer.ctcMaxLpa} LPA`,
     requirements: offer.skills.join(', '),
     final_twist: offer.finalTwist,
+    resume_brief: 'Analyst at a retail chain for 2 years.',
+    experience_level: 'Early career (1–3 years of work), about 2 years',
   })
   const [, handoff] = buildOfferControlMessages(offer, variables)
   assert.deepEqual(handoff.destination.assistantOverrides, { variableValues: variables })

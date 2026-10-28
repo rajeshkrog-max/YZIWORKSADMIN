@@ -11,6 +11,7 @@ Pure, unit tested logic for Meet Sera: offers, call variables, login rules, the 
 | openai.js | OpenAI Responses API client (`generateJson`, strict JSON schema, model `gpt-5.6-terra`) |
 | seraVapi/ | Vapi call creation, reading a finished call back (`getCall`, `callToEndOfCall`), offer handoff control messages, resumable round timers (`planForResume`), webhook parsing. `index.js` is server only; `clientEvents.js` and `squad.js` are browser safe |
 | seraOffers/ | Builds and validates the 3 offers from the résumé |
+| seraResume/ | Résumé profile read at upload (level, years, brief), contact redaction; used by offers, call variables and the report |
 | seraReport/ | Scoring, report assembly, truth checks, PDF render (`pdfAssets.node.js` loads logo and Noto fonts) |
 | seraLogin/, seraCall/ | Login rules, first name cleanup, per round variables and summaries |
 | fixtures/ | Sample transcripts, offers and résumé used by tests and the sample PDF |

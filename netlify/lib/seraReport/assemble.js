@@ -1,6 +1,7 @@
 // Assembles the stored report (src/shared/seraReportSchema.js) from verified
 // LLM evidence + metrics + scores computed in code. Pure: no env, no network.
-import { SERA_SKILLS } from '../../../src/config/seraRubric.js'
+import { evidenceFor, SERA_SKILLS } from '../../../src/config/seraRubric.js'
+import { EXPERIENCE_LEVELS } from '../seraResume/profile.js'
 import { PLAN_HORIZONS, REPORT_VERSION, ROUND_LABELS } from '../../../src/shared/seraReportSchema.js'
 
 // Offer fit = exactly the chosen offer's skills, in order. A skill the LLM
@@ -35,7 +36,9 @@ export function assembleReport({ verified, metrics, scores, route, plannedRounds
 
   const skills = SERA_SKILLS.map((s) => {
     const score = scores.skills[s.id] ?? null
-    return { id: s.id, label: s.label, score, expected: s.expected, quote: score === null ? null : (verified.skillQuotes?.[s.id] ?? null) }
+    const ev = scores.evidence?.[s.id]
+    const evidence = score !== null && ev?.answers ? { answers: ev.answers, rounds: ev.rounds, level: evidenceFor(ev.answers) } : null
+    return { id: s.id, label: s.label, score, expected: s.expected, quote: score === null ? null : (verified.skillQuotes?.[s.id] ?? null), evidence }
   })
 
   const offer = chosenOffer ?? null
@@ -73,5 +76,12 @@ export function assembleReport({ verified, metrics, scores, route, plannedRounds
       .filter((p) => PLAN_HORIZONS.includes(p.horizon) && p.title && p.text && p.skills?.length >= 2)
       .slice(0, 3)
       .map((p) => ({ horizon: p.horizon, title: p.title, text: p.text, skills: p.skills.slice(0, 2) })),
+    level: verified.candidateLevel ? { id: verified.candidateLevel, label: EXPERIENCE_LEVELS[verified.candidateLevel].label } : null,
+    coverage: {
+      skillsAssessed: skills.filter((s) => s.score !== null).length,
+      skillsTotal: skills.length,
+      ratedAnswers: verified.answers.length,
+    },
+    resumeLinks: verified.resumeLinks ?? [],
   }
 }

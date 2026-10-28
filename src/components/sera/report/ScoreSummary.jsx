@@ -84,6 +84,11 @@ function ScoreSummary({ report, sections }) {
             <Fact label="Questions answered" value={facts.questionsAnswered} />
             <Fact label="Rounds completed" value={`${facts.roundsCompleted} of ${facts.roundsTotal}`} />
           </div>
+          {report.level && (
+            <p className="mt-3 text-xs text-fg/55">
+              Judged at your level from your résumé: <span className="font-semibold text-fg/75">{report.level.label}</span>
+            </p>
+          )}
         </div>
       </div>
 
@@ -95,16 +100,18 @@ function ScoreSummary({ report, sections }) {
         <div className="mt-3 text-sm text-fg/70 leading-relaxed space-y-2">
           <p>
             Sera rates each of your answers from 1 to 5 on five skills ({SERA_SKILLS.map((s) => s.label.toLowerCase()).join(', ')}),
-            using a written description of what each level looks like for an entry-level candidate.
+            using a written description of each level, judged at your own experience level from your résumé (fresher, early career or experienced).
+            Sera rates the evidence in your answers, not how polished they sound: accent, grammar, filler words and answer length are not marked down.
           </p>
           <p>
             The numbers are then worked out in code, not by the AI: each skill is the average of its ratings, turned into 0–100,
-            and your overall score is a weighted average of the skills. A rating of 3 (a clear, relevant answer for a fresher) is 60; 5 is 100.
-            Below 45 is "Needs work", 45–64 "Getting there", 65 and above "Ready".
+            and your overall score is a weighted average of the skills. A 3 (adequate, relevant evidence for the role at your level) is 60; 5 is 100.
+            Below 45 is "Needs work", 45–64 "Getting there", 65 and above "Ready". Each skill also shows how much evidence it rests on.
           </p>
           <p>
-            If an answer doesn't show a skill, that skill isn't rated — it's never guessed. Every quote on this page is copied
-            word for word from your interview. The "expected level" marks are YZI's own targets for this kind of role, not data about other candidates.
+            If the interview didn't show a skill, that skill isn't rated — it's unproven, not low, and never guessed. Every quote on this page is copied
+            word for word from your interview. The "YZI target" marks are a guide for this kind of role, not a pass mark and not data about other candidates.
+            A score is practice feedback, not a hiring decision.
           </p>
         </div>
       </details>

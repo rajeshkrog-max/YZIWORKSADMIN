@@ -11,8 +11,8 @@
 import { LineCapStyle, PDFDocument, PDFString, StandardFonts, rgb } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { COMMUNITY_LINK_TEXT, COMMUNITY_NAME, COMMUNITY_URL } from '../../../src/config/community.js'
-import { SCORE_BANDS } from '../../../src/config/seraRubric.js'
-import { REPORT_FINE_PRINT, ROUND_LABELS, formatTimestamp, reportSections } from '../../../src/shared/seraReportSchema.js'
+import { EVIDENCE_LABELS, SCORE_BANDS } from '../../../src/config/seraRubric.js'
+import { GROWTH_KIND_LABELS as GROWTH_KIND_LABEL, REPORT_FINE_PRINT, ROUND_LABELS, formatTimestamp, reportSections } from '../../../src/shared/seraReportSchema.js'
 
 const A4 = [595.28, 841.89]
 const M = 56 // side margin
@@ -268,8 +268,9 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
     `You spoke for ${formatDuration(f.secondsSpoken)} · ${f.questionsAnswered} questions answered · ${f.roundsCompleted} of ${f.roundsTotal} rounds completed`,
     { size: 9, color: MUTED },
   )
+  if (report.level) text(`Judged at your level from your résumé: ${report.level.label}`, { f: face.bold, size: 9, color: NAVY })
   text(
-    "How Sera scores: each answer is rated 1–5 per skill against a written rubric for an entry-level candidate; the scores are then computed in code. A 3 (a clear, relevant answer for a fresher) is 60. Below 45 Needs work, 45–64 Getting there, 65+ Ready. Expected levels are YZI's own targets.",
+    "How Sera scores: each answer is rated 1–5 per skill against a written rubric, at your experience level; the scores are then computed in code. Sera rates the evidence in your answers, not their polish. A 3 (adequate, relevant evidence for the role at your level) is 60. Below 45 Needs work, 45–64 Getting there, 65+ Ready. A score is practice feedback, not a hiring decision.",
     { size: 8, color: MUTED, lead: 1.4 },
   )
 
@@ -290,7 +291,12 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
   // ── Skills ──
   if (show.skills) {
     const skills = report.skills.filter((s) => show.skillBar(s))
-    const note = () => text("The dark mark on each bar is the expected level for this role (YZI's own target).", { size: 8.5, color: MUTED })
+    const cov = report.coverage
+    const note = () =>
+      text(
+        `The dark mark on each bar is the YZI target for this role: a guide, not a pass mark.${cov ? ` ${cov.skillsAssessed} of ${cov.skillsTotal} skills assessed, from ${cov.ratedAnswers} rated answers.` : ''}`,
+        { size: 8.5, color: MUTED },
+      )
     const skill = (s) => {
         space(10)
         text(s.label, { f: face.bold, size: 11 })
@@ -299,6 +305,10 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
           draw(right, { f: face.bold, size: 10, color: NAVY, x: M + W - widthOf(right, face.bold, 10) })
         }
         bar(s.score, { expected: s.expected, color: rgb(0.133, 0.6, 0.85) })
+        if (s.evidence) {
+          const e = s.evidence
+          text(`${EVIDENCE_LABELS[e.level]} · ${e.answers} answer${e.answers === 1 ? '' : 's'}${e.rounds > 1 ? ` across ${e.rounds} rounds` : ''}`, { size: 8, color: MUTED })
+        }
         if (s.quote) {
           space(2)
           text(`“${s.quote.text}”`, { f: face.italic, size: 10, x: M + 10 })
@@ -309,12 +319,13 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
     note()
     skills.forEach((s) => block(() => skill(s)))
     const missing = report.skills.filter((s) => !show.skillBar(s)).map((s) => s.label)
-    if (missing.length) block(() => (space(8), text(`Not enough evidence in this interview: ${missing.join(', ')}.`, { size: 9, color: MUTED })))
+    if (missing.length) block(() => (space(8), text(`Not enough evidence yet (unproven, not a low score): ${missing.join(', ')}.`, { size: 9, color: MUTED })))
   }
 
   // ── What worked / what to work on ──
   const point = (color) => (item) => {
     space(6)
+    if (GROWTH_KIND_LABEL[item.kind]) text(GROWTH_KIND_LABEL[item.kind].toUpperCase(), { f: face.bold, x: M + 14, size: 7, color: MUTED })
     const top = y
     text(item.text, { x: M + 14, size: 10.5 })
     if (!measuring) {
@@ -338,11 +349,22 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
       text('YOU SAID', { f: face.bold, size: 7.5, color: MUTED })
       text(`“${rw.youSaid}”`, { f: face.italic, size: 10.5 })
       space(8)
-      text('A STRONGER ANSWER', { f: face.bold, size: 7.5, color: GREEN })
+      text('EXAMPLE OF A STRONGER ANSWER', { f: face.bold, size: 7.5, color: GREEN })
       text(rw.stronger, { size: 10.5 })
+      text('Not your words: an example built from what you said and your résumé.', { size: 8, color: MUTED })
     }
     section('One answer, improved', 'Same facts, told better', body)
     body()
+  }
+
+  // ── From your résumé ──
+  if (show.resumeLinks) {
+    items('From your résumé', 'Worth bringing up next time', report.resumeLinks, (link) => {
+      space(6)
+      text(`“${link.fact}”`, { f: face.bold, size: 10.5 })
+      text(link.tip, { size: 10 })
+    })
+    block(() => text('Experience your résumé shows that did not come up where it would have helped. Not part of your score.', { size: 8.5, color: MUTED }))
   }
 
   // ── Offer fit ──
@@ -386,6 +408,7 @@ export async function renderReportPdf(report, { logoJpeg = null, fonts = null } 
     }
     section('How you spoke', 'Measured from the interview', body)
     body()
+    text('For your own practice only: none of these numbers are part of your score.', { size: 8.5, color: MUTED })
   }
 
   // ── Your plan ──

@@ -164,3 +164,66 @@ test('PDF name: Latin part only, "Candidate" when there is none', async () => {
   assert.equal(pdfName('प्रिया'), 'Candidate')
   assert.equal(pdfName(''), 'Candidate')
 })
+
+// ── Level, evidence and résumé (29 Oct 2026) ────────────────────────────────
+const RESUME = 'Data Analyst Intern at Meridale Home Stores. Built a Power BI dashboard showing sales by region. priya@example.com +91 98765 43210'
+
+test('the prompt judges at the candidate level and carries the résumé without contact details', () => {
+  const prompt = buildReportPrompt({
+    transcript: SAMPLE_TRANSCRIPT, resumeHighlights: 'Sales dashboard', resumeText: RESUME, profile: { level: 'experienced', yearsExperience: 6 },
+    route: 'student', rounds: ['screening', 'hr', 'final'], chosenOffer: SAMPLE_OFFER,
+  })
+  for (const needle of ['candidateLevel', 'Experienced (3+ years of work), about 6 years', 'judge them against a capable person at their level', 'no evidence is NOT a low rating', '"not_shown"', 'Built a Power BI dashboard', 'NEVER rate from it']) {
+    assert.ok(prompt.includes(needle), needle)
+  }
+  assert.ok(!prompt.includes('priya@example.com') && !prompt.includes('98765'), 'no contact details')
+})
+
+test('level, per-skill evidence and coverage are in the report; growth keeps its kind', () => {
+  const llmJson = {
+    ...SAMPLE_LLM_OUTPUT,
+    candidateLevel: 'early',
+    growth: SAMPLE_LLM_OUTPUT.growth.map((g, i) => ({ ...g, kind: ['gap', 'not_shown', 'more_specific'][i % 3] })),
+  }
+  const { report, validation } = build({ llmJson })
+  assert.deepEqual(validation.errors, [])
+  assert.deepEqual(report.level, { id: 'early', label: 'Early career (1–3 years of work)' })
+  assert.equal(report.growth[0].kind, 'gap')
+  for (const s of report.skills.filter((k) => k.score !== null)) {
+    assert.ok(s.evidence.answers >= 1 && ['limited', 'moderate', 'strong'].includes(s.evidence.level), s.id)
+  }
+  assert.equal(report.coverage.skillsTotal, 5)
+  assert.equal(report.coverage.skillsAssessed, report.skills.filter((s) => s.score !== null).length)
+  assert.equal(report.coverage.ratedAnswers, SAMPLE_LLM_OUTPUT.answers.length)
+})
+
+test('a résumé fact is kept only when it is in the résumé word for word', () => {
+  const llmJson = {
+    ...SAMPLE_LLM_OUTPUT,
+    resumeLinks: [
+      { resumeFact: 'Built a Power BI dashboard', tip: 'Use it when Vinit asks about a result you are proud of.' },
+      { resumeFact: 'Led a team of twelve analysts', tip: 'Invented.' },
+    ],
+  }
+  const { report, dropped } = build({ llmJson, resumeText: RESUME })
+  assert.deepEqual(report.resumeLinks, [{ fact: 'Built a Power BI dashboard', tip: 'Use it when Vinit asks about a result you are proud of.' }])
+  assert.ok(dropped.some((d) => d.path === 'resumeLinks[1]'))
+  assert.deepEqual(build({ llmJson }).report.resumeLinks, [], 'no résumé text → nothing can be checked → nothing shown')
+})
+
+test('evidence: 1 answer is limited, 2–3 moderate, 4+ strong', async () => {
+  const { evidenceFor } = await import('../../../src/config/seraRubric.js')
+  assert.deepEqual([0, 1, 2, 3, 4, 9].map(evidenceFor), [null, 'limited', 'moderate', 'moderate', 'strong', 'strong'])
+})
+
+test('older stored reports (no level / evidence / coverage / kinds) still validate; malformed new fields do not', () => {
+  const { report } = build()
+  const oldReport = structuredClone(report)
+  for (const key of ['level', 'coverage', 'resumeLinks']) delete oldReport[key]
+  oldReport.skills.forEach((s) => delete s.evidence)
+  oldReport.growth.forEach((g) => delete g.kind)
+  assert.deepEqual(validate(oldReport).errors, [])
+  assert.equal(validate({ ...report, level: { id: 'senior', label: 'x' } }).valid, false)
+  assert.equal(validate({ ...report, growth: report.growth.map((g) => ({ ...g, kind: 'bad' })) }).valid, false)
+  assert.equal(validate({ ...report, resumeLinks: [{ fact: '', tip: 'x' }] }).valid, false)
+})

@@ -16,6 +16,7 @@ function SpeakingStats({ speaking }) {
     <section className={PANEL} aria-labelledby="sera-speaking">
       <p className={SECTION_LABEL}>How you spoke</p>
       <h2 id="sera-speaking" className={`${SECTION_TITLE} mt-1`}>Measured from the interview</h2>
+      <p className="mt-2 text-sm text-fg/60">For your own practice only: none of these numbers are part of your score.</p>
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Stat
           value={`${speaking.avgAnswerSeconds} s`}

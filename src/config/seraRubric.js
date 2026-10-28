@@ -1,4 +1,5 @@
-// Sera's scoring rubric — YZI's OWN targets for an entry-level candidate.
+// Sera's scoring rubric — YZI's OWN targets, judged at the candidate's level
+// (fresher, early career or experienced, from the résumé: netlify/lib/seraResume/profile.js).
 // Used by the browser (report page) and by the report pipeline in
 // netlify/lib/seraReport/. The "expected" levels are our rubric targets, not
 // data about real hires.
@@ -6,9 +7,11 @@
 // The LLM rates each answer 1–5 per skill against these anchors; every number
 // on the report is then computed in code from those ratings.
 //
-// Calibrated like a real campus / fresher interview scorecard: a clear, relevant,
-// honest spoken answer is a 3 ("meets the bar"), a specific example or reason
-// makes it a 4. The anchors describe a ~45 s spoken answer, not an essay.
+// Calibrated like a real interview scorecard: a 3 is ADEQUATE demonstrated
+// evidence for the role at the candidate's level ("meets the bar"), a 4 is strong
+// evidence (clear reasoning, a useful example or meaningful detail). A longer or
+// more polished answer is not by itself a higher rating. The anchors describe a
+// ~45 s spoken answer, not an essay.
 
 export const SERA_SKILLS = [
   {
@@ -32,7 +35,7 @@ export const SERA_SKILLS = [
     anchors: {
       1: 'No working knowledge of the tools or tasks for this role.',
       2: 'Names tools or tasks but cannot say how they were used.',
-      3: 'Describes a real task done with the tools (project, internship or coursework), with basic accuracy.',
+      3: 'Describes a real task done with the tools (at work, in an internship, a project or coursework), with basic accuracy.',
       4: 'Explains how the work was done, with at least one specific detail or reason.',
       5: 'Also explains why they chose that way or an alternative; knowledge clearly beyond the basics.',
     },
@@ -94,7 +97,25 @@ export const RUBRIC_CONFIG = {
   cutShortRatio: 0.4, // a round shorter than 40% of its planned time was cut short
   minUserWordsPerRound: 15, // fewer candidate words in a round → "Not enough to score"
   trimFrom: 4, // with this many ratings or more, the single best and worst are left out
+  // How much a skill score rests on: rated answers → 'limited' (1), 'moderate' (2–3), 'strong' (4+).
+  evidence: { moderateFrom: 2, strongFrom: 4 },
 }
+
+// What a 3 means at each level. The report prompt uses the one for this candidate.
+export const LEVEL_CALIBRATION = {
+  fresher:
+    'A fresher: a 3 is a clear, relevant, honest answer, and evidence can come from coursework, projects, internships or daily life. Do not expect workplace depth.',
+  early:
+    'Early career (1–3 years): a 3 is a relevant answer that draws on their real work so far. Credit real tasks, tools and customers they describe. Do not expect senior-level strategy.',
+  experienced:
+    'Experienced (3+ years): judge them against a capable person at their level, not a fresher. A 3 is a relevant answer grounded in their own work; a 4 shows how and why they did it, from that work. Credit concrete experience (tools used day to day, real customers, real escalations) as evidence even when the answer is short or not polished. Do not mark down for not using textbook frameworks.',
+}
+
+export const EVIDENCE_LABELS = { limited: 'Limited evidence', moderate: 'Moderate evidence', strong: 'Strong evidence' }
+
+// Number of rated answers behind a skill → 'limited' | 'moderate' | 'strong' | null (no evidence).
+export const evidenceFor = (answers) =>
+  !answers ? null : answers >= RUBRIC_CONFIG.evidence.strongFrom ? 'strong' : answers >= RUBRIC_CONFIG.evidence.moderateFrom ? 'moderate' : 'limited'
 
 // 1–5 rating → 0–100 score (1 = 20, 3 = 60, 5 = 100), like a percentage on a
 // 5-point scorecard. Ratings never reach 0: a 1 still means the candidate answered.

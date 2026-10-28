@@ -107,3 +107,11 @@ const pdfBytes = await renderReportPdfOnServer(report)
 ### Mock mode
 
 With `VITE_SERA_MOCK=true` on the dev server, `downloadReport` builds the PDF in the browser from the sample report (so you can open the real file) and logs `Would email a team copy…` on the first click, `Team copy already sent… download only` after that. `pdf-lib` and the renderer are loaded only in that DEV branch — they are not in the production bundle.
+
+## Level, evidence and résumé (29 Oct 2026)
+
+- The résumé check at upload also stores `level` (fresher / early / experienced), `yearsExperience` and a factual `brief` (`netlify/lib/seraResume/profile.js`, no extra LLM call).
+- The report prompt gets the résumé text (contact details removed, 3,500 chars) and rates every answer at the candidate's level (`LEVEL_CALIBRATION` in `src/config/seraRubric.js`). Ratings still come only from the interview; the résumé is never rated or quoted as speech.
+- New optional report fields (older reports stay valid): `level`, `coverage` (skills assessed, rated answers), `skills[].evidence` (answers, rounds, limited / moderate / strong, computed in code), `growth[].kind` (gap / not_shown / more_specific), `resumeLinks` (≤ 2, each fact checked word for word against the résumé).
+- Wording: "YZI target" (a guide, not a pass mark), "not enough evidence = unproven, not low", the rewrite is labelled an example, speaking numbers are not part of the score.
+- Bands stay 45 / 65 until the admins' calibration check.

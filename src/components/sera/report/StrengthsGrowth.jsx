@@ -1,4 +1,4 @@
-import { ROUND_LABELS, formatTimestamp } from '../../../shared/seraReportSchema'
+import { GROWTH_KIND_LABELS as KIND_LABEL, ROUND_LABELS, formatTimestamp } from '../../../shared/seraReportSchema'
 import { PANEL, SECTION_LABEL } from './reportStyles'
 
 function Column({ title, icon, iconCls, items }) {
@@ -13,6 +13,9 @@ function Column({ title, icon, iconCls, items }) {
       <ul className="mt-4 flex flex-col gap-4">
         {items.map((item) => (
           <li key={item.text}>
+            {KIND_LABEL[item.kind] && (
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg/50">{KIND_LABEL[item.kind]}</p>
+            )}
             <p className="text-sm text-fg/85 leading-relaxed">{item.text}</p>
             <p className="mt-1 text-xs font-mono text-fg/45">
               {ROUND_LABELS[item.moment.round]} · {formatTimestamp(item.moment.timestamp)}

@@ -14,13 +14,16 @@ const trimmedMean = (xs, trimFrom) => {
 
 // ratings: [{ round, timestamp, ratings: { skillId: 1–5 | null } }] (verified answers)
 // rubricConfig: RUBRIC_CONFIG from src/config/seraRubric.js
-// → { skills: { id: 0–100 | null }, rounds: { id: 0–100 | null }, overall: 0–100 | null, band }
+// → { skills: { id: 0–100 | null }, evidence: { id: { answers, rounds } }, rounds: { id: 0–100 | null }, overall: 0–100 | null, band }
 export function scoreFromRatings(ratings, rubricConfig) {
   const { skills, minRatedAnswersPerRound, minSkillsForOverall, trimFrom } = rubricConfig
 
   const skillScores = {}
+  const evidence = {}
   for (const skill of skills) {
-    const values = ratings.map((a) => a.ratings?.[skill.id]).filter(valid)
+    const rated = ratings.filter((a) => valid(a.ratings?.[skill.id]))
+    evidence[skill.id] = { answers: rated.length, rounds: new Set(rated.map((a) => a.round)).size }
+    const values = rated.map((a) => a.ratings[skill.id])
     const avg = trimmedMean(values, trimFrom)
     skillScores[skill.id] = avg === null ? null : ratingToScore(avg)
   }
@@ -41,5 +44,5 @@ export function scoreFromRatings(ratings, rubricConfig) {
     overall = Math.round(scored.reduce((s, sk) => s + skillScores[sk.id] * sk.weight, 0) / weight)
   }
 
-  return { skills: skillScores, rounds: roundScores, overall, band: bandFor(overall) }
+  return { skills: skillScores, evidence, rounds: roundScores, overall, band: bandFor(overall) }
 }

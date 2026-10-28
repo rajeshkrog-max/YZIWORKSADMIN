@@ -8,6 +8,7 @@ import RoundScores from './report/RoundScores'
 import SkillEvidence from './report/SkillEvidence'
 import StrengthsGrowth from './report/StrengthsGrowth'
 import AnswerRewrite from './report/AnswerRewrite'
+import ResumeLinks from './report/ResumeLinks'
 import OfferFit from './report/OfferFit'
 import SpeakingStats from './report/SpeakingStats'
 import ReportPlan from './report/ReportPlan'
@@ -94,8 +95,9 @@ function SeraReport({ report, sessionId, incomplete, error, onDone }) {
       <ReportHeader report={report} onDownload={onDownload} />
       <ScoreSummary report={report} sections={show} />
       {show.rounds && <RoundScores rounds={report.rounds} />}
-      {show.skills && <SkillEvidence skills={report.skills} showBar={show.skillBar} />}
+      {show.skills && <SkillEvidence skills={report.skills} showBar={show.skillBar} coverage={report.coverage} />}
       {(show.strengths || show.growth) && <StrengthsGrowth strengths={report.strengths} growth={report.growth} />}
+      {show.resumeLinks && <ResumeLinks links={report.resumeLinks} />}
       {show.rewrite && <AnswerRewrite rewrite={report.rewrite} />}
       {show.offerFit && <OfferFit offerFit={report.offerFit} />}
       {show.speaking && <SpeakingStats speaking={report.speaking} />}

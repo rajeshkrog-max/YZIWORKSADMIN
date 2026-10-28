@@ -1,5 +1,5 @@
 // Sample résumé for the unit tests and the DEV mock. Invented person.
-// SAMPLE_RESUME = what sera-extract-resume returns for it (text + highlight + field).
+// SAMPLE_RESUME = what the résumé check stores for it (highlight + field + the profile from seraResume/profile.js).
 
 export const SAMPLE_RESUME_TEXT = `Priya Sharma
 Pune, Maharashtra · priya.sample@example.com
@@ -27,4 +27,7 @@ export const SAMPLE_RESUME = {
   objectKey: 'sera-interviews/mock/Priya_Sharma_Resume.pdf',
   highlight: 'I saw you built a Power BI sales dashboard at Meridale Home Stores that your manager used every Monday.',
   field: 'data analysis',
+  level: 'fresher',
+  yearsExperience: 0.5,
+  brief: 'Data analyst intern at a 14-store retail chain (Jan–Jun 2025). Cleaned monthly sales data in Excel and built a Power BI sales dashboard the regional manager used every Monday; fixed mismatched product codes with a mapping table.',
 }

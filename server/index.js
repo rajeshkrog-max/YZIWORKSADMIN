@@ -55,6 +55,7 @@ import { sendAlert } from './alert.js'
 import { cleanFirstName } from '../netlify/lib/seraCall/cleanFirstName.js'
 import { generateOffers } from '../netlify/lib/seraOffers/index.js'
 import { generateReport } from '../netlify/lib/seraReport/index.js'
+import { RESUME_PROFILE_INSTRUCTIONS, RESUME_PROFILE_PROPERTIES, resumeProfile } from '../netlify/lib/seraResume/profile.js'
 import { renderReportPdfOnServer } from '../netlify/lib/seraReport/pdfAssets.node.js'
 import { generateJson } from '../netlify/lib/openai.js'
 import {
@@ -435,6 +436,8 @@ async function finalizeReport(sessionId, { stale = false } = {}) {
       transcripts,
       chosenOffer: getChosenOffer(claimed),
       resumeHighlights: claimed.resume?.highlight || '',
+      resumeText: claimed.resumeText || '',
+      profile: claimed.resume ?? null,
       route: claimed.route,
       firstName: claimed.firstName,
       interviewDate: new Date().toISOString().slice(0, 10),
@@ -536,8 +539,9 @@ const RESUME_CHECK_SCHEMA = {
     highlight: { type: 'string' },
     field: { type: 'string' },
     resumeText: { type: 'string' },
+    ...RESUME_PROFILE_PROPERTIES,
   },
-  required: ['isResume', 'reason', 'candidateFirstName', 'highlight', 'field', 'resumeText'],
+  required: ['isResume', 'reason', 'candidateFirstName', 'highlight', 'field', 'resumeText', ...Object.keys(RESUME_PROFILE_PROPERTIES)],
   additionalProperties: false,
 }
 
@@ -949,8 +953,9 @@ const server = http.createServer(async (req, res) => {
   - highlight: one natural sentence a friendly interviewer could say out loud to prove she read it — reference something SPECIFIC and real from the text (an actual role, project, skill, or achievement). Do not write a generic sentence.
   - field: their general field/domain in 2-4 words (e.g. "backend engineering", "graphic design", "sales")
   - resumeText: the résumé's text content, as plain text (up to roughly ${MAX_RESUME_TEXT} characters)
+${RESUME_PROFILE_INSTRUCTIONS}
 
-  If it is NOT a résumé, fill candidateFirstName, highlight, field, and resumeText with empty strings, and explain briefly in reason why (e.g. not a résumé, unreadable, no extractable text).`,
+  If it is NOT a résumé, fill candidateFirstName, highlight, field, resumeText and brief with empty strings (level "fresher", yearsExperience null), and explain briefly in reason why (e.g. not a résumé, unreadable, no extractable text).`,
           })
         } catch (err) {
           console.error('[Resume] OpenAI file read failed:', err.message)
@@ -975,6 +980,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, { valid: false, reason: "This PDF doesn't have enough readable text — please upload your actual résumé." })
         }
         const resumeText = check.resumeText.slice(0, MAX_RESUME_TEXT)
+        const profile = resumeProfile(check)
 
         // 2. The 3 offers, from THIS résumé, stored before any call exists. No canned fallback.
         let offers
@@ -983,6 +989,7 @@ const server = http.createServer(async (req, res) => {
             resumeText,
             field: check.field,
             highlight: check.highlight,
+            profile,
           })
         } catch (offerErr) {
           console.error('[Offers] generation failed:', offerErr.message)
@@ -990,7 +997,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         await mutateSession(session.sessionId, (s) => {
-          s.resume = { objectKey, highlight: check.highlight, field: check.field }
+          s.resume = { objectKey, highlight: check.highlight, field: check.field, ...profile }
           s.resumeText = resumeText
           s.offers = offers
           s.chosenOfferId = null

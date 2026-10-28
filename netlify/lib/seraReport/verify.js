@@ -1,6 +1,7 @@
 // Checks the LLM's output against the real transcript. Anything it can't find
 // is removed — never shown. Pure: no env, no network. The caller logs `dropped`.
 import { normalise } from './metrics.js'
+import { GROWTH_KINDS, LEVELS } from '../../../src/shared/seraReportSchema.js'
 
 const MIN_QUOTE_WORDS = 4
 const MOMENT_TOLERANCE_SECONDS = 3
@@ -30,8 +31,11 @@ function findMoment(item, transcript) {
 const hasAgentLine = (text, transcript) =>
   transcript.some((t) => t.role === 'agent' && normalise(t.text).includes(normalise(text)))
 
+const MIN_RESUME_FACT_WORDS = 3
+
+// resumeText: the candidate's résumé text; résumé facts must appear in it word for word.
 // → { verified, dropped: [{ path, reason, text? }] }
-export function verifyReport(llmJson, transcript) {
+export function verifyReport(llmJson, transcript, { resumeText = '' } = {}) {
   const dropped = []
   const drop = (path, reason, text) => dropped.push({ path, reason, ...(text ? { text } : {}) })
 
@@ -55,7 +59,7 @@ export function verifyReport(llmJson, transcript) {
         drop(`${key}[${i}]`, 'no specific moment in the transcript', item?.text)
         return []
       }
-      return [{ text: item.text, moment }]
+      return [{ text: item.text, ...(key === 'growth' && GROWTH_KINDS.includes(item.kind) ? { kind: item.kind } : {}), moment }]
     })
 
   let rewrite = null
@@ -73,8 +77,20 @@ export function verifyReport(llmJson, transcript) {
     return { requirement: item.requirement, shown: Boolean(found), quote: found }
   })
 
+  const resume = normalise(resumeText)
+  const resumeLinks = (llmJson.resumeLinks ?? []).slice(0, 2).flatMap((item, i) => {
+    const fact = normalise(item?.resumeFact)
+    if (!resume || fact.split(' ').filter(Boolean).length < MIN_RESUME_FACT_WORDS || !resume.includes(fact) || !item?.tip?.trim()) {
+      drop(`resumeLinks[${i}]`, 'résumé fact not found in the résumé', item?.resumeFact)
+      return []
+    }
+    return [{ fact: item.resumeFact.trim(), tip: item.tip.trim() }]
+  })
+
   return {
     verified: {
+      candidateLevel: LEVELS.includes(llmJson.candidateLevel) ? llmJson.candidateLevel : null,
+      resumeLinks,
       answers,
       skillQuotes,
       summary: llmJson.summary ?? null,

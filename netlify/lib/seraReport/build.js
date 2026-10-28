@@ -7,8 +7,8 @@ import { scoreFromRatings } from './scoring.js'
 import { assembleReport } from './assemble.js'
 
 // → { report, dropped, validation: { valid, errors } }
-export function buildReport({ llmJson, transcript, route, plannedRounds, chosenOffer, firstName, interviewDate }) {
-  const { verified, dropped } = verifyReport(llmJson, transcript)
+export function buildReport({ llmJson, transcript, route, plannedRounds, chosenOffer, firstName, interviewDate, resumeText = '' }) {
+  const { verified, dropped } = verifyReport(llmJson, transcript, { resumeText })
   const metrics = computeMetrics(transcript, plannedRounds, RUBRIC_CONFIG.cutShortRatio, RUBRIC_CONFIG.minUserWordsPerRound)
   const scores = scoreFromRatings(verified.answers, RUBRIC_CONFIG)
   const report = assembleReport({ verified, metrics, scores, route, plannedRounds, chosenOffer, firstName, interviewDate })
