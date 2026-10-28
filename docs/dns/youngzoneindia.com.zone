@@ -18,3 +18,6 @@ www.works IN A 129.121.169.26
 works IN TXT "v=spf1 +a +mx +ip4:129.121.169.26 ~all"
 yzi2026._domainkey IN TXT "v=DKIM1;h=sha256;k=rsa;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoWbP/AknD9orXn02QFq7EuSMwak7E6IH7OGRAIg3U/mYlz4tbRfSwjgBs9UCUX/PqbkJyxeKtTeQUIKqDLPX48/NlVjafBT9KixQ6WvEhS18fS959UQ0GYL5TuIEANM2syT" "lQ2ZO0L+LpuQRTU6AqxDMkDqVl/biq905HgNI7PhpHoVZ8IIDIYaA7ABHD7I1SkyakHsMaZaTpz7XsQL05SGKHVPV5N71vnCKJudhXSZYQeEIgKSR2q9TnCoa2Rn+wZ1IlsrQu6f1272CGKe+bPJs9D2fMlhKSEAHGnqufvq+RHmYarAmDdOHhSzPIXDlCHDRNjEHFT38EU1IU8WkfQIDAQAB"
 _dmarc IN TXT "v=DMARC1; p=none;"
+; SkillZone skilling portal, hosted on DigitalOcean (not YZIVPS). Was a Route 53 delegation, gone by Sept 2026.
+skillzone IN A 146.190.8.92
+portal IN A 152.42.156.175
