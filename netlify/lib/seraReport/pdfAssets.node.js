@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const FILES = {
-  logoJpeg: 'src/assets/logo_light.jpeg',
+  logoPng: 'src/assets/logo.png',
   regular: 'src/assets/fonts/NotoSans-Regular.ttf',
   bold: 'src/assets/fonts/NotoSans-Bold.ttf',
   italic: 'src/assets/fonts/NotoSans-Italic.ttf',
@@ -16,7 +16,7 @@ const FILES = {
 const ROOTS = [process.cwd(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')]
 const resolve = (rel) => ROOTS.map((root) => path.join(root, rel)).find(existsSync)
 
-// → { logoJpeg, fonts: { regular, bold, italic } }
+// → { logoPng, fonts: { regular, bold, italic } }
 export async function loadReportPdfAssets() {
   const entries = await Promise.all(
     Object.entries(FILES).map(async ([key, rel]) => {
@@ -25,8 +25,8 @@ export async function loadReportPdfAssets() {
       return [key, new Uint8Array(await readFile(file))]
     }),
   )
-  const { logoJpeg, ...fonts } = Object.fromEntries(entries)
-  return { logoJpeg, fonts }
+  const { logoPng, ...fonts } = Object.fromEntries(entries)
+  return { logoPng, fonts }
 }
 
 // The one server entry for the candidate PDF (download + team email copy).

@@ -1,5 +1,5 @@
-// Sample résumé for the unit tests and the DEV mock. Invented person.
-// SAMPLE_RESUME = what the résumé check stores for it (highlight + field + the profile from seraResume/profile.js).
+// Sample resume for the unit tests and the DEV mock. Invented person.
+// SAMPLE_RESUME = what the resume check stores for it (highlight + field + the profile from seraResume/profile.js).
 
 export const SAMPLE_RESUME_TEXT = `Priya Sharma
 Pune, Maharashtra · priya.sample@example.com

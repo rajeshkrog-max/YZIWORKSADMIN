@@ -1,5 +1,5 @@
 // Sample 3-round interview for the unit tests and the DEV mock. Invented person
-// (the résumé in ./seraResume.js) and the invented offer she chose (./seraOffers.js).
+// (the resume in ./seraResume.js) and the invented offer she chose (./seraOffers.js).
 // Transcript turns: { role, text, start, end, round }; start/end are seconds
 // from the start of that round's call.
 import { SAMPLE_OFFERS } from './seraOffers.js'

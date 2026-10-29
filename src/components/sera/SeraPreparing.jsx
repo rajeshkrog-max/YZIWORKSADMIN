@@ -1,7 +1,7 @@
 import SeraWave from './SeraWave'
 import GlassCard from './glass/GlassCard'
 
-// Résumé upload + check in progress. Same look family as login/upload: the
+// Resume upload + check in progress. Same look family as login/upload: the
 // full-width wave (thinking: flatter, slower, breathing glow) over a glass card.
 function SeraPreparing() {
   return (
@@ -9,12 +9,12 @@ function SeraPreparing() {
       <SeraWave state="thinking" bleed className="w-full h-[140px] md:h-[200px] mb-6" />
 
       <GlassCard>
-        <h2 className="text-xl font-bold text-fg">Sera is reading your résumé…</h2>
+        <h2 className="text-xl font-bold text-fg">Sera is reading your resume…</h2>
         <p className="mt-1.5 text-sm text-fg/60">This takes a few seconds.</p>
 
         <div
           role="progressbar"
-          aria-label="Reading your résumé"
+          aria-label="Reading your resume"
           className="mt-6 h-1.5 rounded-full bg-fg/10 overflow-hidden"
         >
           <div className="sera-shimmer h-full w-full rounded-full" />

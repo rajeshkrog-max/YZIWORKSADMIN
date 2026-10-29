@@ -1,4 +1,4 @@
-// Checks the microphone BEFORE anything costs money (the résumé read, the payment, the call). A denied
+// Checks the microphone BEFORE anything costs money (the resume read, the payment, the call). A denied
 // or missing mic used to surface only after the call was created, as "the call dropped unexpectedly".
 // → { ok: true } | { ok: false, error }
 export async function checkMicrophone() {

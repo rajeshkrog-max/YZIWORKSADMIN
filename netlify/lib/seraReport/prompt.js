@@ -127,8 +127,8 @@ const formatRubric = () =>
 export const RESUME_PROMPT_CHARS = 3500
 
 // transcript: [{ role: 'agent'|'user', text, start, end, round }]
-// resumeHighlights: short string from the résumé check; resumeText: the résumé's text (contact details are removed here)
-// profile: { level, yearsExperience } from the résumé check, or null for sessions read before it existed
+// resumeHighlights: short string from the resume check; resumeText: the resume's text (contact details are removed here)
+// profile: { level, yearsExperience } from the resume check, or null for sessions read before it existed
 // route: 'student' | 'visitor' (New User); rounds: the round ids that ran; chosenOffer: { company, role, skills } | null
 // (`route` is part of the call signature but doesn't change the prompt: both
 // routes run the same rounds.)
@@ -144,7 +144,7 @@ Offer requirements to check, in this order: ${chosenOffer.skills.join('; ')}.`
   return `You are writing the evidence for a practice interview report. Sera, an AI interviewer, and two colleagues just interviewed a candidate. You RATE and QUOTE only — code computes every score afterwards. Show the candidate what they demonstrated, what is still unproven, and how to improve — fairly, like a good interviewer giving feedback after a real interview.
 
 RULES — follow all of them:
-0. candidateLevel: "fresher", "early" or "experienced", from the résumé below${knownLevel ? ` (the résumé check said: ${knownLevel})` : ''}. Judge every rating at THIS level:
+0. candidateLevel: "fresher", "early" or "experienced", from the resume below${knownLevel ? ` (the resume check said: ${knownLevel})` : ''}. Judge every rating at THIS level:
 ${levelBlock}
 1. Rate only the candidate's real answers to interview questions. Leave out greetings, small talk, "yes/okay/ready", requests to repeat a question and other one-line acknowledgements: they are not answers and get no rating. For each real answer, rate each skill 1–5 using ONLY the anchored rubric below, at the candidate's level. Use null for any skill the answer gives no evidence for — no evidence is NOT a low rating. An answer may span several consecutive candidate lines: identify it by its round and the "t=" start time of its FIRST line, exactly as shown in the transcript.
 1a. Rate the evidence the answer demonstrates, not its polish. These are short spoken answers (about 45 seconds), transcribed by speech-to-text:
@@ -161,23 +161,23 @@ ${levelBlock}
    - "not_shown": the interview gave no real chance to show this, so it is unproven, not absent. Say "you did not get to show…", never "you lack…".
    - "more_specific": the answer was relevant but could be more specific. Say exactly what to add (e.g. the issue, what you did, why, the outcome) or how to open (answer the question directly first, then explain).
 5. offerFit: mark a requirement "shown": true ONLY if a word-for-word quote supports it; otherwise "shown": false with quote null.
-6. Company names are practice examples only. Never mention or invent real companies, except employers named in the candidate's own résumé.
-7. Plain, direct, encouraging language, addressed to the candidate as "you" — the tone of a helpful interviewer giving feedback after the interview. Name what went well before what to improve. No praise without evidence, no filler, no flattery.
-8. rewrite: pick ONE candidate answer that could be stronger. "question" = Sera's question copied from the transcript, "youSaid" = the candidate's answer copied word for word, "stronger" = an EXAMPLE of a stronger answer that uses only facts the candidate said in the interview or that are written in their résumé (do not invent achievements, numbers or employers).
-9. plan: exactly 3 steps (horizons "30d", "1-3m", "6-12m"), each with 2 skills, tied to the gaps you found and built on the candidate's real background from the résumé (their tools, roles and projects), at their level.
+6. Company names are practice examples only. Never mention or invent real companies, except employers named in the candidate's own resume.
+7. Plain, direct, encouraging language, addressed to the candidate as "you" — the tone of a helpful interviewer giving feedback after the interview. Name what went well before what to improve. No praise without evidence, no filler, no flattery. Write "resume", never "résumé".
+8. rewrite: pick ONE candidate answer that could be stronger. "question" = Sera's question copied from the transcript, "youSaid" = the candidate's answer copied word for word, "stronger" = an EXAMPLE of a stronger answer that uses only facts the candidate said in the interview or that are written in their resume (do not invent achievements, numbers or employers).
+9. plan: exactly 3 steps (horizons "30d", "1-3m", "6-12m"), each with 2 skills, tied to the gaps you found and built on the candidate's real background from the resume (their tools, roles and projects), at their level.
 10. summary: 2–3 sentences, in this order: what the candidate demonstrated (name real skills or experience), what is still unproven or could be clearer, and one concrete next step. roundNotes: one line per round that ran (${rounds.join(', ')}); null for a round that did not run or has no evidence.
-11. resumeLinks: up to 2 items where the résumé shows relevant experience the candidate did NOT use in an answer that needed it. "resumeFact" = a phrase copied WORD FOR WORD from the résumé text below (at least 3 words); "tip" = one sentence on which question it would have helped and how to bring it in. Empty array if there is none.
+11. resumeLinks: up to 2 items where the resume shows relevant experience the candidate did NOT use in an answer that needed it. "resumeFact" = a phrase copied WORD FOR WORD from the resume text below (at least 3 words); "tip" = one sentence on which question it would have helped and how to bring it in. Empty array if there is none.
 12. Output JSON only, matching the schema.
 
-THE RÉSUMÉ is for candidateLevel, for understanding their background, and for resumeLinks, the rewrite and the plan. NEVER rate from it and never present it as something they said: ratings come only from the interview.
+THE RESUME is for candidateLevel, for understanding their background, and for resumeLinks, the rewrite and the plan. NEVER rate from it and never present it as something they said: ratings come only from the interview.
 
 RUBRIC (anchors per skill):
 ${formatRubric()}
 
 ${offerBlock}
 
-Résumé highlight: ${String(resumeHighlights || 'not given').slice(0, 300)}
-Résumé text (contact details removed):
+Resume highlight: ${String(resumeHighlights || 'not given').slice(0, 300)}
+Resume text (contact details removed):
 """
 ${redactContacts(resumeText).slice(0, RESUME_PROMPT_CHARS) || 'not available'}
 """

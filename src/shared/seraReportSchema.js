@@ -23,7 +23,7 @@
 //   plan: [{ horizon: '30d' | '1-3m' | '6-12m', title, text, skills: [string, string] }],
 //   level?: { id: 'fresher'|'early'|'experienced', label } | null,       // the level the answers were judged at
 //   coverage?: { skillsAssessed, skillsTotal, ratedAnswers },              // computed in code
-//   resumeLinks?: [{ fact, tip }],  // ≤ 2; fact copied word for word from the résumé (checked in code)
+//   resumeLinks?: [{ fact, tip }],  // ≤ 2; fact copied word for word from the resume (checked in code)
 // }
 // Fields marked "?" were added on 29 Oct 2026 and are absent from older stored reports.
 // Quote = { text, round, timestamp }  — text copied word for word from the

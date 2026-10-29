@@ -40,7 +40,7 @@ export const OFFERS_LLM_SCHEMA = {
 // resumeText: text from sera-extract-resume; field / highlight / profile ({ level, yearsExperience }): from the same check.
 export function buildOffersPrompt({ resumeText, field, highlight, profile }) {
   const level = describeLevel(profile)
-  return `You are creating 3 PRACTICE job offers for a candidate in India, based on their résumé. Pitch every offer at the candidate's REAL level: a fresher gets entry-level roles; someone with years of work gets a realistic next step from where they are now (same level or one step up), never a fresher role. They will pick one and do a practice HR round and final round for it.
+  return `You are creating 3 PRACTICE job offers for a candidate in India, based on their resume. Pitch every offer at the candidate's REAL level: a fresher gets entry-level roles; someone with years of work gets a realistic next step from where they are now (same level or one step up), never a fresher role. They will pick one and do a practice HR round and final round for it.
 
 RULES — follow all of them:
 1. Exactly 3 offers. They must differ in role or industry (no two offers with the same role in the same industry).
@@ -49,15 +49,15 @@ RULES — follow all of them:
 4. city: a real Indian city. workMode: one of ${WORK_MODES.join(', ')}.
 5. role: a realistic next role for THIS candidate's level and field, built on what they have actually done.
 6. ctcMinLpa / ctcMaxLpa: realistic annual CTC in lakhs (LPA) for India and this candidate's level; ctcMinLpa < ctcMaxLpa, a range of 1 to 4 LPA.
-7. skills: exactly 3 short skills, drawn from the résumé and what the role needs.
-8. whyFit: ONE line tying the offer to a real, specific detail from the résumé. Never invent experience.
+7. skills: exactly 3 short skills, drawn from the resume and what the role needs.
+8. whyFit: ONE line tying the offer to a real, specific detail from the resume. Never invent experience.
 9. finalTwist: ONE realistic situation the final-round interviewer will bring up, e.g. relocation, an earlier joining date, the lower end of the CTC range, a routine first project, a rotating shift. Plain words, one sentence.
 10. Simple English. No empty strings. Output JSON only, matching the schema.
 
 Field: ${field || 'not given'}
-Experience level: ${level || 'not given — judge it from the résumé text'}
-Résumé highlight: ${highlight || 'not given'}
-Résumé text:
+Experience level: ${level || 'not given — judge it from the resume text'}
+Resume highlight: ${highlight || 'not given'}
+Resume text:
 """
 ${String(resumeText ?? '').slice(0, 6000)}
 """`

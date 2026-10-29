@@ -34,7 +34,7 @@ function OfferPicker({ offers, onChoose, onTap, secondsLeft = null }) {
         You cleared screening. Pick the offer you want to interview for.
       </h2>
       <p className="mt-2 text-sm sm:text-base text-fg/65 max-w-xl">
-        Sera built these three from your résumé. Your next two rounds are for the one you choose.
+        Sera built these three from your resume. Your next two rounds are for the one you choose.
       </p>
       <p className="mt-1.5 text-xs text-fg/45" aria-live="off">
         {secondsLeft == null || chosenId

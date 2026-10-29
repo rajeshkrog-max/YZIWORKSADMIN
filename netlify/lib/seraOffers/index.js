@@ -1,4 +1,4 @@
-// The 3 practice offers, generated once when the résumé is read and stored on
+// The 3 practice offers, generated once when the resume is read and stored on
 // the session (src/shared/seraSession.js). Pure: the caller passes the LLM call.
 import { buildOffersPrompt, OFFERS_LLM_OPTIONS, OFFERS_LLM_SCHEMA } from './prompt.js'
 import { validateOffers } from './validate.js'

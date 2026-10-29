@@ -1,7 +1,7 @@
 import { ROUND_LABELS, formatTimestamp } from '../../../shared/seraReportSchema'
 import { PANEL, SECTION_LABEL, SECTION_TITLE } from './reportStyles'
 
-// One real answer, and an example of a stronger one built only from what was said and the résumé.
+// One real answer, and an example of a stronger one built only from what was said and the resume.
 function AnswerRewrite({ rewrite }) {
   return (
     <section className={PANEL} aria-labelledby="sera-rewrite">
@@ -20,7 +20,7 @@ function AnswerRewrite({ rewrite }) {
             Example of a stronger answer
           </p>
           <p className="mt-2 text-sm text-fg/90 leading-relaxed">{rewrite.stronger}</p>
-          <p className="mt-2 text-xs text-fg/50">Not your words: an example built from what you said and your résumé.</p>
+          <p className="mt-2 text-xs text-fg/50">Not your words: an example built from what you said and your resume.</p>
         </div>
       </div>
     </section>

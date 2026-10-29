@@ -20,7 +20,7 @@ const PAGES = {
       {
         heading: 'What Meet Ai Sera is',
         body: [
-          'Meet Ai Sera is a practice interview with AI voice interviewers. You upload one PDF résumé, pick one of three offers built from it, and take a screening, HR and final round. At the end you get an on-screen report and a PDF.',
+          'Meet Ai Sera is a practice interview with AI voice interviewers. You upload one PDF resume, pick one of three offers built from it, and take a screening, HR and final round. At the end you get an on-screen report and a PDF.',
           'It is practice and feedback only. It is not a job offer, an assessment for any employer, or a guarantee of any result. The report is written by AI from what you said and can contain mistakes.',
         ],
       },
@@ -39,13 +39,13 @@ const PAGES = {
       {
         heading: 'Your data',
         body: [
-          'We keep your name, email, phone number, résumé, the transcript of your interview and your report so we can run the interview and show you the report. Your résumé and answers are processed by our service providers (OpenAI for analysis, Vapi for the voice call, Cloudflare for storage, Razorpay for payment). We do not sell your data. To have your data deleted, write to us at the address below.',
+          'We keep your name, email, phone number, resume, the transcript of your interview and your report so we can run the interview and show you the report. Your resume and answers are processed by our service providers (OpenAI for analysis, Vapi for the voice call, Cloudflare for storage, Razorpay for payment). We do not sell your data. To have your data deleted, write to us at the address below.',
         ],
       },
       {
         heading: 'Fair use',
         body: [
-          "Don't try to get around the one-interview-per-email rule, the payment or the seat limits, upload someone else's résumé, or interfere with the service. We may refuse or end an interview that breaks these terms.",
+          "Don't try to get around the one-interview-per-email rule, the payment or the seat limits, upload someone else's resume, or interfere with the service. We may refuse or end an interview that breaks these terms.",
         ],
       },
       {

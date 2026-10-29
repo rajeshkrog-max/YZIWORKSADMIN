@@ -185,7 +185,7 @@ test('demo credential: wrong code refused; right code signs in without Google or
 
 test('demo credential is capped by its seats: a started interview uses the only seat', async () => {
   const { login: l } = (await post(app, '/api/sera/demo-login', { code: DEMO_CODE })).body
-  // the demo visitor uploads a résumé (stubbed here): offers + résumé on the session
+  // the demo visitor uploads a resume (stubbed here): offers + resume on the session
   const s = await readSession(l.sessionId)
   await fs.writeFile(
     path.join(dataDir, 'sessions', `${l.sessionId}.json`),
@@ -200,7 +200,7 @@ test('demo credential is capped by its seats: a started interview uses the only 
   assert.match(again.body.error, /no interviews left/)
 })
 
-test('résumé upload is judged by content, not by the file name or content type', async () => {
+test('resume upload is judged by content, not by the file name or content type', async () => {
   const b64 = (text) => Buffer.from(text, 'latin1').toString('base64')
   const upload = (filename, contentType, text) => post(app, '/api/sera/create-upload', { filename, contentType, size: text.length, base64: b64(text) })
   // not a PDF, however it is named or typed

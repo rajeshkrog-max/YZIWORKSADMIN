@@ -229,7 +229,7 @@ function isAdminEmail(email) {
 }
 
 // Public view of a session. The Vapi controlUrl (a capability to steer the live call)
-// and the résumé text stay on the server.
+// and the resume text stay on the server.
 function toPublicSession(session) {
   const { vapi, resumeText, ...rest } = session
   const hangUp = Boolean(vapi?.hangUpAfter && !vapi.endHandled && Date.now() >= Date.parse(vapi.hangUpAfter))
@@ -256,7 +256,7 @@ const loginLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 15 })
 const demoLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 10 })
 const codeLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 60 })
 const uploadLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 60 })
-// Each résumé read is two OpenAI calls; each order is a Razorpay request. Per client IP.
+// Each resume read is two OpenAI calls; each order is a Razorpay request. Per client IP.
 const resumeLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 20 })
 const payLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 20 })
 const MAX_RESUME_READS_PER_SESSION = 6
@@ -835,10 +835,10 @@ const server = http.createServer(async (req, res) => {
       if (buffer) {
         if (buffer.length > 10 * 1024 * 1024) return sendJson(res, 400, { error: 'That file is over 10 MB' })
         if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
-          return sendJson(res, 400, { error: 'Only PDF résumés are accepted' })
+          return sendJson(res, 400, { error: 'Only PDF resumes are accepted' })
         }
       } else if (!filename || (!contentType?.includes('pdf') && !/\.pdf$/i.test(filename))) {
-        return sendJson(res, 400, { error: 'Only PDF résumés are accepted' })
+        return sendJson(res, 400, { error: 'Only PDF resumes are accepted' })
       }
 
       const objectKey = `sera-interviews/${crypto.randomUUID()}.pdf`
@@ -908,20 +908,20 @@ const server = http.createServer(async (req, res) => {
       const session = sessionId ? await store.getSession(sessionId) : null
       if (!session) return sendJson(res, 404, { error: 'Interview session not found. Please sign in again.' })
       if (session.vapi?.callId) return sendJson(res, 409, { error: 'Your interview has already started.' })
-      if (session.status === 'restart_available') return sendJson(res, 409, { error: 'Your interview is ready to restart — no new résumé is needed.' })
+      if (session.status === 'restart_available') return sendJson(res, 409, { error: 'Your interview is ready to restart — no new resume is needed.' })
       if (!process.env.OPENAI_API_KEY) {
         console.error('[Resume] OPENAI_API_KEY is not configured')
-        return sendJson(res, 500, { error: 'Unable to read that résumé' })
+        return sendJson(res, 500, { error: 'Unable to read that resume' })
       }
       if (!resumeLimiter.hit(`read:${clientIp(req.headers, req.socket.remoteAddress)}`).allowed) {
         return sendJson(res, 429, { error: 'Too many attempts. Please wait a few minutes and try again.' })
       }
       // Each read is two OpenAI calls: cap them per session, and one at a time (a double click or two tabs).
       if ((session.resumeReads ?? 0) >= MAX_RESUME_READS_PER_SESSION) {
-        return sendJson(res, 429, { error: "You've tried several résumés already. Please sign in again to start over." })
+        return sendJson(res, 429, { error: "You've tried several resumes already. Please sign in again to start over." })
       }
       const readLock = `resume:${session.sessionId}`
-      if (inFlight.has(readLock)) return sendJson(res, 409, { error: 'Sera is already reading your résumé — one moment.' })
+      if (inFlight.has(readLock)) return sendJson(res, 409, { error: 'Sera is already reading your resume — one moment.' })
       inFlight.add(readLock)
       try {
         await mutateSession(session.sessionId, (s) => {
@@ -934,10 +934,10 @@ const server = http.createServer(async (req, res) => {
           buffer = await streamToBuffer(obj.Body)
         } catch (s3Err) {
           console.error(`[Resume] R2 fetch failed for ${objectKey}:`, s3Err.message)
-          return sendJson(res, 500, { error: 'Unable to read that résumé' })
+          return sendJson(res, 500, { error: 'Unable to read that resume' })
         }
 
-        // 1. One OpenAI read: is it a résumé, plus the highlight, field and text.
+        // 1. One OpenAI read: is it a resume, plus the highlight, field and text.
         let check
         try {
           check = await generateJson({
@@ -946,16 +946,16 @@ const server = http.createServer(async (req, res) => {
             file: { filename: objectKey.split('/').pop() || 'resume.pdf', mimeType: 'application/pdf', base64: buffer.toString('base64') },
             prompt: `You are checking an uploaded PDF before a job-interview product lets someone start a voice interview.
 
-  Read the attached PDF. Decide if this is genuinely a résumé/CV (a real person's work history, education, or skills) — not a random document, invoice, article, a scanned page with no extractable text, or a corrupted/unreadable file.
+  Read the attached PDF. Decide if this is genuinely a resume/CV (a real person's work history, education, or skills) — not a random document, invoice, article, a scanned page with no extractable text, or a corrupted/unreadable file.
 
-  If it IS a résumé, also extract:
+  If it IS a resume, also extract:
   - candidateFirstName: their first name if visible in the text, else an empty string
   - highlight: one natural sentence a friendly interviewer could say out loud to prove she read it — reference something SPECIFIC and real from the text (an actual role, project, skill, or achievement). Do not write a generic sentence.
   - field: their general field/domain in 2-4 words (e.g. "backend engineering", "graphic design", "sales")
-  - resumeText: the résumé's text content, as plain text (up to roughly ${MAX_RESUME_TEXT} characters)
+  - resumeText: the resume's text content, as plain text (up to roughly ${MAX_RESUME_TEXT} characters)
 ${RESUME_PROFILE_INSTRUCTIONS}
 
-  If it is NOT a résumé, fill candidateFirstName, highlight, field, resumeText and brief with empty strings (level "fresher", yearsExperience null), and explain briefly in reason why (e.g. not a résumé, unreadable, no extractable text).`,
+  If it is NOT a resume, fill candidateFirstName, highlight, field, resumeText and brief with empty strings (level "fresher", yearsExperience null), and explain briefly in reason why (e.g. not a resume, unreadable, no extractable text).`,
           })
         } catch (err) {
           console.error('[Resume] OpenAI file read failed:', err.message)
@@ -964,25 +964,25 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           if (err.status === 400) {
             return sendJson(res, 200, { valid: false, reason: "That file doesn't look like a readable PDF — mind double-checking it?" })
           }
-          return sendJson(res, 500, { error: 'Sera is having a problem reading résumés right now. Please try again in a few minutes.' })
+          return sendJson(res, 500, { error: 'Sera is having a problem reading resumes right now. Please try again in a few minutes.' })
         }
 
         if (!check.isResume) {
           // Tell the candidate WHY (the model's first sentence), e.g. "this is a company profile",
-          // instead of a bare "not a résumé" they cannot act on.
+          // instead of a bare "not a resume" they cannot act on.
           const why = String(check.reason ?? '').split(/(?<=[.!?])\s/)[0].replace(/[.!?\s]+$/, '').slice(0, 150)
           return sendJson(res, 200, {
             valid: false,
-            reason: `This doesn't look like a personal résumé${why ? ` — ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ''}. Please upload your own CV.`,
+            reason: `This doesn't look like a personal resume${why ? ` — ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ''}. Please upload your own CV.`,
           })
         }
         if (!check.resumeText || check.resumeText.length < 80) {
-          return sendJson(res, 200, { valid: false, reason: "This PDF doesn't have enough readable text — please upload your actual résumé." })
+          return sendJson(res, 200, { valid: false, reason: "This PDF doesn't have enough readable text — please upload your actual resume." })
         }
         const resumeText = check.resumeText.slice(0, MAX_RESUME_TEXT)
         const profile = resumeProfile(check)
 
-        // 2. The 3 offers, from THIS résumé, stored before any call exists. No canned fallback.
+        // 2. The 3 offers, from THIS resume, stored before any call exists. No canned fallback.
         let offers
         try {
           offers = await generateOffers(({ prompt, schema }) => generateJson({ prompt, schema, timeoutMs: RESUME_LLM_TIMEOUT_MS }), {
@@ -1185,14 +1185,14 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       if (typeof email !== 'string' || !email.includes('@')) {
         return sendJson(res, 400, { error: 'A valid Google account is required' })
       }
-      // The résumé location and the offers come from the session, saved when the
-      // résumé check passed — a bad PDF never gets this far.
+      // The resume location and the offers come from the session, saved when the
+      // resume check passed — a bad PDF never gets this far.
       const objectKey = session.resume?.objectKey
       if (typeof objectKey !== 'string' || !objectKey.startsWith('sera-interviews/')) {
         return sendJson(res, 400, { error: 'Invalid attachment location' })
       }
       if (!Array.isArray(session.offers) || session.offers.length !== 3) {
-        return sendJson(res, 400, { error: 'Your offers are not ready — please upload your résumé again.' })
+        return sendJson(res, 400, { error: 'Your offers are not ready — please upload your resume again.' })
       }
       // Spec 0002: the call was lost before the offers, so this interview may start ONE more call. Its
       // slot, payment and seat were taken by the first call and stay taken: nothing is checked or charged again.

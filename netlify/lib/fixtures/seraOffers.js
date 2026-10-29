@@ -1,5 +1,5 @@
 // Sample offers for the unit tests and the DEV mock. Invented companies.
-// SAMPLE_OFFERS_LLM_JSON = what the offers LLM returns for the sample résumé;
+// SAMPLE_OFFERS_LLM_JSON = what the offers LLM returns for the sample resume;
 // SAMPLE_OFFERS = the same after generateOffers (validated, with ids).
 
 export const SAMPLE_OFFERS_LLM_JSON = {

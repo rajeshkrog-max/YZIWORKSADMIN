@@ -312,7 +312,7 @@ export function useSeraInterview() {
   }, [])
 
   // Sera called show_offers (or the fallback fired): silence the mic and show the
-  // 3 cards that were stored from the résumé before the call began.
+  // 3 cards that were stored from the resume before the call began.
   const showOffers = useCallback(() => {
     if (roundIndexRef.current !== 0) return
     clearInterval(offersPollRef.current)
@@ -562,7 +562,7 @@ export function useSeraInterview() {
   )
 
   // Starts the ONE call for the whole interview (Sera → Vinit → Sonia). Runs only
-  // after the résumé check passed, and for New Users only after the server
+  // after the resume check passed, and for New Users only after the server
   // verified the payment.
   const startInterview = useCallback(async () => {
     const current = sessionRef.current
@@ -618,7 +618,7 @@ export function useSeraInterview() {
     }
   }, [connectVapi, startMockCall, updateSession])
 
-  // Résumé check + the 3 offers in one step (seraResumeService), stored on the session.
+  // Resume check + the 3 offers in one step (seraResumeService), stored on the session.
   const beginInterview = useCallback(
     async (overrideFile = null) => {
       // overrideFile is only for the DEV panel; anything that is not a real file (e.g. a click event) is ignored
@@ -626,7 +626,7 @@ export function useSeraInterview() {
       if (!file || !sessionRef.current) return
       setBusy(true)
       setError(null)
-      // The microphone first: before the résumé read, the payment or the call cost anything.
+      // The microphone first: before the resume read, the payment or the call cost anything.
       if (!isMockMode()) {
         const mic = await checkMicrophone()
         if (!mic.ok) {
@@ -679,7 +679,7 @@ export function useSeraInterview() {
     [startInterview, updateSession]
   )
 
-  // "Use a different résumé" from the pay screen.
+  // "Use a different resume" from the pay screen.
   const changeResume = useCallback(() => {
     updateSession((s) => ({ ...s, resume: { objectKey: null, highlight: '', field: '' }, offers: [], chosenOfferId: null }))
     setError(null)
@@ -726,7 +726,7 @@ export function useSeraInterview() {
       const index = Math.max(0, roundsFor(rejoined.route).findIndex((r) => r.id === roundId))
       setScreen('interview')
       if (import.meta.env.DEV && isMockMode()) {
-        // A test rejoin from a fresh browser has no résumé yet: use the sample.
+        // A test rejoin from a fresh browser has no resume yet: use the sample.
         if (!rejoined.offers?.length) {
           const { mockPreparedResume } = await import('../services/seraMockReport')
           const prepared = await mockPreparedResume('Resume.pdf')

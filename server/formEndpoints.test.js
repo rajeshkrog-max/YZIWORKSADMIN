@@ -153,7 +153,7 @@ const put = (app, uploadUrl, body, headers = {}) =>
     .then(async (res) => ({ status: res.status, body: await res.json().catch(() => null) }))
 
 test('uploads: a file sent to its signed URL is stored under the announced key', async () => {
-  const file = Buffer.from('%PDF-1.4 test résumé'.repeat(50))
+  const file = Buffer.from('%PDF-1.4 test resume'.repeat(50))
   const prep = await call(shared, '/.netlify/functions/r2-create-upload', { body: { files: [{ filename: 'cv.pdf', contentType: 'application/pdf', size: file.length }], applicationType: 'builder' } })
   const { uploadUrl, objectKey } = prep.body.uploads[0]
   const before = stored.length

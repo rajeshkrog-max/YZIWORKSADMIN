@@ -152,7 +152,7 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
               disabled={busy}
               className="mt-3 text-xs text-fg/60 underline underline-offset-2 hover:text-fg disabled:opacity-50"
             >
-              Use a different résumé
+              Use a different resume
             </button>
           </section>
         </div>

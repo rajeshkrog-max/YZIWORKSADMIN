@@ -67,7 +67,7 @@ test('generateOffers: valid answer → 3 offers with ids', async () => {
   let calls = 0
   const offers = await generateOffers(async ({ prompt, schema }) => {
     calls++
-    assert.ok(prompt.includes('INVENTED') && prompt.includes('Meridale'), 'prompt carries the rules and the résumé')
+    assert.ok(prompt.includes('INVENTED') && prompt.includes('Meridale'), 'prompt carries the rules and the resume')
     assert.ok(schema.properties.offers)
     return clone(SAMPLE_OFFERS_LLM_JSON)
   }, RESUME_INPUT)
@@ -95,7 +95,7 @@ test('generateOffers: fails twice → throws a clear error (no broken tiles)', a
   assert.equal(calls, 2)
 })
 
-test('buildOffersPrompt carries the résumé details', () => {
+test('buildOffersPrompt carries the resume details', () => {
   const prompt = buildOffersPrompt(RESUME_INPUT)
   for (const needle of ['Exactly 3 offers', 'finalTwist', 'JSON only', SAMPLE_RESUME.field, 'Power BI']) assert.ok(prompt.includes(needle), needle)
 })
@@ -242,7 +242,7 @@ test('mergeRoundTranscripts tags each turn with its round, in round order', () =
 })
 
 // ── End to end ───────────────────────────────────────────────────────────────
-test('end to end: résumé → offers → variables per round → report → validate()', async () => {
+test('end to end: resume → offers → variables per round → report → validate()', async () => {
   let session = createSession({ route: 'student', name: 'Ms. PRIYA Sharma', email: 'p@example.com', phone: '9876543210', studentCode: 'YZI-PUNE-OCT26' })
   const offers = await generateOffers(fixedLlm(SAMPLE_OFFERS_LLM_JSON), RESUME_INPUT)
   session = { ...session, resume: SAMPLE_RESUME, offers }

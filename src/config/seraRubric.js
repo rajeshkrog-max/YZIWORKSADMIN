@@ -1,5 +1,5 @@
 // Sera's scoring rubric — YZI's OWN targets, judged at the candidate's level
-// (fresher, early career or experienced, from the résumé: netlify/lib/seraResume/profile.js).
+// (fresher, early career or experienced, from the resume: netlify/lib/seraResume/profile.js).
 // Used by the browser (report page) and by the report pipeline in
 // netlify/lib/seraReport/. The "expected" levels are our rubric targets, not
 // data about real hires.

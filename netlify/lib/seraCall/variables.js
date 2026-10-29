@@ -14,7 +14,7 @@ export const formatCtcRange = (min, max) => `₹${min}–${max} LPA`
 export function buildCallVariables(session, round) {
   if (!CALL_ROUNDS.includes(round)) throw new Error(`Unknown Sera round "${round}"`)
   const first_name = cleanFirstName(session?.firstName) || 'there'
-  // From the résumé check (netlify/lib/seraResume/profile.js); empty for sessions read before it existed.
+  // From the resume check (netlify/lib/seraResume/profile.js); empty for sessions read before it existed.
   const resume = {
     resume_brief: session?.resume?.brief ?? '',
     experience_level: describeLevel(session?.resume),

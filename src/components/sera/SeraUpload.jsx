@@ -35,9 +35,9 @@ function SeraUpload({ session, resumeFile, onSelectFile, onBegin, busy, error })
     }
     // Judged by content (it must start with "%PDF-"), not by its name: a real PDF saved as
     // "Resume" or "resume.pdf (1)" is fine, a .docx/.jpg renamed to .pdf is not.
-    // The server's résumé check still runs after this.
+    // The server's resume check still runs after this.
     if (!(await isPdfFile(file))) {
-      onSelectFile(null, "Sera only reads PDF résumés — this file isn't a real PDF. Please upload your résumé as a PDF.")
+      onSelectFile(null, "Sera only reads PDF resumes — this file isn't a real PDF. Please upload your resume as a PDF.")
       return
     }
     onSelectFile(file)
@@ -53,7 +53,7 @@ function SeraUpload({ session, resumeFile, onSelectFile, onBegin, busy, error })
       <GlassCard>
         <h2 className="text-2xl font-bold text-fg">Good to have you, {firstName}.</h2>
         <p className="mt-1.5 mb-6 text-sm text-fg/60 leading-relaxed">
-          Now, your résumé — Sera reads it in seconds and already knows your background when the
+          Now, your resume — Sera reads it in seconds and already knows your background when the
           call starts.
         </p>
 
@@ -103,7 +103,7 @@ function SeraUpload({ session, resumeFile, onSelectFile, onBegin, busy, error })
             <span className="mx-auto mb-3 w-11 h-11 rounded-full grid place-items-center text-white bg-gradient-to-br from-yzi-cyan to-yzi-purple shadow-[0_6px_18px_rgba(139,92,246,0.35)]">
               <UploadIcon />
             </span>
-            <p className="text-sm font-medium text-fg">Drop your résumé here, or click to browse</p>
+            <p className="text-sm font-medium text-fg">Drop your resume here, or click to browse</p>
             <p className="text-xs text-fg/45 mt-1">PDF only · up to 10 MB</p>
             {import.meta.env.DEV && (
               <button
@@ -115,7 +115,7 @@ function SeraUpload({ session, resumeFile, onSelectFile, onBegin, busy, error })
                 }}
                 className="mt-3 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-300 border border-amber-400/40 hover:bg-amber-400/30 transition"
               >
-                ⚡ Dev: Load Sample Résumé
+                ⚡ Dev: Load Sample Resume
               </button>
             )}
           </div>

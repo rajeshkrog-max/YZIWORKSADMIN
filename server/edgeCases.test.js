@@ -125,7 +125,7 @@ const messagesFor = (rounds) =>
 const endOfCall = (callId, sessionId, messages, endedReason) =>
   post('/api/sera/vapi-webhook', { message: { type: 'end-of-call-report', endedReason, call: { id: callId, metadata: { sessionId } }, artifact: { messages } } })
 
-// A signed-in student with résumé and offers, ready to start.
+// A signed-in student with resume and offers, ready to start.
 async function readyStudent(email, code = 'YZI-EDGE-CAMPUS') {
   const res = await login(email, { route: 'student', studentCode: code })
   assert.equal(res.body.ok, true, res.body.error)
@@ -368,7 +368,7 @@ test('a refresh or closed tab during screening (customer-ended-call, End not pre
   const callId = (await post('/api/sera/start-call', { sessionId: id })).body.callId
   await endOfCall(callId, id, messagesFor(['screening']).slice(0, 3), 'customer-ended-call')
   await waitFor(async () => (await readSession(id)).status === 'restart_available')
-  assert.equal((await post('/api/sera/extract-resume', { sessionId: id, objectKey: 'sera-interviews/x.pdf' })).status, 409, 'no new résumé read on a restart')
+  assert.equal((await post('/api/sera/extract-resume', { sessionId: id, objectKey: 'sera-interviews/x.pdf' })).status, 409, 'no new resume read on a restart')
   assert.equal((await post('/api/sera/payment/create-order', { sessionId: id })).status, 400, 'students never pay; nobody pays for a restart')
 
   const ended = await readyStudent('pressed-end@example.com')
@@ -402,7 +402,7 @@ test('download: a report whose PDF failed earlier is rendered on demand (no lang
   assert.equal((await readSession(id)).reportPdfKey, `sera-reports/${id}.pdf`)
 })
 
-test('résumé reads are capped per session before any OpenAI call', async () => {
+test('resume reads are capped per session before any OpenAI call', async () => {
   const id = await readyStudent('many-cvs@example.com')
   await patchSession(id, { resumeReads: 6 })
   const before = llmCalls

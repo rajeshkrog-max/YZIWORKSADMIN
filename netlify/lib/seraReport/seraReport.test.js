@@ -165,10 +165,10 @@ test('PDF name: Latin part only, "Candidate" when there is none', async () => {
   assert.equal(pdfName(''), 'Candidate')
 })
 
-// ── Level, evidence and résumé (29 Oct 2026) ────────────────────────────────
+// ── Level, evidence and resume (29 Oct 2026) ────────────────────────────────
 const RESUME = 'Data Analyst Intern at Meridale Home Stores. Built a Power BI dashboard showing sales by region. priya@example.com +91 98765 43210'
 
-test('the prompt judges at the candidate level and carries the résumé without contact details', () => {
+test('the prompt judges at the candidate level and carries the resume without contact details', () => {
   const prompt = buildReportPrompt({
     transcript: SAMPLE_TRANSCRIPT, resumeHighlights: 'Sales dashboard', resumeText: RESUME, profile: { level: 'experienced', yearsExperience: 6 },
     route: 'student', rounds: ['screening', 'hr', 'final'], chosenOffer: SAMPLE_OFFER,
@@ -197,7 +197,7 @@ test('level, per-skill evidence and coverage are in the report; growth keeps its
   assert.equal(report.coverage.ratedAnswers, SAMPLE_LLM_OUTPUT.answers.length)
 })
 
-test('a résumé fact is kept only when it is in the résumé word for word', () => {
+test('a resume fact is kept only when it is in the resume word for word', () => {
   const llmJson = {
     ...SAMPLE_LLM_OUTPUT,
     resumeLinks: [
@@ -208,7 +208,7 @@ test('a résumé fact is kept only when it is in the résumé word for word', ()
   const { report, dropped } = build({ llmJson, resumeText: RESUME })
   assert.deepEqual(report.resumeLinks, [{ fact: 'Built a Power BI dashboard', tip: 'Use it when Vinit asks about a result you are proud of.' }])
   assert.ok(dropped.some((d) => d.path === 'resumeLinks[1]'))
-  assert.deepEqual(build({ llmJson }).report.resumeLinks, [], 'no résumé text → nothing can be checked → nothing shown')
+  assert.deepEqual(build({ llmJson }).report.resumeLinks, [], 'no resume text → nothing can be checked → nothing shown')
 })
 
 test('evidence: 1 answer is limited, 2–3 moderate, 4+ strong', async () => {

@@ -40,7 +40,7 @@ import { cleanFirstName } from '../../netlify/lib/seraCall/cleanFirstName.js'
  * @property {string} phone
  * @property {string | null} studentCode
  * @property {{ objectKey: string | null, highlight: string, field: string }} resume
- * @property {SeraOffer[]} offers  3, generated when the résumé is read
+ * @property {SeraOffer[]} offers  3, generated when the resume is read
  * @property {string | null} chosenOfferId
  * @property {{ screening: SeraRoundState, hr: SeraRoundState, final: SeraRoundState }} rounds
  * @property {{ screening: string | null, hr: string | null }} summaries  2 neutral lines each

@@ -9,7 +9,7 @@ test('output: a plain answer is the first item', () => {
   assert.equal(extractOutputText({ output: [message('{"ok":true}')] }), '{"ok":true}')
 })
 
-test('output: a reasoning item first does not hide the answer (the real failure on a résumé)', () => {
+test('output: a reasoning item first does not hide the answer (the real failure on a resume)', () => {
   const data = { output: [{ type: 'reasoning', content: [] }, message('{"isResume":true}')] }
   assert.equal(extractOutputText(data), '{"isResume":true}')
   assert.equal(extractOutputText({ output: [{ type: 'reasoning' }, { type: 'reasoning', summary: [] }, message('x')] }), 'x')

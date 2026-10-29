@@ -187,7 +187,7 @@ test('no squad id: refuses with 500, nothing created, nothing reserved, no seat 
   assert.deepEqual(await fs.readdir(path.join(dataDir, 'reservations')), [])
 })
 
-test('a session without a stored résumé / 3 offers never gets a call', async () => {
+test('a session without a stored resume / 3 offers never gets a call', async () => {
   await seedSession('no-offers', { offers: [] })
   await seedSession('no-resume', { resume: { objectKey: null, highlight: '', field: '' } })
   const before = vapiCalls.length

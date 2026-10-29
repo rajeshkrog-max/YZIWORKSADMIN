@@ -1,7 +1,7 @@
 import { INTERVIEW_LENGTH_LABEL } from '../../../config/seraRounds'
 
 const INCLUDES = [
-  'Questions based on your résumé',
+  'Questions based on your resume',
   'Your strengths and areas to work on',
   'A 3-step roadmap for your next role',
 ]
@@ -27,7 +27,7 @@ function Row({ label, children }) {
   )
 }
 
-// Pay card sections 1 (what you get) and 2 (account + résumé).
+// Pay card sections 1 (what you get) and 2 (account + resume).
 function OrderSummary({ email, fileName }) {
   return (
     <>
@@ -56,7 +56,7 @@ function OrderSummary({ email, fileName }) {
         <Row label="Account">
           <span className="truncate">{email}</span>
         </Row>
-        <Row label="Résumé">
+        <Row label="Resume">
           <span className="truncate" title={fileName}>{fileName}</span>
           <Tick />
         </Row>

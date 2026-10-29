@@ -37,16 +37,16 @@ export async function downloadReport(sessionId, { report } = {}) {
     const [{ renderReportPdf, reportFilename }, ...urls] = await Promise.all([
       import('../../netlify/lib/seraReport/renderReportPdf.js'),
       ...[
-        import('../assets/logo_light.jpeg'),
+        import('../assets/logo.png'),
         import('../assets/fonts/NotoSans-Regular.ttf?url'),
         import('../assets/fonts/NotoSans-Bold.ttf?url'),
         import('../assets/fonts/NotoSans-Italic.ttf?url'),
       ],
     ])
-    const [logoJpeg, regular, bold, italic] = await Promise.all(
+    const [logoPng, regular, bold, italic] = await Promise.all(
       urls.map(async ({ default: href }) => new Uint8Array(await (await fetch(href)).arrayBuffer())),
     )
-    const bytes = await renderReportPdf(report, { logoJpeg, fonts: { regular, bold, italic } })
+    const bytes = await renderReportPdf(report, { logoPng, fonts: { regular, bold, italic } })
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
     saveFile(url, reportFilename(report))
     setTimeout(() => URL.revokeObjectURL(url), 60_000)

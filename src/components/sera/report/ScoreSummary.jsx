@@ -86,7 +86,7 @@ function ScoreSummary({ report, sections }) {
           </div>
           {report.level && (
             <p className="mt-3 text-xs text-fg/55">
-              Judged at your level from your résumé: <span className="font-semibold text-fg/75">{report.level.label}</span>
+              Judged at your level from your resume: <span className="font-semibold text-fg/75">{report.level.label}</span>
             </p>
           )}
         </div>
@@ -100,7 +100,7 @@ function ScoreSummary({ report, sections }) {
         <div className="mt-3 text-sm text-fg/70 leading-relaxed space-y-2">
           <p>
             Sera rates each of your answers from 1 to 5 on five skills ({SERA_SKILLS.map((s) => s.label.toLowerCase()).join(', ')}),
-            using a written description of each level, judged at your own experience level from your résumé (fresher, early career or experienced).
+            using a written description of each level, judged at your own experience level from your resume (fresher, early career or experienced).
             Sera rates the evidence in your answers, not how polished they sound: accent, grammar, filler words and answer length are not marked down.
           </p>
           <p>

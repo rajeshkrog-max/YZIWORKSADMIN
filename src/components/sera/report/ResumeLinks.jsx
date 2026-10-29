@@ -1,14 +1,14 @@
 import { PANEL, SECTION_LABEL, SECTION_TITLE } from './reportStyles'
 
-// Experience on the résumé that would have strengthened an answer. Each fact is
-// copied word for word from the résumé (checked by the server).
+// Experience on the resume that would have strengthened an answer. Each fact is
+// copied word for word from the resume (checked by the server).
 function ResumeLinks({ links }) {
   return (
     <section className={PANEL} aria-labelledby="sera-resume-links">
-      <p className={SECTION_LABEL}>From your résumé</p>
+      <p className={SECTION_LABEL}>From your resume</p>
       <h2 id="sera-resume-links" className={`${SECTION_TITLE} mt-1`}>Worth bringing up next time</h2>
       <p className="mt-2 text-sm text-fg/60">
-        Your résumé shows this experience, but it didn't come up where it would have helped. It is not part of your score.
+        Your resume shows this experience, but it didn't come up where it would have helped. It is not part of your score.
       </p>
       <ul className="mt-5 flex flex-col gap-4">
         {links.map((link) => (

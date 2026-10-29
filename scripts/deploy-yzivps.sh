@@ -28,7 +28,7 @@ echo "$TEST_OUT" | grep -q "^ℹ fail 0" || { echo "Tests failed, nothing was de
 
 echo "2/6 backing up and uploading the server files"
 # Everything the server imports at run time (tests excluded), so the host never runs a mix of old and new files.
-RUNTIME="server/index.js server/store.js server/shutdown.js server/recovery.js server/formEndpoints.js server/applicationUploads.js server/alert.js netlify/lib src/config src/shared netlify/functions/send-otp.js netlify/functions/verify-otp.js netlify/functions/send-contact.js package.json package-lock.json"
+RUNTIME="server/index.js server/store.js server/shutdown.js server/recovery.js server/formEndpoints.js server/applicationUploads.js server/alert.js netlify/lib src/config src/shared src/assets/logo.png src/assets/fonts netlify/functions/send-otp.js netlify/functions/verify-otp.js netlify/functions/send-contact.js package.json package-lock.json"
 OLD_LOCK=$(ssh "$HOST" "sha256sum $APP/package-lock.json 2>/dev/null | cut -d' ' -f1" || true)
 # shellcheck disable=SC2086
 tar --force-local --exclude='*.test.js' -czf - $RUNTIME | ssh "$HOST" "sudo -u yzi bash -c 'cd $APP && tar czf /home/yzi/backups/yzi-backend-$STAMP.tgz server src netlify package.json package-lock.json .env && mkdir -p netlify/functions && tar xzf - && echo $BUILD > BUILD' && echo uploaded"

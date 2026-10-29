@@ -1,7 +1,7 @@
 // The ONLY place the offer tiles talk to the backend. Contract:
 // docs/sera-interview-contract.md
 //
-// The 3 offers themselves arrive with the résumé check (seraResumeService) and
+// The 3 offers themselves arrive with the resume check (seraResumeService) and
 // live on the session (src/shared/seraSession.js); this only saves the choice.
 import { isMockMode } from './seraAuthService'
 

@@ -14,7 +14,7 @@ import { roundsFor } from '../config/seraRounds.js'
 // A fake LLM that always answers with the given fixture.
 const fixtureLlm = (json) => async () => structuredClone(json)
 
-// Résumé check + offers, as prepareResume() returns them.
+// Resume check + offers, as prepareResume() returns them.
 export async function mockPreparedResume(fileName) {
   const offers = await generateOffers(fixtureLlm(SAMPLE_OFFERS_LLM_JSON), {
     resumeText: SAMPLE_RESUME_TEXT,
@@ -51,7 +51,7 @@ export async function buildMockReportFromSession(session) {
 // — to check that missing data hides instead of showing empty.
 export function buildMockReport({ route = 'student', firstName = 'Priya', variant = null } = {}) {
   let transcripts = SAMPLE_TRANSCRIPTS
-  // Level, growth kinds and a résumé link, so the preview shows every section.
+  // Level, growth kinds and a resume link, so the preview shows every section.
   let llmJson = {
     ...SAMPLE_LLM_OUTPUT,
     candidateLevel: 'fresher',

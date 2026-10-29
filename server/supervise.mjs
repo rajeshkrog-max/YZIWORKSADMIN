@@ -8,7 +8,7 @@
 //   - Touches run/watchdog.beat so cron (server/ensure.sh) can tell the watchdog is alive.
 //   - Creating run/stop stops Node and the watchdog, and nothing brings them back until the file is removed.
 //
-// The log line never carries a secret, a résumé, a transcript or a provider response. Only fixed fields.
+// The log line never carries a secret, a resume, a transcript or a provider response. Only fixed fields.
 import http from 'node:http'
 import net from 'node:net'
 import fs from 'node:fs'

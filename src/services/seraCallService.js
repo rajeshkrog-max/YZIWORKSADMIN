@@ -1,6 +1,6 @@
 // The ONLY place the interview talks to the backend: start the interview's ONE
 // Vapi squad call, release an unused reservation, poll for the report.
-// The server builds the call from the stored session (résumé, offers, payment or
+// The server builds the call from the stored session (resume, offers, payment or
 // seat) — the browser only says which session. See docs/sera-vapi.md.
 
 async function postJson(path, body) {

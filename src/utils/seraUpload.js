@@ -19,11 +19,11 @@ export async function isPdfFile(file) {
 
 export async function uploadResumeToR2(file) {
   if (!file) {
-    throw new Error('Please select a résumé to upload')
+    throw new Error('Please select a resume to upload')
   }
 
   if (!(await isPdfFile(file))) {
-    throw new Error("Sera only reads PDF résumés — this file doesn't look like a PDF")
+    throw new Error("Sera only reads PDF resumes — this file doesn't look like a PDF")
   }
 
   if (file.size > MAX_SIZE) {
@@ -39,7 +39,7 @@ export async function uploadResumeToR2(file) {
       const b64 = typeof res === 'string' && res.includes(',') ? res.split(',')[1] : res
       resolve(b64)
     }
-    reader.onerror = () => reject(new Error('Failed to read résumé file'))
+    reader.onerror = () => reject(new Error('Failed to read resume file'))
     reader.readAsDataURL(file)
   })
 
@@ -61,7 +61,7 @@ export async function uploadResumeToR2(file) {
   const result = await uploadResponse.json()
 
   if (!result.success || !result.objectKey) {
-    throw new Error(result.error || 'Unable to upload résumé. Please try again.')
+    throw new Error(result.error || 'Unable to upload resume. Please try again.')
   }
 
   return {

@@ -33,7 +33,7 @@ const hasAgentLine = (text, transcript) =>
 
 const MIN_RESUME_FACT_WORDS = 3
 
-// resumeText: the candidate's résumé text; résumé facts must appear in it word for word.
+// resumeText: the candidate's resume text; resume facts must appear in it word for word.
 // → { verified, dropped: [{ path, reason, text? }] }
 export function verifyReport(llmJson, transcript, { resumeText = '' } = {}) {
   const dropped = []
@@ -81,7 +81,7 @@ export function verifyReport(llmJson, transcript, { resumeText = '' } = {}) {
   const resumeLinks = (llmJson.resumeLinks ?? []).slice(0, 2).flatMap((item, i) => {
     const fact = normalise(item?.resumeFact)
     if (!resume || fact.split(' ').filter(Boolean).length < MIN_RESUME_FACT_WORDS || !resume.includes(fact) || !item?.tip?.trim()) {
-      drop(`resumeLinks[${i}]`, 'résumé fact not found in the résumé', item?.resumeFact)
+      drop(`resumeLinks[${i}]`, 'resume fact not found in the resume', item?.resumeFact)
       return []
     }
     return [{ fact: item.resumeFact.trim(), tip: item.tip.trim() }]
