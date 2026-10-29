@@ -1,6 +1,6 @@
 {
-  "name": "YZIWorks",
-  "short_name": "YZIWorks",
+  "name": "YZI Works",
+  "short_name": "YZI Works",
   "icons": [
     { "src": "/web-app-manifest-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/web-app-manifest-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
