@@ -8,7 +8,13 @@ import { roundOfAssistantName, SQUAD_MEMBERS } from './squad.js'
 
 export const NEARLY_UP_LEAD_SECONDS = 40 // "nearly up" this long before the round's end
 export const HANDOFF_BACKSTOP_SECONDS = 25 // HR: if Vinit has not handed to Sonia this long after "time is up"
-export const FINAL_END_BACKSTOP_SECONDS = 20 // Final: Sonia has no end-call tool, so end the call this long after "time is up"
+export const FINAL_END_BACKSTOP_SECONDS = 20 // Final: end the call this long after "time is up" if Sonia has not ended it herself
+// Vapi has dropped an end-call before (call 01a17d37…, 27 Oct: the candidate spoke right after it and the call ran on
+// until the 900 s cap). So while the call is still live, end-call is sent again, this many times, this far apart.
+export const END_CALL_RETRIES = 3
+export const END_CALL_RETRY_SECONDS = 10
+export const END_CALL_RETRY_STEPS = Array.from({ length: END_CALL_RETRIES }, (_, i) => `end-call-retry-${i + 1}`)
+export const isEndCallStep = (step) => step === 'end-call' || END_CALL_RETRY_STEPS.includes(step)
 
 export const ROUND_ORDER = ['screening', 'hr', 'final']
 
@@ -42,6 +48,10 @@ const CLOSE_NOW = {
   hr: 'Do not ask another question. Say your closing lines now in at most two short sentences, then call handoff_to_assistant.',
   final: 'Do not ask another question or repeat one. Say your closing lines now in at most two short sentences, then call endCall.',
 }
+// The full "time is up" note per round (the same text roundNote sends).
+export const TIME_UP_NOTES = Object.fromEntries(
+  Object.entries(CLOSE_NOW).map(([round, closing]) => [round, `Interview system note: time is up. ${closing}`]),
+)
 const WRAP_UP_SOON = 'Do not start a new topic. After the candidate finishes this answer, close the round.'
 
 export const roundNote = (kind, round) => ({
@@ -65,7 +75,7 @@ export const FORCE_HANDOFF_TO_SONIA = {
 export const END_CALL = { type: 'end-call' }
 
 // The steps for one round, in seconds from the moment it starts.
-// → [{ afterSeconds, step: 'nearly' | 'up' | 'force-handoff' | 'end-call' }]
+// → [{ afterSeconds, step: 'nearly' | 'up' | 'force-handoff' | 'assume-final' | 'end-call' | 'end-call-retry-N' }]
 export function planRoundTimers(round, seconds) {
   const nearly = Math.max(Math.round(seconds / 2), seconds - NEARLY_UP_LEAD_SECONDS)
   const plan = [
@@ -76,7 +86,11 @@ export function planRoundTimers(round, seconds) {
     plan.push({ afterSeconds: seconds + HANDOFF_BACKSTOP_SECONDS, step: 'force-handoff' }) // only if Vapi's signals show Vinit still talking
     plan.push({ afterSeconds: seconds + HANDOFF_BACKSTOP_SECONDS + 10, step: 'assume-final' }) // only if no signals were ever seen
   }
-  if (round === 'final') plan.push({ afterSeconds: seconds + FINAL_END_BACKSTOP_SECONDS, step: 'end-call' })
+  if (round === 'final') {
+    plan.push({ afterSeconds: seconds + FINAL_END_BACKSTOP_SECONDS, step: 'end-call' })
+    // only while the call is still live (the server's isCurrent checks that)
+    END_CALL_RETRY_STEPS.forEach((step, i) => plan.push({ afterSeconds: seconds + FINAL_END_BACKSTOP_SECONDS + END_CALL_RETRY_SECONDS * (i + 1), step }))
+  }
   return plan
 }
 
@@ -94,11 +108,19 @@ export function planForResume(plan, { elapsedSeconds = 0, done = [] } = {}) {
 
 // null = a state-only step (nothing is sent to the call).
 const messageFor = (step, round) =>
-  step === 'nearly' ? roundNote('nearly', round) : step === 'up' ? roundNote('up', round) : step === 'force-handoff' ? FORCE_HANDOFF_TO_SONIA : step === 'end-call' ? END_CALL : null
+  step === 'nearly'
+    ? roundNote('nearly', round)
+    : step === 'up'
+      ? roundNote('up', round)
+      : step === 'force-handoff'
+        ? FORCE_HANDOFF_TO_SONIA
+        : isEndCallStep(step)
+          ? END_CALL
+          : null
 
 // Steps that cut the current interviewer off. Sent mid-sentence, the rest of the sentence is spoken
 // in the NEXT interviewer's voice (27 Oct 2026: Vinit's closing came out as Sonia), so they wait for quiet.
-export const WAITS_FOR_QUIET = new Set(['force-handoff', 'end-call'])
+export const WAITS_FOR_QUIET = new Set(['force-handoff', 'end-call', ...END_CALL_RETRY_STEPS])
 
 // One set of timers per interview session.
 //  send(controlUrl, message)           → POST to the call's live-control URL

@@ -118,12 +118,13 @@ Vinit's and Sonia's prompts say *"You can't see a clock. The interview system �
 
 | When | What the server sends into the call |
 |---|---|
-| HR round starts (card tap) | HR timers start. 200 s in: `add-message` "Interview system note: time is nearly up." (read on the next turn). 240 s: "…time is up." (makes Vinit close and call `handoff_to_assistant`) |
+| HR round starts (card tap) | HR timers start. 200 s in: `add-message` "Interview system note: time is nearly up." (read on the next turn). 240 s: "Interview system note: time is up. Thank the candidate in one sentence and hand over to the final round now. Do not ask another question." (makes Vinit close and call `handoff_to_assistant`) |
 | HR 265 s, Vinit still talking | `handoff` to `sonia-final round` — **only if** Vapi's round signals have been arriving (otherwise it could restart Sonia) |
 | HR 275 s, no Vapi signals ever seen | assume Vinit handed off and start Sonia's timers |
 | Sonia starts (`assistant.started` / `conversation-update` with her `assistantName`) | the same two notes at 200 s and 240 s |
 | Sonia 260 s | `end-call` (Sonia should already have ended it with her `endCall` tool) |
 | 8 s after that end-call, call still open | `session/get` answers `hangUp: true` and the page leaves the call itself (27 Oct 2026: an accepted `end-call` did not end the call, which ran to the 900 s cap) |
+| Sonia 270 / 280 / 290 s | `end-call` again (`end-call-retry-1..3`), only while the call is still live: no end-of-call report yet and, with `VAPI_PRIVATE_KEY`, `GET /call/{id}` not `ended`. Vapi dropped one end-call on call `01a17d37…` (27 Oct) and the call ran to the 900 s cap. Each attempt is logged as `[Vapi] session … final timer end-call-retry-N` |
 | Anything else | `maxDurationSeconds` 900 ends a call nothing else ended |
 
 The "time is up" note tells each interviewer exactly how to close (`roundNote(kind, round)` in `rounds.js`); a bare "time is up" had Sonia repeat her last question. The HR backstop handoff, the final `end-call` and the card-tap handoff all **wait until the current interviewer stops speaking** (`speaking.js`, from Vapi's `speech-update` messages; at most 20 s, 8 s for the card tap). A handoff sent mid-sentence has the rest of that sentence spoken in the next interviewer's voice: on 27 Oct 2026 the backstop cut Vinit's closing and Sonia's voice finished it.
