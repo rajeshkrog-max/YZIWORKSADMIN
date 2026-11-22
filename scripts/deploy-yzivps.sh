@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Deploys the backend (and optionally the frontend) to YZIVPS (Bluehost VPS, Ubuntu, systemd + Apache), then proves the
-# live site works. Replaces scripts/deploy-sera-vapi.sh, which targets the old cPanel host (YZIServer) and stays untouched.
+# Deploys the backend (and optionally the frontend) to the production VPS (BigRock, 64.247.186.129, ssh alias YZINEW;
+# Ubuntu, systemd + Apache), then proves the live site works. The Bluehost VPS (YZIVPS) was retired on 22 Nov 2026.
+# Replaces scripts/deploy-sera-vapi.sh, which targets the old cPanel host (YZIServer) and stays untouched.
 # Secrets are never handled here: the server .env lives on the VPS only and is edited there.
 #
 #   bash scripts/deploy-yzivps.sh              # backend only
@@ -8,7 +9,7 @@
 #   FORCE=1 bash scripts/deploy-yzivps.sh      # restart even with an interview live or a report being built
 set -euo pipefail
 
-HOST=YZIVPS
+HOST=${DEPLOY_HOST:-YZINEW}
 SITE=https://yziworks.com
 STAMP=$(date +%Y%m%d-%H%M)
 cd "$(dirname "$0")/.."
