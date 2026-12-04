@@ -1,38 +1,8 @@
-# Scope: YZI Works hardening
+# Epic: Hardening (what is already built)
 
-YZI Works is the live Young Zone India site: marketing pages, the Early Builder, Early Partner and contact forms, and Meet Ai Sera, a paid AI interview. This scope has one goal: make everything that is already built work every time, and keep it that way.
+Part of the [YZI Works scope](index.md). This epic has one goal: make everything that is already built (marketing pages, the Early Builder, Early Partner and contact forms, Meet Ai Sera) work every time, and keep it that way. Build approach, workflow and the legend are in `index.md`; the At a glance table there covers this file too.
 
-**Build approach:** Tracer Bullet (prove the whole pipe works end to end before thickening any part of it). Each hardening item is finished and proven on the live system before the next one starts. (basis: tracer bullets prove the layers connect early)
-**Workflow:** GA (after develop: `/check verify`, `/test`, a fresh model `/check review`, then `/document`). The project default level of rigor, chosen because payments and candidate personal data are involved. `/architect` is the recommended first stop for a feature with a real decision, but skippable when you already know the build. Any feature can carry its own tag (e.g. `· Beta`) to do more or less.
-
-_These are recommendations to keep your build orderly, not requirements. Skip anything that does not fit: if you already know how to build a feature, use `/develop` and skip `/architect`. You decide when a feature is `done`._
-
-**One thing to confirm first.** You described YZIServer as an always on VPS. What the session saw behaves like shared cPanel hosting: a jailed shell, a separate process space for every ssh login (so a restart cannot find a server another login started), a firewall that answers HTTP 406 to PDF and Word uploads, and a cron job as the only keepalive. The server was down for about 13 minutes on 2026-10-08 and had been restarted by cron about 200 times. Feature 1 starts by settling this, because it decides how the other reliability items are built.
-
-## At a glance
-
-| # | Feature | Phase | Status |
-|---|---------|-------|--------|
-| A | Marketing site | Existing | existing |
-| B | Application and contact forms | Existing | in-progress |
-| C | Meet Sera login and student codes | Existing | in-progress |
-| D | Meet Sera résumé check and offers | Existing | existing |
-| E | Meet Sera payment | Existing | in-progress |
-| F | Meet Sera live interview (Vapi squad) | Existing | in-progress |
-| G | Meet Sera report and PDF | Existing | in-progress |
-| H | Backend service on YZIServer | Existing | in-progress |
-| I | Deploy and sync checks | Existing | in-progress |
-| 1 | Reliable backend runtime | Foundation | done |
-| 2 | Source control and push time checks | Foundation | planned |
-| 3 | Uptime monitor and alert | Foundation | planned |
-| 4 | Error log and failure alerts | Foundation | planned |
-| 5 | Backups of server data | Foundation | planned |
-| 6 | Real browser check of the application forms | Slice 1 | planned |
-| 7 | Real call end to end test | Slice 1 | planned |
-| 8 | Payment safety | Slice 2 | planned |
-| 9 | WhatsApp login verification | Slice 2 | planned |
-| 10 | Retire legacy code and rotate secrets | Slice 3 | planned |
-| 11 | New favicon and app icons | Slice 3 | in-progress |
+**Host history.** Feature 1 was designed for YZIServer (shared cPanel: jailed shell, per login process spaces, HTTP 406 on PDF and Word bodies, cron as the only keepalive). The backend moved to the Bluehost VPS (YZIVPS, systemd) on 2026-10-24, and again to the BigRock NVMe VPS (`ssh YZINEW`) on 2026-11-22. Feature 12 proves the BigRock move with evidence. Rows below that still name YZIServer describe the state when they were written.
 
 ## Already built (enrolled for context)
 
@@ -99,7 +69,7 @@ Server errors, failed emails and failed R2, OpenAI or Vapi calls land in one pla
 
 ### 5. Backups of server data · needs a decision
 Sessions, orders and student codes copied off the server on a schedule, with a restore you have actually tried. (basis: three copies, one offsite, test the restore)
-**Done when:** a backup runs without you, a copy exists off the server, and one restore into a clean folder has been proven to boot the server.
+**Done when:** a backup runs without you, a copy exists off the server, and one restore into a clean folder has been proven to boot the server. Since 23 Nov this also covers the marketplace data (feature 13) and is part of the plan's launch checklist (feature 12).
 - [ ] Design it (spec): `/architect backups of server data`
 
 ## Slice 1: Prove the live flows
@@ -111,14 +81,14 @@ A scripted run in a real browser on the live domain submits the Early Builder, E
 
 ### 7. Real call end to end test · needs a decision
 One scripted run of login, résumé, offers, the live call, report and PDF against the real system, so the paid flow is proven and not only simulated.
-**Done when:** a run ends with a stored report and a downloadable PDF, reports how many real minutes and rupees it used, and cannot run twice by accident.
+**Done when:** a run ends with a stored report and a downloadable PDF, reports how many real minutes and rupees it used, and cannot run twice by accident. This is the 23 Nov plan's Phase 1 item 8 (Sera Interview and PDF verified end to end), so it is due before 1 Dec.
 - [ ] Design it (spec): `/architect real call end to end test`
 
 ## Slice 2: Money and login
 
 ### 8. Payment safety · needs a decision
 A real test payment goes through create, verify and the webhook once, and a double click or a retry never charges twice or loses a paid order. (basis: verify the signature, make the webhook idempotent)
-**Done when:** a test payment creates one order and one interview; a repeated verify or webhook changes nothing; a paid but unused order can still start a call; each case is a test.
+**Done when:** a test payment creates one order and one interview; a failed payment is recorded as failed; a repeated verify or webhook changes nothing; a paid but unused order can still start a call; each case is a test. This is the 23 Nov plan's Phase 1 item 9; showing these outcomes to admins is feature 27.
 - [ ] Design it (spec): `/architect payment safety`
 
 ### 9. WhatsApp login verification
@@ -139,34 +109,31 @@ Replace the current favicon with the new YZIWorks icon set from `C:\Users\vaibh\
 - [x] Build it: `/develop new favicon and app icons` (deployed to yziworks.com 2026-10-08, build ec3f77e+local-20261008-2223)
 - [ ] Verify it: `/check verify new favicon and app icons`
 
+## Launch readiness (23 Nov plan, before 1 Dec)
+
+### 12. BigRock migration verification · in-progress
+The 23 Nov plan asks for evidence, not just "the domain loads", that the move to the BigRock VPS (`ssh YZINEW`) is complete, plus recovery notes a second person can follow. Rows 5 (backups and restore), 7 (Sera Interview and PDF end to end) and 8 (payments and webhooks) cover their parts of the same checklist.
+**Done when:** a dated evidence file shows DNS, routing and SSL for both domains, backend and frontend health, a restart drill, data present and intact after the move, login and permissions, Razorpay webhook reaching the new host, email and WhatsApp delivery; `AGENTS.md` and `server/AGENTS.md` name the BigRock host; a recovery runbook names a second authorised technical owner (recorded `OPEN` by decision on 27 Nov; secret rotation `NOT DONE` by decision).
+spec [0004](../specs/0004-bigrock-migration-verification/index.md) · code in `scripts/verify-host.mjs`, `scripts/verify-host/`, `docs/evidence/`, `docs/runbook/`, plus the Razorpay webhook in `netlify/lib/seraPayment/` and `server/index.js`
+- [x] Design it (spec): `/architect bigrock migration verification`
+- [ ] Build it: `/develop bigrock migration verification`
+  - [ ] Evidence script core, redaction, and the frozen data baseline against YZIVPS while it still exists (AC-1, AC-7, AC-14)
+  - [ ] Outside and inside checks: DNS, SSL, real visitor IP, health, separation and permissions, the `JWT_SECRET` fix (AC-2 to AC-5, AC-8)
+  - [ ] Razorpay webhook built, deployed and proven with one real payment, one failed attempt and a refund (AC-10)
+  - [ ] Runbook with offsite key copy, reverse DNS, then the guarded kill and reboot drill (AC-6, AC-11, AC-12)
+  - [ ] Manual proofs, rollup, PDF, sign off, then docs refreshed and YZIVPS cancelled (AC-9, AC-11, AC-13 to AC-15)
+- [ ] Verify it: `/check verify bigrock migration verification`
+- [ ] Test it: `/test bigrock migration verification`
+- [ ] Review it (fresh model): `/check review bigrock migration verification`
+- [ ] Document it: `/document bigrock migration verification`
+
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
 - **Personal data retention and deletion**: delete old résumés and transcripts on a schedule and remove one person's data on request · needs a decision · GA
-- **Move to another host**: only if feature 1 finds this host cannot be made reliable · needs a decision
+- **Tested rebuild on a fresh VPS**: the recovery runbook from feature 12 lists the config inventory, but nobody has rebuilt the platform from it · needs a decision · from spec 0004
+- **Move to another host**: only if feature 1 finds this host cannot be made reliable · needs a decision (overtaken: moved to YZIVPS on 24 Oct and to BigRock on 22 Nov)
 - **Spend caps and cost alerts**: a monthly limit and an alert for OpenAI and Vapi spend · needs a decision
-- **Admin view of interviews and student codes**: see sessions, seats and failures without opening files on the server · needs a decision
-
-## Legend
-
-**The decision box.** Every feature carries exactly one, the sub-task whose label ends with `(spec)`. Its wording varies (`Design it (spec)` normally, `Decide the stack (spec)` on Stack & architecture), so skills locate it by that `(spec)` suffix, never by an exact label. Every other box is an execution box and `/architect` never ticks one.
-
-**Feature lifecycle**: the scope updates as a feature moves; each row is what it shows and who sets it:
-
-| State | Set by | The feature shows |
-|---|---|---|
-| `planned` · needs a decision | `/scope` | one box: `Design it (spec): /architect <feature>` |
-| `in-progress` (designed) | **`/architect` at spec capture** | `Design it` ticked; spec linked; `Build it: /develop <feature>` + **2 to 5 milestones**; the tier's closing boxes (`Verify it` Alpha+, `Test it` Beta+, `Review it` + `Document it` GA); any surfaced follow-up enrolled |
-| `in-progress` (building) | `/develop` | milestone sub-boxes tick one by one; code pointer filled |
-| `in-progress` (verified) | `/check verify` | `Build it` + milestones ticked; `Verify it` ticked |
-| `done` | **you, when you decide it is** (any skill sets it when you say so); `/sync` reconciles | boxes you ran ticked, skipped ones marked skipped; the tier's last stage (`Prototype` → after `/develop`; `Alpha` → after `/check verify`; `Beta`/`GA` → after `/test`) is the suggested point to call it done; `/sync` captures conventions |
-
-- **Next step** = the first unticked box (always a command or a tracked milestone).
-- **needs a decision** = run `/architect` first; otherwise straight to `/develop` (or `/audit` for standards & tooling). The tag drops once the spec is captured.
-- **Atomic build tasks live in the spec's `## Build plan`, not here**: the scope carries only the milestone rollup.
-- **Status** `planned` → `in-progress` → `done`, plus `existing` (pre-workflow) and `dropped` (de-scoped, kept for history).
-- **Workflow tier tag** beside a heading (e.g. `· GA`, `· Beta`) sets that one feature's rigor above or below the project default; no tag inherits the default.
-- **Workflow** (header line) is the project default, what runs after `/develop`: **Prototype** = nothing; **Alpha** = `/check verify`; **Beta** = `/check verify` then `/test`; **GA** = adds a fresh model `/check review` then `/document`. A feature built on an unratified decision (an `Assumed` spec) stays flagged, but that never blocks `done`.
-- **Pointer line** (`spec <n> · code in <path>`): the spec link added by `/architect`, the code path by `/develop`.
+- **Admin view of interviews and student codes**: see sessions, seats and failures without opening files on the server · needs a decision (the marketplace admin, features 26 and 27, may absorb part of this)
 
 ## References
 

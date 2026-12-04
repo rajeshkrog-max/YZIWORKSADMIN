@@ -369,7 +369,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-hidden">
-      <div className="relative w-full max-w-5xl bg-yzi-card rounded-3xl overflow-hidden border border-fg/10 shadow-2xl my-8 max-h-[90vh] overflow-y-auto overscroll-contain">
+      <div className="relative w-full max-w-5xl bg-yzi-card rounded-3xl overflow-hidden border border-fg/10 shadow-2xl mt-14 mb-4 sm:mt-16 sm:mb-6 max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
 
         <button
           onClick={() => {
@@ -409,14 +409,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Full Name
                   </label>
                   <input
                     name="fullName"
                     value={formData.fullName}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.fullName && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -426,7 +426,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Your Role in Organization
                   </label>
                   <input
@@ -434,7 +434,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                     value={formData.role}
                     onChange={handleChange}
                     placeholder="e.g. Owner, Manager, HR..."
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.role && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -445,14 +445,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Business / Organization Name
                 </label>
                 <input
                   name="businessName"
                   value={formData.businessName}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                 />
                 {errors.businessName && (
                   <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -462,14 +462,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Business Type
                 </label>
                 <select
                   name="businessType"
                   value={formData.businessType}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                 >
                   <option value="">Select</option>
                   <option value="Local Business / Shop">
@@ -489,14 +489,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Industry
                 </label>
                 <select
                   name="industry"
                   value={formData.industry}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                 >
                   <option value="">Select Industry</option>
                   {industries.map(item => (
@@ -514,14 +514,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
               {formData.industry === 'Other' && (
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Please specify industry
                   </label>
                   <input
                     name="otherIndustry"
                     value={formData.otherIndustry}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.otherIndustry && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -533,14 +533,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     City
                   </label>
                   <input
                     name="city"
                     value={formData.city}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.city && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -550,14 +550,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Years in Business
                   </label>
                   <select
                     name="years"
                     value={formData.years}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   >
                     <option value="">Select</option>
                     <option value="Less than 1 year">
@@ -576,7 +576,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   What are you looking for?
                 </label>
                 <textarea
@@ -585,7 +585,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                   onChange={handleChange}
                   rows="3"
                   placeholder="Tell us briefly what kind of people you are looking for..."
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple resize-none"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition resize-none"
                 />
                 {errors.talentNeed && (
                   <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -596,7 +596,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Email
                   </label>
                   <input
@@ -604,7 +604,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.email && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -614,7 +614,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Phone (WhatsApp)
                   </label>
                   <input
@@ -624,7 +624,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                     onChange={handleChange}
                     placeholder="10-digit number"
                     maxLength="10"
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.phone && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -635,14 +635,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   How did you hear about us?
                 </label>
                 <select
                   name="source"
                   value={formData.source}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                 >
                   <option value="">Select</option>
                   <option value="Instagram">Instagram</option>
@@ -660,14 +660,14 @@ function EarlyPartnersForm({ isOpen, onClose }) {
 
               {formData.source === 'Other' && (
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Please specify
                   </label>
                   <input
                     name="otherSource"
                     value={formData.otherSource}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition"
                   />
                   {errors.otherSource && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -678,7 +678,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               )}
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Anything else you want to tell us? (Optional)
                 </label>
                 <textarea
@@ -686,7 +686,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                   value={formData.anythingElse}
                   onChange={handleChange}
                   rows="2"
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-purple resize-none"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-purple/70 focus:ring-4 focus:ring-yzi-purple/15 transition resize-none"
                 />
               </div>
 
@@ -871,7 +871,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
               <button
                 type="submit"
                 disabled={isProcessingSubmission || isOtpLaunching}
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white font-semibold hover:scale-[1.02] transition-transform mt-5 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white font-semibold shadow-[0_8px_24px_-8px_rgba(255,0,138,0.55)] hover:brightness-110 active:scale-[0.98] transition mt-5 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isProcessingSubmission
                   ? 'Processing...'
@@ -886,7 +886,7 @@ function EarlyPartnersForm({ isOpen, onClose }) {
           </div>
 
           <div
-            className="hidden lg:block relative overflow-hidden"
+            className="hidden lg:block relative overflow-hidden lg:sticky lg:top-0 lg:self-start lg:h-[calc(100dvh-6rem)]"
             style={{
               backgroundImage: `url(${photo})`,
               backgroundSize: 'cover',

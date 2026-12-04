@@ -5,6 +5,9 @@ import ChoiceModal from './ChoiceModal'
 import EarlyBuildersForm from './EarlyBuildersForm'
 import EarlyPartnersForm from './EarlyPartnersForm'
 import ThemeToggle from '../theme/ThemeToggle'
+import { useMe } from './marketplace/useMe'
+import AccountMenu from './marketplace/AccountMenu'
+import { signOut } from '../services/marketplaceAuthService'
 
 // Desktop nav links: on hover/focus a thin orange→blue underline grows from the
 // centre with a soft neon glow (weaker in light theme). It lives on ::after, so
@@ -25,6 +28,7 @@ function Navbar() {
   const [isBuildersOpen, setIsBuildersOpen] = useState(false)
   const [isPartnersOpen, setIsPartnersOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const { me } = useMe()
 
   return (
     <>
@@ -40,25 +44,44 @@ function Navbar() {
 
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
-            <Link to="/about" className={NAV_LINK_CLASS}>About Us</Link>
+            {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
+            <Link to="/jobs" className={NAV_LINK_CLASS}>Find Work</Link>
             <Link to="/meet-sera" className={NAV_LINK_CLASS}>
               Meet Ai Sera
             </Link>
+            <Link to="/about" className={NAV_LINK_CLASS}>About Us</Link>
+            {me && (
+              <Link to="/my-work" className={NAV_LINK_CLASS}>My Work</Link>
+            )}
+            {me?.roles?.hr && (
+              <Link to="/hr/jobs" className={NAV_LINK_CLASS}>HR workspace</Link>
+            )}
           </div>
 
-          {/* Desktop CTA */}
+          {/* Desktop account and CTA (spec 0008 AC-1): Sign in for guests; the account menu (My profile, HR
+              workspace, Sign out) for signed in people. */}
+          <div className="hidden md:flex items-center gap-4">
+          {me ? (
+            <AccountMenu me={me} onSignOut={() => signOut()} />
+          ) : (
+            <Link to="/signin" className={`${NAV_LINK_CLASS} text-sm text-fg/80`}>Sign in</Link>
+          )}
           <button 
             onClick={() => setIsChoiceOpen(true)}
-            className="hidden md:block px-5 py-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium hover:scale-105 transition-transform"
+            className="px-5 py-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium hover:scale-105 transition-transform"
           >
             Apply Now
           </button>
+          </div>
 
-          {/* Mobile: theme toggle + hamburger */}
+          {/* Mobile: theme toggle, the account menu when signed in, and the hamburger */}
           <div className="md:hidden flex items-center gap-3">
             <ThemeToggle variant="compact" />
-            <button 
+            {me && <AccountMenu me={me} onSignOut={() => signOut()} />}
+            <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-expanded={isMobileMenuOpen}
+              aria-label="Menu"
               className="flex flex-col gap-1.5 p-2"
             >
               <span className={`w-6 h-0.5 bg-fg transition-all ${isMobileMenuOpen ? 'rotate-45 translate-y-2' : ''}`}></span>
@@ -76,12 +99,14 @@ function Navbar() {
         {/* Mobile Menu — now mirrors the desktop menu exactly */}
         {isMobileMenuOpen && (
           <div className="md:hidden bg-pure/95 border-t border-fg/10 px-5 py-6 space-y-4">
-            <Link 
-              to="/about" 
+            {/* Same items and order as the desktop row (spec 0008 AC-1); My profile and Sign out live in the
+                account menu beside the hamburger. */}
+            <Link
+              to="/jobs"
               onClick={() => setIsMobileMenuOpen(false)}
               className="block text-fg/90 py-2"
             >
-              About Us
+              Find Work
             </Link>
             <Link
               to="/meet-sera"
@@ -90,6 +115,18 @@ function Navbar() {
             >
               Meet Ai Sera
             </Link>
+            <Link
+              to="/about"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block text-fg/90 py-2"
+            >
+              About Us
+            </Link>
+            {me && <Link to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">My Work</Link>}
+            {me?.roles?.hr && (
+              <Link to="/hr/jobs" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">HR workspace</Link>
+            )}
+            {!me && <Link to="/signin" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">Sign in</Link>}
             <div className="flex items-center justify-between py-2">
               <span className="text-fg/90">Theme</span>
               <ThemeToggle variant="inline" />

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly full pgBackRest backup, 20:30 UTC (before yzi-backup at 21:30)
+
+[Timer]
+OnCalendar=Sun *-*-* 20:30:00 UTC
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,36 @@
+# /etc/pgbackrest/pgbackrest.conf on BigRock (spec 0005), owner root:postgres, mode 640.
+# This copy has NO secrets. pgbackrest-setup.sh writes the real file from prompts; the three secret values
+# (marked <secret>) also live in the owner's password manager (AC-8).
+
+[global]
+# Off site repository: private R2 bucket, path style, everything under /pgbackrest
+repo1-type=s3
+repo1-s3-endpoint=<R2_ACCOUNT_ID>.r2.cloudflarestorage.com
+repo1-s3-region=auto
+repo1-s3-uri-style=path
+repo1-s3-bucket=yzi-pg-backup
+repo1-path=/pgbackrest
+repo1-s3-key=<secret: R2 access key id>
+repo1-s3-key-secret=<secret: R2 secret access key>
+
+# Encryption: lose this passphrase and every backup in R2 is unreadable
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass=<secret: passphrase>
+
+# Restore to any second in the last 14 days
+repo1-retention-full-type=time
+repo1-retention-full=14
+
+compress-type=zst
+process-max=1
+start-fast=y
+log-level-console=info
+log-level-file=detail
+
+# Asynchronous WAL push: an R2 or network outage queues WAL here instead of stalling Postgres
+archive-async=y
+spool-path=/var/spool/pgbackrest
+
+[yzi]
+pg1-path=/var/lib/postgresql/18/main
+pg1-socket-path=/var/run/postgresql

@@ -89,33 +89,54 @@ async function newDir() {
   return d
 }
 
-async function startApp(dataDir, extraEnv = {}) {
-  const port = 49000 + Math.floor(Math.random() * 1000)
-  const proc = spawn(process.execPath, [path.join(here, 'index.js')], {
-    env: {
-      ...cleanEnv(),
-      SERA_SKIP_DOTENV: '1',
-      SERA_PORT: String(port),
-      SERA_DATA_DIR: dataDir,
-      SERA_SEED_SAMPLE_CODES: '1',
-      VAPI_API_BASE: `http://127.0.0.1:${vapi.port}`,
-      OPENAI_API_BASE: `http://127.0.0.1:${openai.port}`,
-      OPENAI_API_KEY: 'test-openai',
-      VAPI_PUBLIC_KEY: 'test-pub',
-      VAPI_SQUAD_ID: 'squad',
-      VAPI_WEBHOOK_SECRET: SECRET,
-      ...extraEnv,
-    },
-    stdio: process.env.SERA_TEST_LOGS ? 'inherit' : 'ignore',
+/** A port the system says is free right now (not a random guess, which on Windows can land on a port in use). */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = http.createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => resolve(port))
+    })
   })
-  procs.push(proc)
-  for (let i = 0; i < 80; i++) {
-    try {
-      if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return { port, proc }
-    } catch {
-      /* not up yet */
+}
+
+async function startApp(dataDir, extraEnv = {}) {
+  // A server that exits before answering (for example the port was taken between the probe and the spawn) is
+  // started again on a new port, instead of waiting out the full health check.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const port = await freePort()
+    const proc = spawn(process.execPath, [path.join(here, 'index.js')], {
+      env: {
+        ...cleanEnv(),
+        SERA_SKIP_DOTENV: '1',
+        SERA_PORT: String(port),
+        SERA_DATA_DIR: dataDir,
+        SERA_SEED_SAMPLE_CODES: '1',
+        VAPI_API_BASE: `http://127.0.0.1:${vapi.port}`,
+        OPENAI_API_BASE: `http://127.0.0.1:${openai.port}`,
+        OPENAI_API_KEY: 'test-openai',
+        VAPI_PUBLIC_KEY: 'test-pub',
+        VAPI_SQUAD_ID: 'squad',
+        VAPI_WEBHOOK_SECRET: SECRET,
+        ...extraEnv,
+      },
+      stdio: process.env.SERA_TEST_LOGS ? 'inherit' : 'ignore',
+    })
+    procs.push(proc)
+    let exited = false
+    proc.once('exit', () => {
+      exited = true
+    })
+    for (let i = 0; i < 150 && !exited; i++) {
+      try {
+        if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return { port, proc }
+      } catch {
+        /* not up yet */
+      }
+      await sleep(100)
     }
-    await sleep(100)
+    if (!exited) break
   }
   throw new Error('server did not start')
 }

@@ -108,6 +108,10 @@ import { roundsFor } from '../src/config/seraRounds.js'
 import * as store from './store.js'
 import { formsStatus, matchFormRoute, missingEnv, runFormHandler } from './formEndpoints.js'
 import { authorizeUpload, storeUpload, UPLOAD_PATH } from './applicationUploads.js'
+// Marketplace database (spec 0005). This import loads no database code: pg, Prisma and the generated
+// client are imported on first use, so the database can never stop Sera from starting.
+import { createMarketplaceDb } from './db/client.js'
+import { MARKETPLACE_PREFIX, createMarketplaceHandler } from './marketplace.js'
 
 const PORT = Number(process.env.SERA_PORT || process.env.PORT || 4005)
 
@@ -573,6 +577,12 @@ process.on('unhandledRejection', (reason) => {
   console.error('[server] unhandled rejection:', reason)
 })
 
+// Marketplace database: the client is created on the first marketplace request; start() only begins the
+// background health check (a no op when MARKETPLACE_DATABASE_URL is unset, so health shows "db":"off").
+const marketplaceDb = createMarketplaceDb()
+marketplaceDb.start()
+const handleMarketplace = createMarketplaceHandler({ db: marketplaceDb, sendJson })
+
 const server = http.createServer(async (req, res) => {
   // CORS Preflight
   res.requestOrigin = req.headers.origin
@@ -605,7 +615,13 @@ const server = http.createServer(async (req, res) => {
 
   // Health check
   if (pathname === '/health' || pathname === '/api/health' || pathname === '/api/sera/health') {
-    return sendJson(res, 200, { ok: true, build: BUILD, timestamp: new Date().toISOString() })
+    // db is the cached background check ('up' | 'down' | 'off'); health never waits on the database.
+    return sendJson(res, 200, { ok: true, build: BUILD, timestamp: new Date().toISOString(), db: marketplaceDb.health() })
+  }
+
+  // Marketplace (spec 0005): 503 marketplace_unavailable when the database cannot be reached.
+  if (pathname.startsWith(MARKETPLACE_PREFIX)) {
+    return handleMarketplace(req, res, pathname)
   }
 
   // Application form file upload: PUT <signed url> with the raw file as the body (see applicationUploads.js).

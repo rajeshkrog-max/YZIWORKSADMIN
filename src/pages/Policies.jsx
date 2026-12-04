@@ -43,6 +43,18 @@ const PAGES = {
         ],
       },
       {
+        // Spec 0008 AC-9: matches the consent texts and PROFILE_CONSENT_VERSION in consentText.js.
+        // Draft for owner approval (Anurag or Shivam) before it ships.
+        heading: 'Your profile on YZI Works (version 2026-11-30)',
+        body: [
+          'To apply for work on YZI Works you create a profile: your name, date of birth, city, the kinds of work you want, how you want to work, your availability, your skills, and if you choose, expected pay, a short description and a PDF resume.',
+          'When you tick "YZI may use my profile to match me with work", we use your profile to show you jobs that fit, to send your applications to our HR team, and to let our team match you with work. Our HR team sees your profile and resume only for jobs you apply to, and every time they open your resume it is recorded.',
+          'When you tick "YZI may share my profile with employers it matches me with", we may share your profile (not your email, phone number or date of birth) with an employer we match you with. This is optional.',
+          'You can turn either off at any time in My profile, under Privacy. Turning off the first one takes you out of job matching straight away and stops our HR team seeing your profile and resume; your past applications stay on record. To have your data deleted, write to us at the address below.',
+          'You must be 18 or over to create a profile.',
+        ],
+      },
+      {
         heading: 'Fair use',
         body: [
           "Don't try to get around the one-interview-per-email rule, the payment or the seat limits, upload someone else's resume, or interfere with the service. We may refuse or end an interview that breaks these terms.",
