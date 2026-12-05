@@ -12,16 +12,14 @@ import { checkCreate } from '../../netlify/lib/marketplace/transitions.js'
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { isPublishable } from '../../netlify/lib/marketplace/jobVisibility.js'
 import { dbDedupeKey } from '../../netlify/lib/marketplace/jobImport.js'
-import { cleanBlock, cleanLine, nameKey, tagSlug } from '../../netlify/lib/marketplace/names.js'
-import { JD_LIMITS, cleanNewTagLabel } from '../../netlify/lib/marketplace/jdDraft.js'
-import { randomBytes } from 'node:crypto'
+import { cleanBlock, cleanLine, nameKey } from '../../netlify/lib/marketplace/names.js'
 import { opportunitySlug } from '../../netlify/lib/marketplace/slug.js'
 import { canManageJobs, projectOpportunity, projectProfile } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges, logCreate, logView } from './activity.js'
 import { MarketplaceError, forbidden, invalid, isUniqueViolation, notFound, unprocessable } from './errors.js'
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { dateColumn, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf } from './shared.js'
-import { assertTag, assertTags } from './tags.js'
+import { assertTag, assertTags, newTagNames, tagsFromNames } from './tags.js'
 import { updateVersioned } from './versioned.js'
 
 const LINE_LIMITS = { title: 120, workHours: 500, perks: 500 }
@@ -167,30 +165,6 @@ async function employerFor(tx, viewer, input) {
   return findOrCreateEmployer(tx, viewer, input?.companyName)
 }
 
-/** New city and skill tags from intake (spec 0009 AC-7): at most 5, safe labels, reusing a same-name tag. */
-async function tagsFromNames(tx, viewer, kind, names) {
-  const out = []
-  if (!names.length) return out
-  const existing = await tx.tag.findMany({ where: { kind } })
-  const byKey = new Map(existing.map((t) => [nameKey(t.label), t]))
-  const bySlug = new Map(existing.map((t) => [t.slug, t]))
-  for (const name of names) {
-    const label = cleanNewTagLabel(name)
-    if (!label) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
-    const found = byKey.get(nameKey(label)) ?? bySlug.get(tagSlug(label))
-    if (found) {
-      if (!found.active) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
-      out.push(found)
-      continue
-    }
-    const tag = await tx.tag.create({ data: { kind, slug: tagSlug(label) || `${kind}_${randomBytes(4).toString('hex')}`, label, active: true } })
-    await logCreate(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: tag.id, reason: 'intake' })
-    byKey.set(nameKey(label), tag)
-    out.push(tag)
-  }
-  return out
-}
-
 /**
  * HR creates one job: `open`, hidden unless `visible` is sent true; or, from intake (spec 0009), a `draft`
  * linked to its JD file, with an employer chosen or added and new city and skill tags. → the HR projection.
@@ -200,9 +174,7 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
   if (input?.status !== undefined && input.status !== 'draft') throw invalid('status')
   const isDraft = input?.status === 'draft'
   if (isDraft && input?.visible === true) throw invalid('visible')
-  const newCities = Array.isArray(input?.newCities) ? input.newCities : []
-  const newSkills = Array.isArray(input?.newSkills) ? input.newSkills : []
-  if (newCities.length + newSkills.length > JD_LIMITS.maxNewTags || newCities.length > 1) throw invalid('new_tags')
+  const { newCities, newSkills } = newTagNames(input)
   const data = cleanJobFields(input)
   if (!data.title) throw invalid('title')
   if (!data.description) throw invalid('description')
@@ -276,6 +248,7 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
   requireHr(viewer)
   const v = requireVersion(version)
   const data = cleanJobFields(input)
+  const { newCities, newSkills } = newTagNames(input)
   let keyInfo = null
 
   const updated = await withDuplicateCheck(
@@ -298,13 +271,23 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
           change.engagementTypeTagId = input.engagementTypeTagId
         }
         let city = row.cityTag
+        const cityChanged = has(input, 'cityTagId') || newCities.length > 0
         if (has(input, 'cityTagId')) {
           city = await assertTag(tx, input.cityTagId, 'city', 'city_tag_id')
           change.cityTagId = city?.id ?? null
         }
+        // Spec 0010 AC-2: a city or skills typed on Edit job are created (or reused by name) here too.
+        if (newCities.length && !(has(input, 'cityTagId') && input.cityTagId)) {
+          city = (await tagsFromNames(tx, viewer, 'city', newCities, 'job_edit'))[0]
+          change.cityTagId = city.id
+        }
         const workMode = change.workMode ?? row.workMode
         if (!city && workMode !== 'remote') throw invalid('city_tag_id')
-        const skills = has(input, 'skillTagIds') ? await assertTags(tx, input.skillTagIds ?? [], 'skill', 'skill_tag_ids') : null
+        let skills = has(input, 'skillTagIds') ? await assertTags(tx, input.skillTagIds ?? [], 'skill', 'skill_tag_ids') : null
+        if (newSkills.length) {
+          const kept = skills ?? row.tags.filter((t) => t.tag?.kind === 'skill').map((t) => t.tag)
+          skills = [...new Map([...kept, ...(await tagsFromNames(tx, viewer, 'skill', newSkills, 'job_edit'))].map((t) => [t.id, t])).values()]
+        }
 
         // Switch rules (call 3).
         const now = new Date()
@@ -324,7 +307,7 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
           }
         }
         const title = change.title ?? row.title
-        if (has(change, 'title') || has(input, 'cityTagId')) change.slug = opportunitySlug(title, city?.label)
+        if (has(change, 'title') || cityChanged) change.slug = opportunitySlug(title, city?.label)
         keyInfo = { key: dbDedupeKey(employerName, title, city?.id ?? null), exceptId: row.id }
 
         const before = scalarsOf(row)
@@ -420,6 +403,7 @@ export async function listApplicantsForHr(prisma, viewer, { ref, cursor, limit }
         appliedAt: r.candidateAppliedAt.toISOString(),
         status: r.status,
         statusReason: r.statusReason ?? null,
+        interviewAt: r.interviewAt ?? null,
         version: r.version,
         profile: projectProfile(r.candidateProfile, viewer, 'hr_applicant'),
       })),

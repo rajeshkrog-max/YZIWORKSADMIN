@@ -5,6 +5,7 @@ import ApplicationProcess from './pages/ApplicationProcess'
 import AboutUs from './pages/AboutUs'
 import MeetSera from './pages/MeetSera'
 import Policies from './pages/Policies'
+import NotFound from './pages/NotFound'
 import AnnouncementBar from './components/AnnouncementBar'
 
 // Marketplace (spec 0007): loaded on demand so the existing pages stay as light as before.
@@ -48,6 +49,7 @@ function App() {
           <Route path="/hr/team" element={<HrTeam />} />
           <Route path="/hr/intake" element={<HrIntake />} />
           <Route path="/hr/applications" element={<HrApplications />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

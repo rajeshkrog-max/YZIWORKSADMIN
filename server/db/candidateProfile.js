@@ -3,13 +3,13 @@
 // writes the profile, its tags and the consents in one transaction, logging every change.
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { PROFILE_CONSENT_VERSION } from '../../netlify/lib/marketplace/consentText.js'
-import { currentProfileConsent, profileMissing, readProfileInput } from '../../netlify/lib/marketplace/profileRules.js'
+import { PROFILE_LIMITS, currentProfileConsent, profileMissing, readProfileInput } from '../../netlify/lib/marketplace/profileRules.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
 import { MarketplaceError, StaleVersionError, forbidden, invalid, isUniqueViolation, notFound, unprocessable } from './errors.js'
 import { CANDIDATE_USER_INCLUDE } from './includes.js'
 import { userMeetsAgeRuleNow } from './profiles.js'
 import { dateColumn, inTransaction, requireVersion, scalarsOf } from './shared.js'
-import { assertTag, assertTags } from './tags.js'
+import { assertTag, assertTags, newTagNames, tagsFromNames } from './tags.js'
 
 const PROFILE_TAG_KINDS = ['engagement_type', 'skill']
 /** A user with what readiness and the profile page need. */
@@ -99,6 +99,8 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
   const parsed = readProfileInput(body)
   if (!parsed.ok) throw invalid(parsed.field)
   const input = parsed.value
+  // Spec 0010 AC-3: a city typed when it is not in the list, and up to 5 new skills, created (or reused by name).
+  const typed = newTagNames({ newCities: typeof body?.newCity === 'string' && body.newCity.trim() ? [body.newCity] : [], newSkills: body?.newSkills })
   try {
     await inTransaction(prisma, async (tx) => {
       let user = await loadOwn(tx, viewer)
@@ -141,6 +143,12 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
       await assertTag(tx, input.cityTagId, 'city', 'city')
       await assertTags(tx, input.engagementTypeTagIds, 'engagement_type', 'engagement_type')
       await assertTags(tx, input.skillTagIds, 'skill', 'skills')
+      if (!input.cityTagId && typed.newCities.length) input.cityTagId = (await tagsFromNames(tx, viewer, 'city', typed.newCities, 'profile'))[0].id
+      if (typed.newSkills.length) {
+        const made = await tagsFromNames(tx, viewer, 'skill', typed.newSkills, 'profile')
+        input.skillTagIds = [...new Set([...input.skillTagIds, ...made.map((t) => t.id)])]
+        if (input.skillTagIds.length > PROFILE_LIMITS.skills) throw invalid('skills')
+      }
 
       const data = {
         headline: input.headline,

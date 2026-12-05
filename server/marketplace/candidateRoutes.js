@@ -55,7 +55,7 @@ export const CANDIDATE_ROUTES = [
     async handler(ctx) {
       hit(limits.reads, ctx.ip)
       const p = ctx.url.searchParams
-      const items = await listPublicTags(ctx.prisma, ctx.viewer, { kind: p.get('kind'), q: p.get('q'), limit: p.get('limit') })
+      const items = await listPublicTags(ctx.prisma, ctx.viewer, { kind: p.get('kind'), q: p.get('q'), limit: p.get('limit'), scope: p.get('scope') })
       if (!items) throw new MarketplaceError(400, { error: 'invalid', field: 'kind' })
       ctx.send(200, { items })
     },
@@ -105,7 +105,7 @@ export const CANDIDATE_ROUTES = [
     async handler(ctx) {
       hit(limits.hrMoves, ctx.viewer.userId)
       const body = await readJson(ctx.req)
-      ctx.send(200, { application: await setApplicationStatus(ctx.prisma, ctx.viewer, { id: ctx.params[0], version: body.version, status: body.status, reason: body.reason }) })
+      ctx.send(200, { application: await setApplicationStatus(ctx.prisma, ctx.viewer, { id: ctx.params[0], version: body.version, status: body.status, reason: body.reason, interviewAt: body.interviewAt }) })
     },
   },
   {

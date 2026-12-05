@@ -8,6 +8,7 @@ import ApplicantCard from '../components/marketplace/ApplicantCard'
 import EmployerPicker from '../components/marketplace/EmployerPicker'
 import JobStatusBar from '../components/marketplace/JobStatusBar'
 import JobHistory from '../components/marketplace/JobHistory'
+import CityPicker from '../components/marketplace/CityPicker'
 import { jdFileUrl } from '../services/hrJobsService'
 import { createHrJob, getHrJob, listApplicants, listTags, updateHrJob } from '../services/hrJobsService'
 import { errorMessage } from '../services/marketplaceApi'
@@ -211,6 +212,9 @@ export function Editor({ jobRef, intake = null }) {
   const [employer, setEmployer] = useState(() => (intake?.employerMatch ? { mode: 'existing', ...intake.employerMatch } : null))
   const [newSkills, setNewSkills] = useState(() => intake?.matches?.skillsNew ?? [])
   const [newCity, setNewCity] = useState(() => intake?.matches?.cityNew ?? '')
+  // Spec 0010: skills typed by HR on any job form (created on save, up to 5 new names a save with a new city).
+  const [typedSkills, setTypedSkills] = useState([])
+  const [skillDraft, setSkillDraft] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
   const [job, setJob] = useState(null)
   const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
@@ -219,10 +223,12 @@ export function Editor({ jobRef, intake = null }) {
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
+  const loadTags = () =>
     Promise.all(['engagement_type', 'city', 'skill'].map((k) => listTags(k))).then(([e, c, s]) => {
       setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] })
     })
+  useEffect(() => {
+    loadTags()
   }, [])
   useEffect(() => {
     if (isNew) return
@@ -240,6 +246,25 @@ export function Editor({ jobRef, intake = null }) {
   const set = (k) => (e) => {
     setSaved('')
     setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }))
+  }
+
+  const [skillHint, setSkillHint] = useState('')
+  function addSkill() {
+    const name = skillDraft.trim().replace(/\s+/g, ' ')
+    if (!name) return
+    setSaved('')
+    const existing = tags.skill.find((t) => t.label.toLowerCase() === name.toLowerCase())
+    if (existing) {
+      // Already a skill: just tick it.
+      setForm((f) => ({ ...f, skillTagIds: f.skillTagIds.includes(existing.id) ? f.skillTagIds : [...f.skillTagIds, existing.id] }))
+      setSkillHint('')
+    } else if (!/^[\p{L}\p{N} &.-]{2,40}$/u.test(name)) {
+      return setSkillHint('Use 2 to 40 letters, numbers, spaces, &, - or . for a skill.')
+    } else if (!typedSkills.some((x) => x.toLowerCase() === name.toLowerCase())) {
+      setTypedSkills((all) => [...all, name])
+      setSkillHint('New skills are added when you save (up to 5 new names a save).')
+    }
+    setSkillDraft('')
   }
 
   async function save(e) {
@@ -270,11 +295,11 @@ export function Editor({ jobRef, intake = null }) {
         visible: false,
         jdFileId: intake.fileId,
         ...(employer.mode === 'existing' ? { employerId: employer.id } : { employer: { name: employer.name, contactName: employer.contactName, contactPhone: employer.contactPhone, website: employer.website } }),
-        cityTagId: form.cityTagId || null,
-        newCities: !form.cityTagId && newCity ? [newCity] : [],
-        newSkills,
       }
     }
+    // Spec 0010 AC-1, AC-2: a typed city and new skills go with every save, not only intake.
+    const allNewSkills = [...new Set([...newSkills, ...typedSkills])]
+    body = { ...body, cityTagId: form.cityTagId || null, newCities: !form.cityTagId && newCity.trim() ? [newCity.trim()] : [], newSkills: allNewSkills }
     const r = isNew ? await createHrJob(body) : await updateHrJob(jobRef, { ...body, version: job.version })
     setBusy(false)
     if (!r.ok) {
@@ -293,6 +318,10 @@ export function Editor({ jobRef, intake = null }) {
     if (isNew) return navigate(`/hr/jobs/${r.data.job.ref}`, { replace: true })
     setJob(r.data.job)
     setForm(fromJob(r.data.job))
+    setNewCity('')
+    setNewSkills([])
+    setTypedSkills([])
+    loadTags()
     setSaved('Saved.')
     setHistoryKey((k) => k + 1) // the History panel shows the edit straight away
   }
@@ -344,12 +373,6 @@ export function Editor({ jobRef, intake = null }) {
               ) : (
                 <div className="sm:col-span-2"><Field label="Company name" hint="Shown as ******** to visitors who are not signed in while Masked is on." htmlFor="f-company"><input id="f-company" className={INPUT} value={form.companyName} onChange={set('companyName')} maxLength={120} required /></Field></div>
               )}
-              {intake && !form.cityTagId && intake.matches?.cityNew && (
-                <div className="sm:col-span-2 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-fg/60">City from the JD, not in the list yet:</span>
-                  <Chip on={Boolean(newCity)} onClick={() => setNewCity((c) => (c ? '' : intake.matches.cityNew))}>{intake.matches.cityNew} (new)</Chip>
-                </div>
-              )}
               <Field label="Engagement type" htmlFor="f-type">
                 <select id="f-type" className={SELECT} value={form.engagementTypeTagId} onChange={set('engagementTypeTagId')} required>
                   <option value="">Choose…</option>
@@ -361,11 +384,17 @@ export function Editor({ jobRef, intake = null }) {
                   {WORK_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="City" hint={intake ? 'Not needed for remote jobs.' : 'Not needed for remote jobs. New cities come in through an import.'} htmlFor="f-city">
-                <select id="f-city" className={SELECT} value={form.cityTagId} onChange={set('cityTagId')}>
-                  <option value="">None</option>
-                  {tagOptions('city')}
-                </select>
+              <Field label="City" hint="Type to search. Not needed for remote jobs. A city not in the list is added when you save." htmlFor="f-city">
+                <CityPicker
+                  id="f-city"
+                  cities={tags.city}
+                  value={{ cityTagId: form.cityTagId, newCity }}
+                  onChange={({ cityTagId, newCity: typed }) => {
+                    setSaved('')
+                    setForm((f) => ({ ...f, cityTagId }))
+                    setNewCity(typed)
+                  }}
+                />
               </Field>
               <Field label="Openings" htmlFor="f-openings"><input id="f-openings" className={INPUT} inputMode="numeric" value={form.openings} onChange={set('openings')} /></Field>
             </div>
@@ -427,8 +456,30 @@ export function Editor({ jobRef, intake = null }) {
                       {name} (new)
                     </Chip>
                   ))}
-                  {tags.skill.length === 0 && !intake && <span className="text-sm text-fg/50">No skills yet. They come in through an import.</span>}
+                  {typedSkills.map((name) => (
+                    <Chip key={`typed-${name}`} on onClick={() => setTypedSkills((all) => all.filter((x) => x !== name))}>
+                      {name} (new)
+                    </Chip>
+                  ))}
                 </div>
+                <div className="mt-3 flex gap-2">
+                  <label htmlFor="f-skill-new" className="sr-only">Add a skill</label>
+                  <input
+                    id="f-skill-new"
+                    className={`${INPUT} max-w-xs py-2 text-sm`}
+                    placeholder="Add a skill, for example Forklift"
+                    value={skillDraft}
+                    maxLength={40}
+                    onChange={(e) => setSkillDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return
+                      e.preventDefault()
+                      addSkill()
+                    }}
+                  />
+                  <button type="button" className={BTN_GHOST} onClick={addSkill} disabled={!skillDraft.trim()}>Add</button>
+                </div>
+                {skillHint && <p className="mt-1.5 text-xs text-fg/55">{skillHint}</p>}
               </div>
             </div>
           </Section>

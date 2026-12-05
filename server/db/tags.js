@@ -5,6 +5,9 @@ import { isAdminViewer } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
 import { conflict, forbidden, invalid, isUniqueViolation, notFound } from './errors.js'
 import { inTransaction, textOrNull } from './shared.js'
+import { randomBytes } from 'node:crypto'
+import { nameKey, tagSlug } from '../../netlify/lib/marketplace/names.js'
+import { JD_LIMITS, cleanNewTagLabel } from '../../netlify/lib/marketplace/jdDraft.js'
 
 export const TAG_KINDS = ['engagement_type', 'skill', 'industry', 'city', 'language']
 
@@ -72,4 +75,39 @@ export async function setTagActive(prisma, viewer, { id, active }) {
     await logChanges(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: before.id, before, after })
     return tagOut(after)
   })
+}
+
+/**
+ * New city and skill tags typed by HR or a candidate (spec 0009 AC-7, spec 0010): safe labels, reusing a tag
+ * with the same name (case and spaces ignored). An inactive same-name tag is refused.
+ */
+export async function tagsFromNames(tx, viewer, kind, names, reason = 'intake') {
+  const out = []
+  if (!names.length) return out
+  const existing = await tx.tag.findMany({ where: { kind } })
+  const byKey = new Map(existing.map((t) => [nameKey(t.label), t]))
+  const bySlug = new Map(existing.map((t) => [t.slug, t]))
+  for (const name of names) {
+    const label = cleanNewTagLabel(name)
+    if (!label) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
+    const found = byKey.get(nameKey(label)) ?? bySlug.get(tagSlug(label))
+    if (found) {
+      if (!found.active) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
+      out.push(found)
+      continue
+    }
+    const tag = await tx.tag.create({ data: { kind, slug: tagSlug(label) || `${kind}_${randomBytes(4).toString('hex')}`, label, active: true } })
+    await logCreate(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: tag.id, reason })
+    byKey.set(nameKey(label), tag)
+    out.push(tag)
+  }
+  return out
+}
+
+/** `newCities` and `newSkills` from a request body: arrays, at most 5 names in all and one city (spec 0009, 0010). */
+export function newTagNames(input) {
+  const newCities = Array.isArray(input?.newCities) ? input.newCities : []
+  const newSkills = Array.isArray(input?.newSkills) ? input.newSkills : []
+  if (newCities.length + newSkills.length > JD_LIMITS.maxNewTags || newCities.length > 1) throw invalid('new_tags')
+  return { newCities, newSkills }
 }

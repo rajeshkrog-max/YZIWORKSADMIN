@@ -191,6 +191,7 @@ export async function getApplicationForHr(prisma, viewer, id) {
     appliedAt: r.candidateAppliedAt.toISOString(),
     status: r.status,
     statusReason: r.statusReason ?? null,
+    interviewAt: r.interviewAt ?? null,
     version: r.version,
     profile: projectProfile(r.candidateProfile, viewer, 'hr_applicant'),
     job: r.opportunity,

@@ -72,3 +72,22 @@ test('spec 0009 AC-13: Needs attention opens the filtered lists the spec names, 
   assert.match(views, /staleDrafts'\) === '1'\) return 'stale_drafts'/)
   assert.match(views, /pastApplyBy'\) === '1'\) return 'past_apply_by'/)
 })
+
+test('spec 0010 AC-8: any unknown address renders the Page not found page with the site bar', () => {
+  const app = read('src/App.jsx')
+  assert.match(app, /<Route path="\*" element={<NotFound \/>} \/>\n\s*<\/Routes>/, 'the catch all route is the last one')
+  const page = read('src/pages/NotFound.jsx')
+  assert.match(page, /<Navbar \/>/)
+  assert.match(page, /Page not found/)
+})
+
+test('spec 0010 AC-1, AC-3, AC-4: city is typed with search on the profile and job forms; Find Work filters ask only for what has jobs', () => {
+  for (const file of ['src/pages/Profile.jsx', 'src/pages/HrJobEdit.jsx']) {
+    const text = read(file)
+    assert.match(text, /<CityPicker/, `${file} uses the city picker`)
+    assert.doesNotMatch(text, /New cities come in through an import/, `${file} no longer sends people to an import for a city`)
+  }
+  assert.match(read('src/pages/Profile.jsx'), /newSkills/, 'candidates can add new skills')
+  assert.match(read('src/pages/HrJobEdit.jsx'), /newCities: !form\.cityTagId && newCity\.trim\(\)/, 'every job form save sends a typed city')
+  assert.match(read('src/pages/Jobs.jsx'), /scope: k === 'engagement_type' \? '' : 'jobs'/)
+})

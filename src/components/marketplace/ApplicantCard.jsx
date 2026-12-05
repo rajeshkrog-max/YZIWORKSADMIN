@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Notice, PersonAvatar, SELECT } from './ui'
+import { BTN_GHOST, BTN_PRIMARY, Badge, INPUT, Notice, PersonAvatar, SELECT } from './ui'
 import Icon from './icons'
 import { formatDate, formatPay } from './format'
 import { FINAL_MOVES, HR_STATUS_LABELS, hrMoves } from '../../../netlify/lib/marketplace/matchRules.js'
@@ -16,10 +16,14 @@ export default function ApplicantCard({ applicant, onChange }) {
   const p = a.profile
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Spec 0010 AC-6: Interviewing asks for the interview date and time before it moves.
+  const [askTime, setAskTime] = useState(false)
+  const [when, setWhen] = useState('')
   const moves = hrMoves(TRANSITIONS, a.status)
 
-  async function move(status) {
+  async function move(status, interviewAt) {
     if (!status) return
+    if (status === 'interviewing' && !interviewAt) return setAskTime(true)
     let reason
     if (FINAL_MOVES.includes(status)) {
       if (!window.confirm(`Mark ${a.name || 'this person'} as ${HR_STATUS_LABELS[status]}? This cannot be undone.`)) return
@@ -27,11 +31,15 @@ export default function ApplicantCard({ applicant, onChange }) {
     }
     setError('')
     setBusy(true)
-    const r = await setApplicationStatus(a.applicationId, { version: a.version, status, reason })
+    const r = await setApplicationStatus(a.applicationId, { version: a.version, status, reason, interviewAt })
     setBusy(false)
     if (r.status === 409) return setError('Someone changed this applicant just now. Reload to see the latest.')
+    if (r.data?.field === 'interview_at') return setError('Please pick the interview date and time.')
     if (!r.ok) return setError(errorMessage(r))
-    onChange({ ...a, status: r.data.application.status, version: r.data.application.version, statusReason: r.data.application.statusReason })
+    setAskTime(false)
+    setWhen('')
+    const app = r.data.application
+    onChange({ ...a, status: app.status, version: app.version, statusReason: app.statusReason, interviewAt: app.interviewAt ?? a.interviewAt })
   }
 
   const availability = p ? [AVAILABILITY[p.availability], p.availability === 'available_from' ? formatDate(p.availableFrom) : '', p.hoursPerWeek ? `${p.hoursPerWeek} h a week` : ''].filter(Boolean).join(' · ') : ''
@@ -63,6 +71,23 @@ export default function ApplicantCard({ applicant, onChange }) {
         {(availability || pay) && <p className="mt-2 text-xs text-fg/55">{[availability, pay && `Expects ${pay}`].filter(Boolean).join(' · ')}</p>}
         {a.note && <p className="mt-3 whitespace-pre-line rounded-xl bg-fg/[0.04] px-3 py-2 text-sm text-fg/75">{a.note}</p>}
         {a.statusReason && <p className="mt-2 text-xs text-fg/50">Reason: {a.statusReason}</p>}
+        {a.interviewAt && (
+          <p className="mt-2 text-xs text-fg/65">
+            Interview: {new Date(a.interviewAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+          </p>
+        )}
+        {askTime && (
+          <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl bg-fg/[0.04] p-3">
+            <label className="text-sm text-fg/80">
+              <span className="mb-1 block text-xs text-fg/60">Interview date and time</span>
+              <input type="datetime-local" className={`${INPUT} py-2 text-sm`} value={when} onChange={(e) => setWhen(e.target.value)} />
+            </label>
+            <button type="button" className={BTN_PRIMARY} disabled={!when || busy} onClick={() => move('interviewing', new Date(when).toISOString())}>
+              {busy ? 'Saving…' : 'Set interview'}
+            </button>
+            <button type="button" className={BTN_GHOST} onClick={() => setAskTime(false)}>Cancel</button>
+          </div>
+        )}
         {error && <Notice tone="error" className="mt-3">{error}</Notice>}
       </div>
       <div className="flex shrink-0 flex-row items-start gap-2 sm:w-44 sm:flex-col">

@@ -145,7 +145,8 @@ export default function Jobs() {
 
   useEffect(() => {
     document.title = 'Find Work · YZI Works'
-    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k))).then(([e, c, s]) =>
+    // Spec 0010 AC-4: the city and skill filters list only what has public jobs.
+    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { scope: k === 'engagement_type' ? '' : 'jobs' }))).then(([e, c, s]) =>
       setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
     )
   }, [])

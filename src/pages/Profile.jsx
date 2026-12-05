@@ -11,6 +11,7 @@ import { errorMessage } from '../services/marketplaceApi'
 import { MISSING_LABELS, PAY_UNITS } from '../../netlify/lib/marketplace/profileRules.js'
 import { PROFILE_CONSENT_TEXT, SHARE_CONSENT_TEXT } from '../../netlify/lib/marketplace/consentText.js'
 import ResumeBlock from '../components/marketplace/ResumeBlock'
+import CityPicker from '../components/marketplace/CityPicker'
 
 const WORK_MODES = [
   ['on_site', 'On site'],
@@ -33,6 +34,9 @@ const FIELD_LABELS = {
   hours_per_week: 'Hours per week (1 to 84)',
   expected_pay: 'Expected pay (amount and unit together)',
   version: 'Your profile changed in another tab',
+  new_cities: 'The new city (2 to 40 letters, numbers, spaces, &, - or .)',
+  new_skills: 'The new skills (2 to 40 letters, numbers, spaces, &, - or .)',
+  new_tags: 'New skills and city (at most 5 new names in one save)',
 }
 
 /** The form's values from the server's profile answer. */
@@ -54,6 +58,8 @@ function formFrom(data) {
     expectedPayUnit: p?.expectedPayUnit ?? '',
     consentProfile: false,
     consentShare: false,
+    newCity: '', // spec 0010 AC-3: a city typed when it is not in the list
+    newSkills: [],
   }
 }
 
@@ -77,6 +83,8 @@ function bodyFrom(f, version) {
     expectedPayUnit: f.expectedPayUnit || null,
     consentProfile: f.consentProfile,
     consentShare: f.consentShare,
+    newCity: f.cityTagId ? '' : f.newCity.trim(),
+    newSkills: f.newSkills,
   }
 }
 
@@ -147,12 +155,14 @@ function Editor() {
       setForm(formFrom(r.data))
       setStale(false)
     })
+  const loadTags = () =>
+    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { limit: k === 'city' ? 500 : 100 }))).then(([e, c, s]) =>
+      setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
+    )
   useEffect(() => {
     document.title = 'My profile · YZI Works'
     load()
-    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k))).then(([e, c, s]) =>
-      setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
-    )
+    loadTags()
   }, [])
 
   const set = (k) => (e) => {
@@ -170,6 +180,13 @@ function Editor() {
     return tags.skill.filter((t) => form?.skillTagIds.includes(t.id) || !q || t.label.toLowerCase().includes(q))
   }, [tags.skill, skillQ, form?.skillTagIds])
 
+  const newSkillName = skillQ.trim().replace(/\s+/g, ' ')
+  const canAddSkill =
+    /^[\p{L}\p{N} &.-]{2,40}$/u.test(newSkillName) &&
+    !tags.skill.some((t) => t.label.toLowerCase() === newSkillName.toLowerCase()) &&
+    !form?.newSkills.some((x) => x.toLowerCase() === newSkillName.toLowerCase()) &&
+    (form?.newSkills.length ?? 0) < 5
+
   async function save(e) {
     e.preventDefault()
     setError('')
@@ -185,6 +202,7 @@ function Editor() {
     if (r.ok) {
       setData(r.data)
       setForm(formFrom(r.data))
+      loadTags()
       await getMe({ fresh: true })
       if (r.data.ready && next) return navigate(next, { replace: true })
       setSaved(r.data.ready ? 'Saved. Your profile is ready.' : 'Saved. A few things are still missing before you can apply.')
@@ -277,10 +295,16 @@ function Editor() {
                 </select>
               </Field>
               <Field label="Your city" optional={form.workMode === 'remote'} hint={form.workMode === 'remote' ? 'Not needed for remote only work.' : undefined} htmlFor="p-city">
-                <select id="p-city" className={`${SELECT} ${bad('city')}`} value={form.cityTagId} onChange={set('cityTagId')}>
-                  <option value="">Choose…</option>
-                  {tags.city.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
+                <CityPicker
+                  id="p-city"
+                  cities={tags.city}
+                  invalid={Boolean(bad('city')) || errorField === 'new_cities'}
+                  value={{ cityTagId: form.cityTagId, newCity: form.newCity }}
+                  onChange={({ cityTagId, newCity }) => {
+                    setSaved('')
+                    setForm((f) => ({ ...f, cityTagId, newCity }))
+                  }}
+                />
               </Field>
               <Field label="Availability" htmlFor="p-avail">
                 <select id="p-avail" className={`${SELECT} ${bad('availability')}`} value={form.availability} onChange={set('availability')}>
@@ -318,7 +342,26 @@ function Editor() {
               {skills.map((t) => (
                 <Chip key={t.id} on={form.skillTagIds.includes(t.id)} onClick={() => toggle('skillTagIds', t.id)}>{t.label}</Chip>
               ))}
-              {skills.length === 0 && <span className="text-sm text-fg/50">No skills match. New skills arrive as jobs are posted.</span>}
+              {form.newSkills.map((name) => (
+                <Chip key={`new-${name}`} on onClick={() => setForm((f) => ({ ...f, newSkills: f.newSkills.filter((x) => x !== name) }))}>
+                  {name} (new)
+                </Chip>
+              ))}
+              {/* Spec 0010 AC-3: a skill that is not suggested can be added (checked again on the server). */}
+              {canAddSkill && (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/25 px-3 py-1.5 text-sm text-fg/80 hover:border-fg/45"
+                  onClick={() => {
+                    setSaved('')
+                    setForm((f) => ({ ...f, newSkills: [...f.newSkills, skillQ.trim().replace(/\s+/g, ' ')] }))
+                    setSkillQ('')
+                  }}
+                >
+                  <Icon name="plus" className="h-4 w-4" /> Add "{skillQ.trim()}"
+                </button>
+              )}
+              {skills.length === 0 && !canAddSkill && form.newSkills.length === 0 && <span className="text-sm text-fg/50">Type a skill to find it or add it.</span>}
             </div>
           </Section>
 

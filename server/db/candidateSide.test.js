@@ -183,8 +183,12 @@ test('AC-18, AC-19: HR moves an applicant along, sees the profile only with cons
   })
   const shortlisted = await setApplicationStatus(t.prisma, hr, { id: app.id, version: 1, status: 'shortlisted' })
   assert.deepEqual([shortlisted.status, shortlisted.version], ['shortlisted', 2])
-  assert.equal((await httpError(setApplicationStatus(t.prisma, hr, { id: app.id, version: 1, status: 'interviewing' }))).body.error, 'stale_version')
-  await setApplicationStatus(t.prisma, hr, { id: app.id, version: 2, status: 'interviewing' })
+  assert.equal((await httpError(setApplicationStatus(t.prisma, hr, { id: app.id, version: 1, status: 'interviewing', interviewAt: '2026-12-10T05:30:00.000Z' }))).body.error, 'stale_version')
+  // Spec 0010 AC-6: Interviewing needs a valid date and time, which is stored.
+  assert.equal((await httpError(setApplicationStatus(t.prisma, hr, { id: app.id, version: 2, status: 'interviewing' }))).body.field, 'interview_at')
+  assert.equal((await httpError(setApplicationStatus(t.prisma, hr, { id: app.id, version: 2, status: 'interviewing', interviewAt: 'next week' }))).body.field, 'interview_at')
+  const inInterview = await setApplicationStatus(t.prisma, hr, { id: app.id, version: 2, status: 'interviewing', interviewAt: '2026-12-10T05:30:00.000Z' })
+  assert.equal(new Date(inInterview.interviewAt).toISOString(), '2026-12-10T05:30:00.000Z')
   const no = await setApplicationStatus(t.prisma, hr, { id: app.id, version: 3, status: 'rejected', reason: 'Filled internally' })
   assert.deepEqual([no.status, no.statusReason], ['rejected', 'Filled internally'])
   const moves = await t.prisma.activityLog.findMany({ where: { entityId: app.id, action: 'status_changed' } })
@@ -220,13 +224,14 @@ async function boardJobs() {
 }
 const refsOf = (page) => page.items.map((i) => i.ref)
 
-test('AC-4: a masked company can be found only by verified signed in people', async () => {
+test('AC-4 (amended by spec 0010 AC-5): a masked company is found by any signed in person, never by a guest', async () => {
   const j = await boardJobs()
   const guest = await listPublicJobs(t.prisma, { today: TODAY, filters: parse('q=zeta') })
   assert.deepEqual(refsOf(guest), [])
   assert.doesNotMatch(JSON.stringify(await listPublicJobs(t.prisma, { today: TODAY, filters: parse('q=courier') })), /zeta/i)
   const { user: typed } = await signInWithTypedEmail(t.prisma, { email: uniq('typed'), name: 'Typed', phone: `+9177${String(++n).padStart(8, '0')}`, msg91Verified: true })
-  assert.deepEqual(refsOf(await listForSignedIn(t.prisma, await viewerOf(typed.id), { today: TODAY, filters: parse('q=zeta') })), [])
+  // A typed email (WhatsApp) account already sees the real name on the board (spec 0007 AC-17), so it may search it.
+  assert.deepEqual(refsOf(await listForSignedIn(t.prisma, await viewerOf(typed.id), { today: TODAY, filters: parse('q=zeta') })), [j.masked.ref])
   const verified = await viewerOf((await person(uniq('verified'))).id)
   const found = await listForSignedIn(t.prisma, verified, { today: TODAY, filters: parse('q=zeta') })
   assert.deepEqual(refsOf(found), [j.masked.ref])

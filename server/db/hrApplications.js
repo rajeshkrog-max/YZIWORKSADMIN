@@ -10,11 +10,17 @@ import { updateVersioned } from './versioned.js'
 
 const MAX_REASON = 500
 
-export async function setApplicationStatus(prisma, viewer, { id, version, status, reason }) {
+export async function setApplicationStatus(prisma, viewer, { id, version, status, reason, interviewAt }) {
   if (!canManageJobs(viewer)) throw forbidden()
   const v = requireVersion(version)
   const why = textOrNull(reason)
   if (why && why.length > MAX_REASON) throw invalid('reason')
+  // Spec 0010 AC-6 (amends 0008 AC-18): Interviewing needs the interview date and time (spec 0006 interview_at).
+  let when = null
+  if (status === 'interviewing') {
+    when = interviewAt ? new Date(interviewAt) : null
+    if (!when || Number.isNaN(when.getTime())) throw invalid('interview_at')
+  }
   return inTransaction(prisma, async (tx) => {
     const before = await tx.application.findUnique({ where: { id: String(id) } })
     // Rows the candidate never applied to (an admin suggestion, an employer request) are not HR's to move here.
@@ -25,9 +31,9 @@ export async function setApplicationStatus(prisma, viewer, { id, version, status
     const after = await updateVersioned(tx, 'application', {
       id: before.id,
       version: v,
-      data: { status, statusReason: status === 'rejected' ? why : null },
+      data: { status, statusReason: status === 'rejected' ? why : null, ...(when ? { interviewAt: when } : {}) },
     })
     await logChanges(tx, { actor: actorOf(viewer), entityType: 'application', entityId: before.id, before, after, action: 'status_changed', statusField: 'status', reason: why })
-    return { id: after.id, status: after.status, version: after.version, statusReason: after.statusReason }
+    return { id: after.id, status: after.status, version: after.version, statusReason: after.statusReason, interviewAt: after.interviewAt }
   })
 }

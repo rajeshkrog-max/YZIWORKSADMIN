@@ -56,13 +56,15 @@ export async function migrationFiles() {
  * A fresh database with every migration applied.
  * `maxConnections` is the socket's limit; raise it only when a second pool (a spawned server) connects.
  */
-export async function createTestDb({ maxConnections = 1 } = {}) {
+export async function createTestDb({ maxConnections = 1, seededCities = false } = {}) {
   const pglite = await PGlite.create({ extensions: { pg_trgm, citext } })
   // Production creates extensions while provisioning, never in a migration (rule 8). Same here.
   await pglite.exec('CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS citext;')
   await pglite.exec(ROLES_SQL)
   await pglite.exec('SET ROLE yzi_owner')
   for (const file of await migrationFiles()) await pglite.exec(await fs.readFile(file, 'utf8'))
+  // Tests make their own city fixtures; the spec 0010 city seed is checked on its own (seededCities: true).
+  if (!seededCities) await pglite.exec("DELETE FROM tags WHERE kind = 'city'")
   await pglite.exec('SET ROLE yzi_app')
 
   let socket = new PGLiteSocketServer({ db: pglite, host: '127.0.0.1', port: 0, maxConnections })

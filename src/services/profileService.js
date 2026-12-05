@@ -15,10 +15,11 @@ export function setMyConsent(purpose, granted) {
   return mpFetch('/api/marketplace/me/consents', { method: 'PUT', json: { purpose, granted } })
 }
 
-/** kind: 'engagement_type' | 'city' | 'skill'. */
-export function listPublicTags(kind, { q = '', limit = 100 } = {}) {
+/** kind: 'engagement_type' | 'city' | 'skill'. scope 'jobs': only tags on public jobs (Find Work's filters, spec 0010). */
+export function listPublicTags(kind, { q = '', limit = 100, scope = '' } = {}) {
   const p = new URLSearchParams({ kind, limit: String(limit) })
   if (q) p.set('q', q)
+  if (scope) p.set('scope', scope)
   return mpFetch(`/api/marketplace/tags?${p}`)
 }
 

@@ -38,6 +38,7 @@ export default function ResumeBlock({ hasProfile, resume, onChange }) {
     const r = await removeMyResume()
     setBusy(false)
     if (!r.ok && r.status !== 404) return setError(errorMessage(r))
+    setError('') // spec 0010 AC-8: an old message never outlives a success
     onChange()
   }
 

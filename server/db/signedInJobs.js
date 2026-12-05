@@ -10,9 +10,10 @@ import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { OWN_USER_INCLUDE, readinessOf } from './candidateProfile.js'
 import { listPublicJobs } from './publicJobs.js'
 
-/** Real company names count in keyword search only for accounts with a verified email (AC-4). */
+/** Real company names count in keyword search for every signed in person (spec 0010 AC-5); guests search the masked columns. */
 function companyMatchFor(viewer) {
-  if (!viewer?.emailVerified) return null
+  // Spec 0010 AC-5 (amends 0008 AC-4): every signed in person sees real company names (0007 AC-17), so may search them.
+  if (!viewer?.userId) return null
   return (pattern) => sql`pj."id" IN (SELECT o."id" FROM "opportunities" o WHERE o."company_name" ILIKE ${pattern} ESCAPE '\\')`
 }
 

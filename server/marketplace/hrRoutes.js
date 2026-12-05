@@ -9,7 +9,7 @@ import { draftFromJd, getJdFile, searchEmployers } from '../db/intake.js'
 import { attentionCounts, changeJobStatus, getApplicationForHr, jobHistory, listApplicationsForHr } from '../db/hrManage.js'
 
 const limits = {
-  intakeIp: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 }),
+  intakeIp: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 60 }), // spec 0010: an office shares one IP
   status: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 120 }),
   downloads: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 60 }),
   reads: createRateLimiter({ windowMs: 60 * 1000, max: 120 }),
