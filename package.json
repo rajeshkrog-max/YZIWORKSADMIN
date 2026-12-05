@@ -7,19 +7,36 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:generate": "prisma generate",
+    "pretest": "npm run db:generate --silent",
+    "test": "node --test \"netlify/lib/**/*.test.js\" \"server/**/*.test.js\" \"ops/**/*.test.js\"",
+    "server": "node server/index.js",
+    "db:dev": "node scripts/db-dev.mjs",
+    "smoke": "node scripts/smoke-live.mjs",
+    "sample:pdf": "node scripts/render-sample-report.mjs",
+    "status:pdf": "python scripts/feature-status-pdf.py"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",
     "@aws-sdk/s3-request-presigner": "^3.1106.0",
     "@netlify/blobs": "^11.0.1",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@vapi-ai/web": "2.7.1",
+    "csv-parse": "^6.2.1",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.2.108",
+    "pg": "^8.23.1",
+    "prisma": "7.10.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.2",
-    "retell-client-js-sdk": "^2.0.8"
+    "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "^0.3.0",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/react": "^19.2.17",
@@ -30,6 +47,11 @@
     "eslint-plugin-react-refresh": "^0.5.3",
     "globals": "^17.7.0",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.2.0"
+    "vite": "^8.2.0",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
   }
 }

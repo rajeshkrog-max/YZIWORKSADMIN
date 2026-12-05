@@ -1,0 +1,10 @@
+# /etc/yzi/r2-dump.conf (root:root, mode 600) for the nightly locked dump (spec 0005, AC-5, AC-8).
+# This copy has NO secrets. dump-setup.sh writes the real file from prompts; never paste the values into chat,
+# a log, a command line or git.
+#
+# The token is the UPLOAD token: Object Read & Write on bucket yzi-pg-backup ONLY (never an Admin token, which
+# could remove the bucket lock). The read only restore token never goes on the server.
+endpoint=<R2_ACCOUNT_ID>.r2.cloudflarestorage.com
+bucket=yzi-pg-backup
+key=<secret: upload token access key id>
+secret=<secret: upload token secret access key>

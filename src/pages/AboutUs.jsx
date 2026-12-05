@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import OurVerticals from '../components/OurVerticals'
 import PhotoWall from '../components/PhotoWall'
 import EarlyBuildersForm from '../components/EarlyBuildersForm'
 import EarlyPartnersForm from '../components/EarlyPartnersForm'
-import FloatingThemeToggle from '../theme/FloatingThemeToggle'
 import aboutHero from '../assets/aboutus/aboutushero.png'
 import onceImage from '../assets/aboutus/once.png'
 
@@ -43,8 +42,12 @@ function AboutUs() {
 
   return (
     <div className="min-h-screen bg-surface text-fg">
+      {/* Spec 0008 AC-1: the same navigation bar as every other page (owner, 4 Dec 2026). */}
+      <Navbar />
+
       {/* ========== HERO ========== */}
-      <section className="relative h-[85vh] min-h-[600px] flex items-center justify-center overflow-hidden">
+      {/* pt clears the fixed announcement bar and Navbar (as the Home hero does), so the text centres below them. */}
+      <section className="relative h-[85vh] min-h-[600px] flex items-center justify-center overflow-hidden pt-[108px] md:pt-[112px]">
         <img
           src={aboutHero}
           alt="Young Zone India Community"
@@ -571,20 +574,6 @@ function AboutUs() {
       />
 
       <Footer />
-
-      {/* Same back control as Meet Sera: top-16 clears the fixed AnnouncementBar.
-          One look in both themes (dark glass, white text) because it first sits
-          on the dark hero photo, and stays readable over light sections too. */}
-      <div className="fixed top-16 left-6 z-50">
-        <Link
-          to="/"
-          className="px-5 py-2.5 rounded-full bg-black/45 backdrop-blur-md border border-white/25 text-white text-sm hover:bg-black/60 transition"
-        >
-          ← Back to YZI Works
-        </Link>
-      </div>
-
-      <FloatingThemeToggle />
     </div>
   )
 }

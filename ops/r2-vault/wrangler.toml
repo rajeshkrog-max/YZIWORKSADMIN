@@ -1,0 +1,39 @@
+# Backup vault Worker (spec 0005, slice 4). Deploy from this folder on your computer, never from the server:
+#   cd ops/r2-vault && npx wrangler login && npx wrangler deploy
+# No secrets here or anywhere: the Worker reaches both buckets through bindings, which need no token.
+#
+# Runs on Workers Free (the owner's choice, 27 Nov 2026): a Free run may make 50 subrequests and use 10 ms of
+# CPU, so each run makes at most MAX_OPS R2 calls, counting every listing call and both status writes (about
+# 13 to list, 2 per copied object), and the cron runs every 2 minutes to keep pace: WAL reaches the vault
+# within minutes, a 1,279 file full backup in about 4 hours (inside the 6 hours of AC-5). About 250,000 R2
+# write operations a month, inside R2's free 1 million together with pgBackRest's own.
+# On Workers Paid, raise MAX_OPS (for example to 9000) and the cron can go back to every 15 minutes.
+name = "yzi-pg-vault"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false   # no public address; it only runs on its schedule
+
+[triggers]
+crons = ["*/2 * * * *"]
+
+[[r2_buckets]]
+binding = "SRC"
+bucket_name = "yzi-pg-backup"
+
+[[r2_buckets]]
+binding = "DST"
+bucket_name = "yzi-pg-vault"
+
+[vars]
+MAX_OPS = "45"              # R2 calls per run including both status writes, under Free's 50
+MAX_OBJECTS = "2000"        # upper cap per run (spec 0005, Value sourcing: Vault copy)
+MAX_BYTES = "2147483648"    # 2 GB per run
+# pgBackRest archive ids the vault accepts. A Postgres upgrade or a stanza upgrade adds a new one (for example
+# "18-1,19-2"): add it here and deploy again, or every run fails with the new folder in `rejected`.
+ARCHIVE_IDS = "18-1"
+# Backup labels set aside by hand, comma separated. A listed label is never copied, never blocks newer folders
+# and is reported in `skipped`. The way out when a folder can never complete (ops/postgres/RUNBOOK.md).
+SKIP_LABELS = ""
+
+[observability]
+enabled = true

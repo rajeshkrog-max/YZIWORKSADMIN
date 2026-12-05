@@ -1,0 +1,192 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import MpShell from '../components/marketplace/MpShell'
+import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, CompanyAvatar, EmptyState, Notice, PageHeader, Skeleton, Spinner } from '../components/marketplace/ui'
+import Icon from '../components/marketplace/icons'
+import { formatDate, formatPay, jobPath, workModeLabel } from '../components/marketplace/format'
+import { useMe } from '../components/marketplace/useMe'
+import { listMyApplications, listMyMatches } from '../services/myWorkService'
+import { errorMessage } from '../services/marketplaceApi'
+import { MISSING_LABELS } from '../../netlify/lib/marketplace/profileRules.js'
+
+const STATUS_TONE = { applied: 'neutral', shortlisted: 'info', submitted_to_employer: 'info', interviewing: 'brand', selected: 'ok', rejected: 'muted', withdrawn: 'muted' }
+
+function ProfileCard({ me }) {
+  return (
+    <section className={`${CARD} p-5 sm:p-6`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">Your profile</h2>
+        {me.profileReady ? <Badge tone="ok" icon="checkCircle">Ready</Badge> : <Badge tone="warn" icon="alert">Not ready</Badge>}
+      </div>
+      {me.profileReady ? (
+        <p className="mt-2 text-sm text-fg/60">You can apply to any open job in one step.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-fg/60">Finish these to apply and to see jobs that fit:</p>
+          <ul className="mt-2 space-y-1 text-sm text-fg/75">
+            {(me.missing ?? []).map((m) => (
+              <li key={m} className="flex items-center gap-2"><Icon name="alert" className="h-3.5 w-3.5 text-amber-400 light:text-amber-600" />{MISSING_LABELS[m] ?? m}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Link to="/profile" className={`${me.profileReady ? BTN_GHOST : BTN_PRIMARY} mt-4`}>{me.profileReady ? 'Edit profile' : 'Finish my profile'}</Link>
+    </section>
+  )
+}
+
+function SeraCard() {
+  return (
+    <section className={`${CARD} relative overflow-hidden p-5 sm:p-6`}>
+      <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gradient-to-br from-yzi-cyan/25 to-yzi-purple/25 blur-2xl" />
+      <div className="relative">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yzi-cyan/25 to-yzi-purple/25 text-sky-300 light:text-sky-700"><Icon name="sparkles" className="h-5 w-5" /></span>
+        <h2 className="mt-3 text-base font-semibold">Practise with Ai Sera</h2>
+        <p className="mt-1 text-sm text-fg/60">A realistic interview with an AI interviewer, and a report on how you did.</p>
+        <Link to="/meet-sera" className={`${BTN_GHOST} mt-4`}>Meet Ai Sera <Icon name="arrowRight" /></Link>
+      </div>
+    </section>
+  )
+}
+
+function Matches() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    listMyMatches({ limit: 6 }).then((r) => (r.ok ? setData(r.data) : setError(errorMessage(r))))
+  }, [])
+  return (
+    <section>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold">Jobs for you</h2>
+        {data?.state === 'ok' && data.items.length > 0 && <Link to="/jobs?for=me" className="text-sm font-medium text-accent-orange-fg hover:underline underline-offset-4">See all matches</Link>}
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!data && !error && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {[0, 1].map((i) => <div key={i} className={`${CARD} p-5`}><Skeleton className="h-4 w-1/3" /><Skeleton className="mt-3 h-5 w-2/3" /></div>)}
+        </div>
+      )}
+      {data?.state === 'incomplete' && (
+        <EmptyState icon="layers" title="Finish your profile to see matches" action={<Link to="/profile" className={BTN_PRIMARY}>Finish my profile</Link>}>
+          We match jobs to the kinds of work you want, your city and your skills.
+        </EmptyState>
+      )}
+      {data?.state === 'consent_withdrawn' && (
+        <EmptyState icon="shield" title="Matching is turned off" action={<Link to="/profile" className={BTN_GHOST}>Turn it back on</Link>}>
+          You turned off consent to use your profile, so we do not match you with work. You can turn it back on in your profile.
+        </EmptyState>
+      )}
+      {data?.state === 'ok' && data.items.length === 0 && (
+        <EmptyState icon="search" title="No matches yet" action={<div className="flex flex-wrap justify-center gap-3"><Link to="/profile" className={BTN_GHOST}>Edit preferences</Link><Link to="/jobs" className={BTN_PRIMARY}>Browse all jobs</Link></div>}>
+          New jobs arrive often. Widening the kinds of work you want helps too.
+        </EmptyState>
+      )}
+      {data?.state === 'ok' && data.items.length > 0 && (
+        <ul className="grid gap-4 md:grid-cols-2">
+          {data.items.map((job) => (
+            <li key={job.ref}>
+              <Link to={jobPath(job)} className={`${CARD} group block h-full p-5 transition hover:-translate-y-0.5 hover:border-yzi-orange/40`}>
+                <div className="flex items-start gap-3">
+                  <CompanyAvatar name={job.company} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs text-fg/55">{job.company}</p>
+                    <h3 className="font-semibold leading-snug">{job.title}</h3>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs font-medium text-accent-orange-fg">{job.matchReason}</p>
+                <p className="mt-2 text-sm text-fg/60">{[formatPay(job.pay), [job.city, workModeLabel(job.workMode)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Applications() {
+  const [items, setItems] = useState(null)
+  const [next, setNext] = useState(null)
+  const [error, setError] = useState('')
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    listMyApplications().then((r) => {
+      if (!r.ok) return setError(errorMessage(r))
+      setItems(r.data.items)
+      setNext(r.data.nextCursor)
+    })
+  }, [])
+  async function loadMore() {
+    setMore(true)
+    const r = await listMyApplications({ cursor: next })
+    setMore(false)
+    if (!r.ok) return setError(errorMessage(r))
+    setItems((prev) => [...prev, ...r.data.items])
+    setNext(r.data.nextCursor)
+  }
+  return (
+    <section>
+      <h2 className="mb-4 text-lg font-semibold">My applications</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!items && !error && <Spinner label="Loading your applications" />}
+      {items && items.length === 0 && (
+        <EmptyState icon="briefcase" title="No applications yet" action={<Link to="/jobs" className={BTN_PRIMARY}>Find work</Link>}>
+          When you apply to a job, you can follow it here.
+        </EmptyState>
+      )}
+      {items && items.length > 0 && (
+        <ul className={`${CARD} divide-y divide-fg/[0.07]`}>
+          {items.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+              <CompanyAvatar name={a.job?.company} size="sm" />
+              <div className="min-w-0 flex-1">
+                {a.job?.listed ? (
+                  <Link to={jobPath(a.job)} className="font-medium hover:text-accent-orange-fg">{a.job.title}</Link>
+                ) : (
+                  <span className="font-medium text-fg/70">{a.job?.title ?? 'A job'}</span>
+                )}
+                <p className="truncate text-xs text-fg/50">
+                  {a.job?.company}
+                  {a.job && !a.job.listed && ' · No longer listed'}
+                  {a.date && ` · ${formatDate(a.date)}`}
+                </p>
+              </div>
+              <Badge tone={STATUS_TONE[a.status] ?? 'neutral'}>{a.label}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {next && (
+        <div className="mt-4 text-center">
+          <button type="button" className={BTN_GHOST} onClick={loadMore} disabled={more}>{more ? 'Loading…' : 'Show more'}</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function MyWork() {
+  const { me, loading } = useMe()
+  const navigate = useNavigate()
+  useEffect(() => {
+    document.title = 'My Work · YZI Works'
+  }, [])
+  useEffect(() => {
+    if (!loading && !me) navigate('/signin?next=%2Fmy-work', { replace: true })
+  }, [loading, me, navigate])
+  if (!me) return <MpShell><Spinner /></MpShell>
+  return (
+    <MpShell>
+      <PageHeader eyebrow="My Work" title={`Hi ${(me.name || 'there').split(' ')[0]}`} subtitle="Your profile, jobs that fit you, and where each application stands." />
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <ProfileCard me={me} />
+        <SeraCard />
+      </div>
+      <div className="mt-12 space-y-12">
+        <Matches />
+        <Applications />
+      </div>
+    </MpShell>
+  )
+}

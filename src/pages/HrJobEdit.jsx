@@ -1,0 +1,554 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import MpShell from '../components/marketplace/MpShell'
+import HrGate, { HrTabs } from '../components/marketplace/HrGate'
+import { BTN_GHOST, BTN_PRIMARY, BTN_TEXT, CARD, Badge, Chip, EmptyState, Field, INPUT, Notice, PageHeader, SELECT, Section, Spinner, Switch } from '../components/marketplace/ui'
+import Icon from '../components/marketplace/icons'
+import ApplicantCard from '../components/marketplace/ApplicantCard'
+import EmployerPicker from '../components/marketplace/EmployerPicker'
+import JobStatusBar from '../components/marketplace/JobStatusBar'
+import JobHistory from '../components/marketplace/JobHistory'
+import CityPicker from '../components/marketplace/CityPicker'
+import { jdFileUrl } from '../services/hrJobsService'
+import { createHrJob, getHrJob, listApplicants, listTags, updateHrJob } from '../services/hrJobsService'
+import { errorMessage } from '../services/marketplaceApi'
+import { switchError } from '../components/marketplace/hrErrors'
+
+const WORK_MODES = [
+  ['on_site', 'On site'],
+  ['remote', 'Remote'],
+  ['hybrid', 'Hybrid'],
+  ['any', 'Any'],
+]
+const PAY_UNITS = ['hour', 'day', 'week', 'month', 'year', 'project', 'task', 'shift']
+const DURATION_UNITS = ['day', 'week', 'month', 'year']
+
+const EMPTY = {
+  title: '',
+  companyName: '',
+  description: '',
+  responsibilities: '',
+  qualifications: '',
+  engagementTypeTagId: '',
+  cityTagId: '',
+  skillTagIds: [],
+  workMode: 'on_site',
+  payMin: '',
+  payMax: '',
+  payUnit: '',
+  payDisclosed: true,
+  openings: '1',
+  startDate: '',
+  applyBy: '',
+  durationValue: '',
+  durationUnit: '',
+  experienceMinYears: '',
+  workHours: '',
+  perks: '',
+  active: true,
+  visible: false,
+  masked: true,
+}
+
+/** The form's values from an AI draft (spec 0009 AC-3, AC-4). Pay starts hidden; Visible stays off. */
+function fromIntake(intake) {
+  const d = intake.draft
+  const m = intake.matches
+  const rupees = (p) => (p == null ? '' : String(p / 100))
+  return {
+    ...EMPTY,
+    title: d.title ?? '',
+    description: d.description ?? '',
+    responsibilities: d.responsibilities ?? '',
+    qualifications: d.qualifications ?? '',
+    engagementTypeTagId: m.typeTagId ?? '',
+    cityTagId: m.cityTagId ?? '',
+    skillTagIds: m.skillTagIds ?? [],
+    workMode: d.workMode ?? 'on_site',
+    payMin: rupees(d.payMinPaise),
+    payMax: rupees(d.payMaxPaise),
+    payUnit: d.payUnit ?? '',
+    payDisclosed: false,
+    openings: String(d.openings ?? 1),
+    startDate: d.startDate ?? '',
+    applyBy: d.applyBy ?? '',
+    durationValue: d.durationValue != null ? String(d.durationValue) : '',
+    durationUnit: d.durationUnit ?? '',
+    experienceMinYears: d.experienceMinYears != null ? String(d.experienceMinYears) : '',
+    workHours: d.workHours ?? '',
+    perks: d.perks ?? '',
+    visible: false,
+  }
+}
+
+/** The form's values from a job as the HR API sends it. */
+function fromJob(j) {
+  return {
+    title: j.title ?? '',
+    companyName: j.companyName ?? '',
+    description: j.description ?? '',
+    responsibilities: j.responsibilities ?? '',
+    qualifications: j.qualifications ?? '',
+    engagementTypeTagId: j.engagementTypeTagId ?? '',
+    cityTagId: j.cityTagId ?? '',
+    skillTagIds: (j.skills ?? []).map((s) => s.id),
+    workMode: j.workMode,
+    payMin: j.payMinPaise != null ? String(j.payMinPaise / 100) : '',
+    payMax: j.payMaxPaise != null ? String(j.payMaxPaise / 100) : '',
+    payUnit: j.payUnit ?? '',
+    payDisclosed: j.payDisclosed ?? true,
+    openings: String(j.openings ?? 1),
+    startDate: j.startDate ?? '',
+    applyBy: j.applyBy ?? '',
+    durationValue: j.durationValue != null ? String(j.durationValue) : '',
+    durationUnit: j.durationUnit ?? '',
+    experienceMinYears: j.experienceMinYears != null ? String(j.experienceMinYears) : '',
+    workHours: j.workHours ?? '',
+    perks: j.perks ?? '',
+    active: j.active,
+    visible: j.visible,
+    masked: j.masked,
+  }
+}
+
+const int = (v) => (String(v).trim() === '' ? null : Number(String(v).replace(/,/g, '')))
+const paise = (v) => (String(v).trim() === '' ? null : Math.round(Number(String(v).replace(/[,₹\s]/g, '')) * 100))
+
+/** The API body from the form. */
+function toBody(f) {
+  return {
+    title: f.title,
+    companyName: f.companyName,
+    description: f.description,
+    responsibilities: f.responsibilities,
+    qualifications: f.qualifications,
+    engagementTypeTagId: f.engagementTypeTagId,
+    cityTagId: f.cityTagId || null,
+    skillTagIds: f.skillTagIds,
+    workMode: f.workMode,
+    payMinPaise: paise(f.payMin),
+    payMaxPaise: paise(f.payMax),
+    payUnit: f.payUnit || null,
+    payDisclosed: f.payDisclosed,
+    openings: int(f.openings) ?? 1,
+    startDate: f.startDate || null,
+    applyBy: f.applyBy || null,
+    durationValue: int(f.durationValue),
+    durationUnit: f.durationUnit || null,
+    experienceMinYears: int(f.experienceMinYears),
+    workHours: f.workHours,
+    perks: f.perks,
+    active: f.active,
+    visible: f.visible,
+    masked: f.masked,
+  }
+}
+
+const FIELD_NAMES = {
+  title: 'Title',
+  description: 'Description',
+  company_name: 'Company name',
+  work_mode: 'Work mode',
+  engagement_type_tag_id: 'Engagement type',
+  city_tag_id: 'City (needed unless the job is remote)',
+  pay_unit: 'Pay unit',
+  apply_by: 'Apply by',
+  start_date: 'Start date',
+}
+
+function saveError(r) {
+  if (r.data?.error === 'invalid') return `Please check: ${FIELD_NAMES[r.data.field] ?? r.data.field}.`
+  if (r.data?.error === 'employer_not_approved') return 'That company is waiting for approval, so jobs cannot be added for it yet.'
+  return switchError(r)
+}
+
+function Applicants({ jobRef }) {
+  const [items, setItems] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    listApplicants(jobRef).then((r) => (r.ok ? setItems(r.data.items) : setError(errorMessage(r))))
+  }, [jobRef])
+  return (
+    <section className="mt-10">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          People who applied{items && items.length > 0 && <span className="ml-2 text-fg/45 tabular-nums">{items.length}</span>}
+        </h2>
+        <p className="inline-flex items-center gap-1.5 text-xs text-fg/50"><Icon name="shield" className="h-3.5 w-3.5" /> Opening this list is recorded, because it shows contact details.</p>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!items && !error && <Spinner />}
+      {items && items.length === 0 && (
+        <EmptyState icon="users" title="Nobody has applied yet">Applications show here as soon as they come in.</EmptyState>
+      )}
+      {items && items.length > 0 && (
+        <ul className={`${CARD} divide-y divide-fg/[0.07]`}>
+          {items.map((a) => (
+            <ApplicantCard key={a.applicationId} applicant={a} onChange={(next) => setItems((all) => all.map((x) => (x.applicationId === next.applicationId ? next : x)))} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function StatusLine({ job }) {
+  const badge = !job.visible ? <Badge tone="muted" icon="eyeOff">Hidden</Badge> : job.expired ? <Badge tone="warn" icon="clock">Shown as expired</Badge> : <Badge tone="ok" icon="checkCircle">Live on the board</Badge>
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-fg/55">
+      <span className="tabular-nums">#{job.ref}</span>
+      <span aria-hidden="true">·</span>
+      <span className="capitalize">{job.status}</span>
+      {badge}
+    </div>
+  )
+}
+
+export function Editor({ jobRef, intake = null }) {
+  const navigate = useNavigate()
+  const isNew = !jobRef
+  const [form, setForm] = useState(() => (intake ? fromIntake(intake) : EMPTY))
+  // Intake only (spec 0009): the employer step, and city and skill names the AI found that are not tags yet.
+  const [employer, setEmployer] = useState(() => (intake?.employerMatch ? { mode: 'existing', ...intake.employerMatch } : null))
+  const [newSkills, setNewSkills] = useState(() => intake?.matches?.skillsNew ?? [])
+  const [newCity, setNewCity] = useState(() => intake?.matches?.cityNew ?? '')
+  // Spec 0010: skills typed by HR on any job form (created on save, up to 5 new names a save with a new city).
+  const [typedSkills, setTypedSkills] = useState([])
+  const [skillDraft, setSkillDraft] = useState('')
+  const [historyKey, setHistoryKey] = useState(0)
+  const [job, setJob] = useState(null)
+  const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
+  const [state, setState] = useState(isNew ? 'ready' : 'loading')
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const loadTags = () =>
+    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listTags(k))).then(([e, c, s]) => {
+      setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] })
+    })
+  useEffect(() => {
+    loadTags()
+  }, [])
+  useEffect(() => {
+    if (isNew) return
+    getHrJob(jobRef).then((r) => {
+      if (!r.ok) {
+        setError(r.status === 404 ? 'Job not found.' : errorMessage(r))
+        return setState('error')
+      }
+      setJob(r.data.job)
+      setForm(fromJob(r.data.job))
+      setState('ready')
+    })
+  }, [jobRef, isNew])
+
+  const set = (k) => (e) => {
+    setSaved('')
+    setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }))
+  }
+
+  const [skillHint, setSkillHint] = useState('')
+  function addSkill() {
+    const name = skillDraft.trim().replace(/\s+/g, ' ')
+    if (!name) return
+    setSaved('')
+    const existing = tags.skill.find((t) => t.label.toLowerCase() === name.toLowerCase())
+    if (existing) {
+      // Already a skill: just tick it.
+      setForm((f) => ({ ...f, skillTagIds: f.skillTagIds.includes(existing.id) ? f.skillTagIds : [...f.skillTagIds, existing.id] }))
+      setSkillHint('')
+    } else if (!/^[\p{L}\p{N} &.-]{2,40}$/u.test(name)) {
+      return setSkillHint('Use 2 to 40 letters, numbers, spaces, &, - or . for a skill.')
+    } else if (!typedSkills.some((x) => x.toLowerCase() === name.toLowerCase())) {
+      setTypedSkills((all) => [...all, name])
+      setSkillHint('New skills are added when you save (up to 5 new names a save).')
+    }
+    setSkillDraft('')
+  }
+
+  async function save(e) {
+    e.preventDefault()
+    setError('')
+    setSaved('')
+    setBusy(true)
+    let body = toBody(form)
+    if (intake) {
+      // Spec 0009 AC-7: name everything a draft still needs in one go (the server would stop at the first).
+      const missing = [
+        !form.title.trim() && 'Title',
+        (!employer || (employer.mode === 'new' && !employer.name.trim())) && 'Employer',
+        !form.engagementTypeTagId && 'Engagement type',
+        form.workMode !== 'remote' && !form.cityTagId && !newCity && 'City',
+        !form.description.trim() && 'Description',
+      ].filter(Boolean)
+      if (missing.length) {
+        setBusy(false)
+        return setError(`Please fill in: ${missing.join(', ')}.`)
+      }
+      // The employer step replaces the company name field.
+      const rest = { ...body }
+      delete rest.companyName
+      body = {
+        ...rest,
+        status: 'draft',
+        visible: false,
+        jdFileId: intake.fileId,
+        ...(employer.mode === 'existing' ? { employerId: employer.id } : { employer: { name: employer.name, contactName: employer.contactName, contactPhone: employer.contactPhone, website: employer.website } }),
+      }
+    }
+    // Spec 0010 AC-1, AC-2: a typed city and new skills go with every save, not only intake.
+    const allNewSkills = [...new Set([...newSkills, ...typedSkills])]
+    body = { ...body, cityTagId: form.cityTagId || null, newCities: !form.cityTagId && newCity.trim() ? [newCity.trim()] : [], newSkills: allNewSkills }
+    const r = isNew ? await createHrJob(body) : await updateHrJob(jobRef, { ...body, version: job.version })
+    setBusy(false)
+    if (!r.ok) {
+      if (r.data?.error === 'duplicate') {
+        // Spec 0009 AC-7: link straight to the existing job (it may be a draft).
+        return setError(
+          <>
+            This job already exists, maybe as a draft.{' '}
+            <Link to={`/hr/jobs/${r.data.ref}`} className="font-medium underline underline-offset-4">Open job #{r.data.ref}</Link>
+          </>,
+        )
+      }
+      if (r.data?.error === 'employer_not_approved') return setError('This employer is pending or suspended. Pick another, or ask an admin.')
+      return setError(saveError(r))
+    }
+    if (isNew) return navigate(`/hr/jobs/${r.data.job.ref}`, { replace: true })
+    setJob(r.data.job)
+    setForm(fromJob(r.data.job))
+    setNewCity('')
+    setNewSkills([])
+    setTypedSkills([])
+    loadTags()
+    setSaved('Saved.')
+    setHistoryKey((k) => k + 1) // the History panel shows the edit straight away
+  }
+
+  if (state === 'loading') return <Spinner />
+  if (state === 'error') return <Notice tone="error">{error}</Notice>
+
+  const tagOptions = (kind) => tags[kind].map((t) => <option key={t.id} value={t.id}>{t.label}</option>)
+
+  return (
+    <>
+      <Link to="/hr/jobs" className={BTN_TEXT}>
+        <Icon name="arrowLeft" className="h-4 w-4" /> All jobs
+      </Link>
+      <div className="mt-4">
+        <PageHeader
+          title={intake ? 'New job from a JD' : isNew ? 'Add a job' : job.title}
+          actions={
+            !isNew &&
+            job.visible && (
+              <Link to={`/jobs/${job.ref}-${job.slug}`} className={BTN_GHOST}>
+                <Icon name="eye" /> See it on the board
+              </Link>
+            )
+          }
+        >
+          {!isNew ? <StatusLine job={job} /> : <p className="mt-2 text-[15px] text-fg/60">New jobs start hidden. Switch Visible on when the job is ready.</p>}
+        </PageHeader>
+      </div>
+
+      {intake && intake.notes?.length > 0 && (
+        <Notice tone={intake.aiOk ? 'info' : 'warn'} className="mt-6">
+          <p className="font-medium">{intake.aiOk ? 'Check these before saving:' : intake.notes[0]}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {(intake.aiOk ? intake.notes : intake.notes.slice(1)).map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        </Notice>
+      )}
+      <form onSubmit={save} className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_320px]" noValidate>
+        <div className="space-y-6">
+          <Section title="Basics" description="What the job is and where it happens.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><Field label="Title" htmlFor="f-title"><input id="f-title" className={INPUT} value={form.title} onChange={set('title')} maxLength={120} required /></Field></div>
+              {intake ? (
+                <div className="sm:col-span-2">
+                  <span className="mb-1.5 block text-sm font-medium text-fg/85">Employer</span>
+                  <EmployerPicker value={employer} onChange={setEmployer} suggested={intake.draft.companyName} />
+                </div>
+              ) : (
+                <div className="sm:col-span-2"><Field label="Company name" hint="Shown as ******** to visitors who are not signed in while Masked is on." htmlFor="f-company"><input id="f-company" className={INPUT} value={form.companyName} onChange={set('companyName')} maxLength={120} required /></Field></div>
+              )}
+              <Field label="Engagement type" htmlFor="f-type">
+                <select id="f-type" className={SELECT} value={form.engagementTypeTagId} onChange={set('engagementTypeTagId')} required>
+                  <option value="">Choose…</option>
+                  {tagOptions('engagement_type')}
+                </select>
+              </Field>
+              <Field label="Work mode" htmlFor="f-mode">
+                <select id="f-mode" className={SELECT} value={form.workMode} onChange={set('workMode')}>
+                  {WORK_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </Field>
+              <Field label="City" hint="Type to search. Not needed for remote jobs. A city not in the list is added when you save." htmlFor="f-city">
+                <CityPicker
+                  id="f-city"
+                  cities={tags.city}
+                  value={{ cityTagId: form.cityTagId, newCity }}
+                  onChange={({ cityTagId, newCity: typed }) => {
+                    setSaved('')
+                    setForm((f) => ({ ...f, cityTagId }))
+                    setNewCity(typed)
+                  }}
+                />
+              </Field>
+              <Field label="Openings" htmlFor="f-openings"><input id="f-openings" className={INPUT} inputMode="numeric" value={form.openings} onChange={set('openings')} /></Field>
+            </div>
+          </Section>
+
+          <Section title="Description" description="Plain words work best. Line breaks are kept.">
+            <div className="space-y-4">
+              <Field label="Description" htmlFor="f-desc"><textarea id="f-desc" className={`${INPUT} min-h-32 resize-y`} value={form.description} onChange={set('description')} maxLength={10000} required /></Field>
+              <Field label="What they will do" optional htmlFor="f-resp"><textarea id="f-resp" className={`${INPUT} min-h-24 resize-y`} value={form.responsibilities} onChange={set('responsibilities')} maxLength={5000} /></Field>
+              <Field label="What they need" optional htmlFor="f-qual"><textarea id="f-qual" className={`${INPUT} min-h-24 resize-y`} value={form.qualifications} onChange={set('qualifications')} maxLength={5000} /></Field>
+            </div>
+          </Section>
+
+          <Section title="Pay and dates">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Pay from (₹)" htmlFor="f-pmin"><input id="f-pmin" className={INPUT} inputMode="numeric" value={form.payMin} onChange={set('payMin')} /></Field>
+              <Field label="Pay to (₹)" htmlFor="f-pmax"><input id="f-pmax" className={INPUT} inputMode="numeric" value={form.payMax} onChange={set('payMax')} /></Field>
+              <Field label="Pay per" htmlFor="f-punit">
+                <select id="f-punit" className={SELECT} value={form.payUnit} onChange={set('payUnit')}>
+                  <option value="">Not given</option>
+                  {PAY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </Field>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg/80 sm:col-span-3">
+                <input type="checkbox" className="h-4 w-4 accent-yzi-orange" checked={form.payDisclosed} onChange={set('payDisclosed')} /> Show the pay publicly
+              </label>
+            </div>
+            <div className="mt-5 grid gap-4 border-t border-fg/[0.07] pt-5 sm:grid-cols-2">
+              <Field label="Start date" htmlFor="f-start"><input id="f-start" type="date" className={INPUT} value={form.startDate} onChange={set('startDate')} /></Field>
+              <Field label="Apply by" hint="After this day (India time) the job shows as expired." htmlFor="f-applyby"><input id="f-applyby" type="date" className={INPUT} value={form.applyBy} onChange={set('applyBy')} /></Field>
+              <Field label="Duration" htmlFor="f-dur"><input id="f-dur" className={INPUT} inputMode="numeric" value={form.durationValue} onChange={set('durationValue')} /></Field>
+              <Field label="Duration unit" htmlFor="f-dunit">
+                <select id="f-dunit" className={SELECT} value={form.durationUnit} onChange={set('durationUnit')}>
+                  <option value="">None</option>
+                  {DURATION_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </Field>
+            </div>
+          </Section>
+
+          <Section title="Candidate and extras">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Experience (years, minimum)" htmlFor="f-exp"><input id="f-exp" className={INPUT} inputMode="numeric" value={form.experienceMinYears} onChange={set('experienceMinYears')} /></Field>
+              <Field label="Hours" optional htmlFor="f-hours"><input id="f-hours" className={INPUT} value={form.workHours} onChange={set('workHours')} maxLength={500} /></Field>
+              <div className="sm:col-span-2"><Field label="Perks" optional htmlFor="f-perks"><input id="f-perks" className={INPUT} value={form.perks} onChange={set('perks')} maxLength={500} /></Field></div>
+              <div className="sm:col-span-2">
+                <span className="mb-2 block text-sm font-medium text-fg/85">Skills</span>
+                <div className="flex flex-wrap gap-2">
+                  {tags.skill.map((t) => {
+                    const on = form.skillTagIds.includes(t.id)
+                    return (
+                      <Chip key={t.id} on={on} onClick={() => { setSaved(''); setForm((f) => ({ ...f, skillTagIds: on ? f.skillTagIds.filter((x) => x !== t.id) : [...f.skillTagIds, t.id] })) }}>
+                        {t.label}
+                      </Chip>
+                    )
+                  })}
+                  {intake && (intake.matches.skillsNew ?? []).map((name) => (
+                    <Chip key={`new-${name}`} on={newSkills.includes(name)} onClick={() => setNewSkills((all) => (all.includes(name) ? all.filter((x) => x !== name) : [...all, name]))}>
+                      {name} (new)
+                    </Chip>
+                  ))}
+                  {typedSkills.map((name) => (
+                    <Chip key={`typed-${name}`} on onClick={() => setTypedSkills((all) => all.filter((x) => x !== name))}>
+                      {name} (new)
+                    </Chip>
+                  ))}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <label htmlFor="f-skill-new" className="sr-only">Add a skill</label>
+                  <input
+                    id="f-skill-new"
+                    className={`${INPUT} max-w-xs py-2 text-sm`}
+                    placeholder="Add a skill, for example Forklift"
+                    value={skillDraft}
+                    maxLength={40}
+                    onChange={(e) => setSkillDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return
+                      e.preventDefault()
+                      addSkill()
+                    }}
+                  />
+                  <button type="button" className={BTN_GHOST} onClick={addSkill} disabled={!skillDraft.trim()}>Add</button>
+                </div>
+                {skillHint && <p className="mt-1.5 text-xs text-fg/55">{skillHint}</p>}
+              </div>
+            </div>
+          </Section>
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-[calc(3rem+4rem+1.5rem)]">
+          {intake && (
+            <Section title="The JD">
+              {intake.pastedText ? (
+                <p className="max-h-64 overflow-auto whitespace-pre-line text-sm text-fg/75">{intake.pastedText}</p>
+              ) : (
+                <a href={jdFileUrl(intake.fileId)} className={BTN_GHOST}><Icon name="download" /> {intake.fileName}</a>
+              )}
+              <p className="mt-3 text-xs text-fg/50">
+                {intake.aiOk ? 'AI filled the form from this. Check every field; nothing is saved until you press Save draft.' : 'Fill in the form from this JD. Nothing is saved until you press Save draft.'}
+              </p>
+            </Section>
+          )}
+          {!isNew && <JobStatusBar job={job} onChange={(j) => { setJob(j); setForm(fromJob(j)); setHistoryKey((k) => k + 1) }} />}
+          {!isNew && job.jdFileId && (
+            <a href={jdFileUrl(job.jdFileId)} className={`${BTN_GHOST} w-full`}><Icon name="file" /> The original JD</a>
+          )}
+          <Section title="Who sees it">
+            <div className="space-y-5">
+              {[
+                ['active', 'Active', 'Off shows the job greyed out as expired.'],
+                // Spec 0009 AC-7: a draft is saved hidden; Visible can be switched on after Publish.
+                ['visible', 'Visible', intake ? 'Drafts stay hidden. Switch this on after you publish.' : 'Off hides the job from everyone but HR.', Boolean(intake)],
+                ['masked', 'Masked', 'On shows the company as ******** to visitors who are not signed in.'],
+              ].map(([k, label, hint, locked]) => (
+                <div key={k} className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium">{label}</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-fg/50">{hint}</div>
+                  </div>
+                  <Switch checked={form[k]} label={label} disabled={locked} onChange={(v) => { setSaved(''); setForm((f) => ({ ...f, [k]: v })) }} />
+                </div>
+              ))}
+            </div>
+          </Section>
+          {error && <Notice tone="error">{error}</Notice>}
+          {saved && <Notice tone="ok">{saved}</Notice>}
+          <div className="flex gap-3">
+            <button type="submit" className={`${BTN_PRIMARY} flex-1 py-3`} disabled={busy}>{busy ? 'Saving…' : intake ? 'Save draft' : isNew ? 'Add job' : 'Save changes'}</button>
+            <Link to="/hr/jobs" className={`${BTN_GHOST} py-3`}>Cancel</Link>
+          </div>
+        </aside>
+      </form>
+      {!isNew && <Applicants jobRef={job.ref} />}
+      {!isNew && <JobHistory jobRef={job.ref} refreshKey={historyKey} />}
+    </>
+  )
+}
+
+export default function HrJobEdit() {
+  const { ref } = useParams()
+  useEffect(() => {
+    document.title = 'HR job · YZI Works'
+  }, [])
+  return (
+    <MpShell>
+      <HrGate>
+        {() => (
+          <>
+            <HrTabs />
+            <Editor key={ref ?? 'new'} jobRef={ref ? Number(ref) : null} />
+          </>
+        )}
+      </HrGate>
+    </MpShell>
+  )
+}
