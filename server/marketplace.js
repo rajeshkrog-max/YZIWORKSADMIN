@@ -26,6 +26,7 @@ import {
 } from '../netlify/lib/marketplace/sessionCookie.js'
 import { ImportFileError } from '../netlify/lib/marketplace/jobImport.js'
 import { importErrorMessage } from '../netlify/lib/marketplace/jobImportRules.js'
+import { DEMO_BLOCKED } from '../netlify/lib/marketplace/demoAccounts.js'
 import { clientIp } from './marketplace/deps.js'
 import { send } from './marketplace/http.js'
 import { JOB_ROUTES } from './marketplace/routes.js'
@@ -136,6 +137,11 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
         if (!canManageJobs(viewer)) return reply(403, { error: 'forbidden' })
         if (!found) return reply(404, { error: 'Endpoint not found', path: pathname })
       }
+
+      // A demo account is shared by everyone who knows its email, so it is look only: nothing it could save
+      // (profile text, a résumé, a phone, consent, business details, an assessment) may be seen by the next
+      // visitor. Sign in and sign out stay open so a demo visitor can switch to a real account.
+      if (viewer.isDemo && req.method !== 'GET' && req.method !== 'HEAD' && !pathname.startsWith('/api/marketplace/auth/')) return reply(403, DEMO_BLOCKED)
 
       const url = new URL(req.url ?? pathname, 'http://localhost')
       const ctx = {

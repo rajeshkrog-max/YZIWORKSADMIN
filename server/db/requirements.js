@@ -2,7 +2,8 @@
 // board and never visible. HR accepts it as a draft or rejects it with a reason, then publishes by hand.
 import { isAdminViewer, projectOpportunity } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges } from './activity.js'
-import { forbidden, invalid } from './errors.js'
+import { DEMO_BLOCKED } from '../../netlify/lib/marketplace/demoAccounts.js'
+import { MarketplaceError, forbidden, invalid } from './errors.js'
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { createOpportunity, listForEmployer } from './opportunities.js'
 import { inTransaction, scalarsOf } from './shared.js'
@@ -15,6 +16,7 @@ const approvedEmployerOf = (viewer) => {
 
 /** The fields a business may send; everything else (flags, status, owner) is ignored. */
 export async function submitRequirement(prisma, viewer, input) {
+  if (viewer?.isDemo) throw new MarketplaceError(403, DEMO_BLOCKED)
   const employerId = approvedEmployerOf(viewer)
   if (isAdminViewer(viewer)) throw forbidden() // admins add jobs through HR, not as a business
   if (input?.showName !== undefined && typeof input.showName !== 'boolean') throw invalid('show_name')

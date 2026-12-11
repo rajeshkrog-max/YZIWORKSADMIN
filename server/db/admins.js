@@ -5,7 +5,7 @@ import { actorOf, logEvent } from './activity.js'
 import { conflict, conflictNamed, emailNotVerified, forbidden, invalid, isUniqueViolation, noAccount, notFound } from './errors.js'
 import { inTransaction } from './shared.js'
 import { normaliseEmail } from './users.js'
-import { parseOwnerEmails } from './viewer.js'
+import { isOwnerEmail, parseOwnerEmails } from './viewer.js'
 
 function requireOwner(viewer) {
   if (!viewer?.isOwner) throw forbidden()
@@ -58,7 +58,7 @@ export async function revokeAdmin(prisma, viewer, { userId }, { ownerEmails = pa
   return inTransaction(prisma, async (tx) => {
     const target = await tx.user.findUnique({ where: { id: String(userId) }, select: { id: true, email: true } })
     if (!target) throw notFound()
-    if (ownerEmails.has(String(target.email).toLowerCase())) throw conflictNamed('owner_cannot_be_revoked')
+    if (isOwnerEmail(ownerEmails, target.email)) throw conflictNamed('owner_cannot_be_revoked')
     const grant = await tx.adminGrant.findFirst({ where: { userId: target.id, revokedAt: null } })
     if (!grant) throw notFound()
     const revoked = await tx.adminGrant.update({ where: { id: grant.id }, data: { revokedAt: new Date(), revokedById: viewer.userId } })

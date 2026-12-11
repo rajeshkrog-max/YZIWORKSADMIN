@@ -13,6 +13,7 @@
 // admin_grants row whose role is `admin`. Spec 0007 (AC-1): an active `hr` grant gives HR rights only
 // (jobs, imports, applicants), never admin. A typed email can never become an admin or HR.
 import { GUEST_VIEWER } from '../../netlify/lib/marketplace/projections.js'
+import { isDemoEmail } from '../../netlify/lib/marketplace/demoAccounts.js'
 
 /** MARKETPLACE_OWNER_EMAILS as a Set of lower case emails. Empty means no owner. */
 export function parseOwnerEmails(value = process.env.MARKETPLACE_OWNER_EMAILS) {
@@ -22,6 +23,17 @@ export function parseOwnerEmails(value = process.env.MARKETPLACE_OWNER_EMAILS) {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
   )
+}
+
+/**
+ * True when the email is an owner: listed exactly, or its domain is listed as "@domain" (for example
+ * "@youngzoneindia.com"). Still needs a Google verified email, see resolveViewer.
+ */
+export function isOwnerEmail(owners, email) {
+  const e = String(email ?? '').trim().toLowerCase()
+  if (!e) return false
+  const at = e.lastIndexOf('@')
+  return owners.has(e) || (at > 0 && owners.has(e.slice(at)))
 }
 
 /** The viewer for the system itself (the suspension cascade, the erasure sweep, the scorer). */
@@ -56,8 +68,10 @@ export async function resolveViewer(prisma, { userId, issuedAt, method } = {}, {
   if (!user || user.erasedAt) return GUEST_VIEWER
   if (user.sessionsRevokedAt && issued < user.sessionsRevokedAt.getTime()) return GUEST_VIEWER
 
-  const emailVerified = Boolean(user.emailVerifiedAt)
-  const ownerAccount = emailVerified && ownerEmails.has(String(user.email).toLowerCase())
+  const demo = isDemoEmail(user.email)
+  // A demo account never counts as verified, so it can never hold owner, admin or HR rights.
+  const emailVerified = Boolean(user.emailVerifiedAt) && !demo
+  const ownerAccount = emailVerified && isOwnerEmail(ownerEmails, user.email)
   // Owner actions need a Google session; an owner signed in another way still acts as an admin.
   const isOwner = ownerAccount && method === 'google'
   const isAdmin = ownerAccount || (emailVerified && user.adminGrants.some((g) => g.role === 'admin'))
@@ -74,6 +88,7 @@ export async function resolveViewer(prisma, { userId, issuedAt, method } = {}, {
     isHr,
     canManageJobs: isAdmin || isHr,
     emailVerified,
+    isDemo: demo,
     employerIds: Object.freeze(employerIds),
     approvedEmployerIds: Object.freeze(approvedEmployerIds),
     candidateProfileId: user.candidateProfile?.id ?? null,

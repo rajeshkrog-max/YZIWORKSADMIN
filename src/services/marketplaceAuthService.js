@@ -41,6 +41,11 @@ export function signInWithGoogleToken(accessToken, extra = {}) {
   return mpFetch('/api/marketplace/auth/google', { method: 'POST', json: { accessToken, ...extra } }).then(finish)
 }
 
+export const getDemoStatus = () => mpFetch('/api/marketplace/auth/demo')
+export function signInWithDemoEmail(email) {
+  return mpFetch('/api/marketplace/auth/demo', { method: 'POST', json: { email } }).then(finish)
+}
+
 export function signInWithPhone({ phone, msg91Token }) {
   return mpFetch('/api/marketplace/auth/phone', { method: 'POST', json: { phone, msg91Token } }).then(finish)
 }

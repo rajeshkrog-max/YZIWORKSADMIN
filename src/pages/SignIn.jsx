@@ -7,7 +7,7 @@ import GlassCard from '../components/sera/glass/GlassCard'
 import { safeNext, useMe } from '../components/marketplace/useMe'
 import { signInWithGoogle as googlePopup } from '../utils/googleAuth'
 import { loadMsg91Script, openMsg91OTP } from '../utils/msg91'
-import { signInWithEmail, signInWithGoogleToken, signInWithPhone } from '../services/marketplaceAuthService'
+import { getDemoStatus, signInWithDemoEmail, signInWithEmail, signInWithGoogleToken, signInWithPhone } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
 
 const MOCK = import.meta.env.DEV // the developer sign in shows only on `npm run dev`
@@ -61,9 +61,14 @@ export default function SignIn() {
   const [email, setEmail] = useState('')
   const [confirm, setConfirm] = useState(null) // { accessToken, phoneHint } after a confirm_phone answer
   const [mockEmail, setMockEmail] = useState('')
+  const [demoOn, setDemoOn] = useState(false)
+  const [demoEmail, setDemoEmail] = useState('')
 
   useEffect(() => {
     document.title = 'Sign in · YZI Works'
+  }, [])
+  useEffect(() => {
+    getDemoStatus().then((r) => setDemoOn(Boolean(r.ok && r.data?.enabled)))
   }, [])
   useEffect(() => {
     if (me) navigate(next, { replace: true })
@@ -235,6 +240,21 @@ export default function SignIn() {
           <p className="mt-6 text-center text-xs leading-relaxed text-fg/45">
             By signing in you agree to the <a href="/terms" className="underline underline-offset-2 hover:text-fg/70">Terms</a>.
           </p>
+
+          {demoOn && (
+            <form
+              className="mt-8 space-y-3 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                run(() => signInWithDemoEmail(demoEmail.trim()))
+              }}
+            >
+              <p className="text-sm font-medium">Demo access</p>
+              <p className="text-xs text-fg/55">Have a demo email? Type it here to look around. Demo accounts are look only: you can browse every page, but nothing can be saved or sent.</p>
+              <input className={INPUT} type="email" autoComplete="off" placeholder="demo email" aria-label="Demo email" value={demoEmail} onChange={(e) => setDemoEmail(e.target.value)} />
+              <button type="submit" className={BTN_GHOST} disabled={busy || !demoEmail.trim()}>Open demo</button>
+            </form>
+          )}
 
           {MOCK && (
             <form

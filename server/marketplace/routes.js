@@ -10,6 +10,8 @@ import { IMPORT_LIMITS, importErrorMessage } from '../../netlify/lib/marketplace
 import { UNDER_18_MESSAGE } from '../../netlify/lib/marketplace/consentText.js'
 import { MarketplaceError, forbidden } from '../db/errors.js'
 import { signInWithGoogle, signInWithPhone, signInWithTypedEmail } from '../db/users.js'
+import { signInDemo } from '../db/demo.js'
+import { demoAccountFor } from '../../netlify/lib/marketplace/demoAccounts.js'
 import { resolveViewer } from '../db/viewer.js'
 import { getPublicJob, listPublicJobs } from '../db/publicJobs.js'
 import { assertFilterSlugs, listForSignedIn, matchContextFor } from '../db/signedInJobs.js'
@@ -122,6 +124,27 @@ const authRoutes = [
       const body = await readJson(ctx.req)
       const result = await signInWithPhone(ctx.prisma, { phone: body.phone, msg91Verified: await otpVerified(ctx.env, body) })
       await finishSignIn(ctx, result, 'phone')
+    },
+  },
+  {
+    // Demo sign in: type a demo email and you are in. Off unless MARKETPLACE_DEMO_LOGIN=1. Only the
+    // accounts in demoAccounts.js work, and none of them can ever hold admin, HR or owner rights.
+    method: 'GET',
+    path: '/api/marketplace/auth/demo',
+    async handler(ctx) {
+      ctx.send(200, { enabled: ctx.env.MARKETPLACE_DEMO_LOGIN === '1' })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/marketplace/auth/demo',
+    async handler(ctx) {
+      hit(limits.signIn, ctx.ip)
+      if (ctx.env.MARKETPLACE_DEMO_LOGIN !== '1') throw new MarketplaceError(404, { error: 'not_found' })
+      const body = await readJson(ctx.req)
+      const account = demoAccountFor(body.email)
+      if (!account) throw new MarketplaceError(401, { error: 'not_a_demo_email', message: 'That is not a demo email. Use Google or WhatsApp to sign in.' })
+      await finishSignIn(ctx, await signInDemo(ctx.prisma, account), 'phone')
     },
   },
   {

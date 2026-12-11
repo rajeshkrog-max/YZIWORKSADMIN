@@ -5,7 +5,8 @@ import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { AVAILABILITY_OPTIONS } from '../../netlify/lib/marketplace/availability.js'
 import { projectProfile } from '../../netlify/lib/marketplace/projections.js'
 import { latestScores } from './assessments.js'
-import { forbidden, invalid, unprocessable } from './errors.js'
+import { DEMO_BLOCKED } from '../../netlify/lib/marketplace/demoAccounts.js'
+import { MarketplaceError, forbidden, invalid, unprocessable } from './errors.js'
 import { PROFILE_INCLUDE } from './includes.js'
 import { requestIntro } from './applications.js'
 import { pageArgs } from './shared.js'
@@ -44,6 +45,7 @@ export async function browseTalent(prisma, viewer, { skill, city, availability, 
 
 /** The business asks YZI to introduce this person for one of its live requirements. */
 export async function askForIntro(prisma, viewer, { opportunityId, candidateProfileId }) {
+  if (viewer?.isDemo) throw new MarketplaceError(403, DEMO_BLOCKED)
   approved(viewer)
   const opp = await prisma.opportunity.findUnique({ where: { id: String(opportunityId ?? '') }, select: { employerId: true, status: true } })
   if (opp && viewer.approvedEmployerIds.includes(opp.employerId) && ['rejected', 'closed', 'filled'].includes(opp.status)) throw unprocessable('requirement_not_active')

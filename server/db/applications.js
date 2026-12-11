@@ -23,6 +23,7 @@ import {
   projectOpportunity,
 } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
+import { DEMO_BLOCKED } from '../../netlify/lib/marketplace/demoAccounts.js'
 import { MarketplaceError, conflict, conflictNamed, forbidden, invalid, isUniqueViolation, notFound, unprocessable } from './errors.js'
 import { APPLICATION_INCLUDE, CANDIDATE_USER_INCLUDE, OPPORTUNITY_INCLUDE, PROFILE_INCLUDE } from './includes.js'
 import { ensureMinimalProfile, userMeetsAgeRuleNow } from './profiles.js'
@@ -66,6 +67,7 @@ async function retryOnceOnConflict(work) {
  */
 export async function apply(prisma, viewer, { opportunityId, ref, note }, { today = indiaToday(), listSessions } = {}) {
   if (!viewer?.userId) throw forbidden()
+  if (viewer.isDemo) throw new MarketplaceError(403, DEMO_BLOCKED)
   const cleanNote = cleanText(note, 'note', MAX_NOTE)
 
   return retryOnceOnConflict(() =>

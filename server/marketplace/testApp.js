@@ -26,6 +26,27 @@ export async function startTestApp({ owner = 'owner@app.test', llmCall = null, s
 
   // Each person gets their own address so the per IP sign in limit stays out of the way.
   let people = 0
+  /** Type a demo email (the demo sign in). → { status, body, call, get, post } with the session cookie kept. */
+  async function demoSignIn(email) {
+    people += 1
+    const res = await fetch(`${base}/api/marketplace/auth/demo`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'x-yzi-client': 'web', 'content-type': 'application/json', 'x-forwarded-for': `10.2.${Math.floor(people / 250)}.${people % 250}` },
+      body: JSON.stringify({ email }),
+    })
+    const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]
+    const body = await res.json().catch(() => null)
+    const call = async (method, path, payload) => {
+      const r = await fetch(`${base}/api/marketplace${path}`, {
+        method,
+        headers: { cookie, origin: ORIGIN, 'x-yzi-client': 'web', ...(payload !== undefined ? { 'content-type': 'application/json' } : {}) },
+        body: payload !== undefined ? JSON.stringify(payload) : undefined,
+      })
+      return { status: r.status, body: await r.json().catch(() => null) }
+    }
+    return { status: res.status, body, call, get: (p) => call('GET', p), post: (p, b = {}) => call('POST', p, b) }
+  }
+
   async function signIn(email, name = 'Person') {
     people += 1
     const res = await fetch(`${base}/api/marketplace/auth/google`, {
@@ -79,6 +100,8 @@ export async function startTestApp({ owner = 'owner@app.test', llmCall = null, s
 
   return {
     t,
+    env,
+    demoSignIn,
     prisma: t.prisma,
     logs,
     signIn,
