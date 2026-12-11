@@ -46,6 +46,7 @@ function Navbar() {
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
             {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
             <Link to="/jobs" className={NAV_LINK_CLASS}>Find Work</Link>
+            <Link to="/business" className={NAV_LINK_CLASS}>For Businesses</Link>
             <Link to="/meet-sera" className={NAV_LINK_CLASS}>
               Meet Ai Sera
             </Link>
@@ -107,6 +108,13 @@ function Navbar() {
               className="block text-fg/90 py-2"
             >
               Find Work
+            </Link>
+            <Link
+              to="/business"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block text-fg/90 py-2"
+            >
+              For Businesses
             </Link>
             <Link
               to="/meet-sera"

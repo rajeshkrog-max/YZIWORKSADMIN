@@ -32,6 +32,16 @@ import { JOB_ROUTES } from './marketplace/routes.js'
 import { CANDIDATE_ROUTES } from './marketplace/candidateRoutes.js'
 import { HR_ROUTES } from './marketplace/hrRoutes.js'
 import { PAYMENT_ROUTES } from './marketplace/paymentRoutes.js'
+import { WORK_ROUTES } from './marketplace/workRoutes.js'
+import { ASSESSMENT_ROUTES } from './marketplace/assessmentRoutes.js'
+import { BUSINESS_ROUTES } from './marketplace/businessRoutes.js'
+import { REQUIREMENT_ROUTES } from './marketplace/requirementRoutes.js'
+import { TALENT_ROUTES } from './marketplace/talentRoutes.js'
+import { FULFILMENT_ROUTES } from './marketplace/fulfilmentRoutes.js'
+import { MATCHING_ROUTES } from './marketplace/matchingRoutes.js'
+import { SEO_ROUTES } from './marketplace/seoRoutes.js'
+import { USAGE_ROUTES } from './marketplace/usageRoutes.js'
+import { ALERT_ROUTES } from './marketplace/alertRoutes.js'
 import { r2Storage } from './marketplace/storage.js'
 
 export const MARKETPLACE_PREFIX = '/api/marketplace/'
@@ -39,7 +49,7 @@ const HR_PREFIX = '/api/marketplace/hr/'
 const DEFAULT_ORIGINS = 'https://yziworks.com,https://www.yziworks.com'
 
 /** Routes: { method, path | pattern, handler(ctx) }. */
-export const MARKETPLACE_ROUTES = [...JOB_ROUTES, ...CANDIDATE_ROUTES, ...HR_ROUTES, ...PAYMENT_ROUTES]
+export const MARKETPLACE_ROUTES = [...JOB_ROUTES, ...CANDIDATE_ROUTES, ...HR_ROUTES, ...PAYMENT_ROUTES, ...WORK_ROUTES, ...ASSESSMENT_ROUTES, ...BUSINESS_ROUTES, ...REQUIREMENT_ROUTES, ...TALENT_ROUTES, ...FULFILMENT_ROUTES, ...MATCHING_ROUTES, ...SEO_ROUTES, ...USAGE_ROUTES, ...ALERT_ROUTES]
 
 /** The allowed origins (SITE_ORIGINS, comma separated); the first one decides https or local http. */
 export function siteOrigins(env = process.env) {

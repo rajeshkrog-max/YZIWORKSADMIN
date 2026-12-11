@@ -201,6 +201,41 @@ enum GrantRole {
   @@map("grant_role")
 }
 
+enum EngagementStatus {
+  assigned
+  accepted
+  in_progress
+  completed
+  cancelled
+
+  @@map("engagement_status")
+}
+
+enum PaymentStatus {
+  not_due
+  due
+  paid
+  waived
+  disputed
+
+  @@map("payment_status")
+}
+
+enum AssessmentKind {
+  candidate
+  employer
+
+  @@map("assessment_kind")
+}
+
+enum AssessmentStatus {
+  started
+  scored
+  failed
+
+  @@map("assessment_status")
+}
+
 // ---------------------------------------------------------------------------------------------
 // Identity and access
 // ---------------------------------------------------------------------------------------------
@@ -240,6 +275,9 @@ model User {
   applicationsCreated  Application[]     @relation("ApplicationCreatedBy")
   applicationsOwned    Application[]     @relation("ApplicationOwnerAdmin")
   activity             ActivityLog[]
+  assessments          AssessmentAttempt[]
+  engagementsOwned     Engagement[]      @relation("EngagementOwnerAdmin")
+  notesWritten         Note[]            @relation("NoteAuthor")
 
   @@map("users")
 }
@@ -443,6 +481,7 @@ model Employer {
   ownerAdmin    User?            @relation("EmployerOwnerAdmin", fields: [ownerAdminId], references: [id], onDelete: Restrict)
   members       EmployerMember[]
   opportunities Opportunity[]
+  assessments   AssessmentAttempt[]
 
   @@index([industryTagId])
   @@index([cityTagId])
@@ -604,11 +643,82 @@ model Application {
   createdBy        User             @relation("ApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   ownerAdmin       User?            @relation("ApplicationOwnerAdmin", fields: [ownerAdminId], references: [id], onDelete: Restrict)
 
+  engagements Engagement[]
+
   @@unique([opportunityId, candidateProfileId])
   @@index([candidateProfileId])
   @@index([createdById])
   @@index([ownerAdminId])
   @@map("applications")
+}
+
+// A placement made from a selected application (spec 0006 slice 4, spec 0012 call 15). Checks:
+// engagements_dates, engagements_pay_pair; partial unique engagements_one_active (one per application
+// unless cancelled). Payment is tracked here by hand: not_due, due, paid, waived, disputed.
+model Engagement {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  applicationId  String           @map("application_id") @db.Uuid
+  status         EngagementStatus @default(assigned)
+  statusReason   String?          @map("status_reason")
+  paymentStatus  PaymentStatus    @default(not_due) @map("payment_status")
+  agreedPayPaise Int?             @map("agreed_pay_paise")
+  agreedPayUnit  PayUnit?         @map("agreed_pay_unit")
+  startDate      DateTime?        @map("start_date") @db.Date
+  endDate        DateTime?        @map("end_date") @db.Date
+  ownerAdminId   String?          @map("owner_admin_id") @db.Uuid
+  version        Int              @default(1)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  ownerAdmin  User?       @relation("EngagementOwnerAdmin", fields: [ownerAdminId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId])
+  @@index([ownerAdminId])
+  @@map("engagements")
+}
+
+// Internal notes (spec 0006): admins only, append only for the app (REVOKE in the fulfilment migration).
+model Note {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  entityType EntityType @map("entity_type")
+  entityId   String     @map("entity_id") @db.Uuid
+  authorId   String     @map("author_id") @db.Uuid
+  body       String
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  author User @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([authorId])
+  @@map("notes")
+}
+
+// Quick assessments (spec 0006 slice 3, spec 0012). Checks: assessment_attempts_employer_by_kind,
+// _score_when_scored, _score_range; partial unique assessment_attempts_one_started.
+model AssessmentAttempt {
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  userId             String           @map("user_id") @db.Uuid
+  kind               AssessmentKind
+  employerId         String?          @map("employer_id") @db.Uuid
+  questionSetVersion String           @map("question_set_version")
+  questions          Json
+  answers            Json?
+  score              Int?             @db.SmallInt
+  tips               String?
+  status             AssessmentStatus @default(started)
+  aiModel            String?          @map("ai_model")
+  scoredAt           DateTime?        @map("scored_at") @db.Timestamptz(6)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  employer Employer? @relation(fields: [employerId], references: [id], onDelete: Restrict)
+
+  @@index([userId, kind, createdAt])
+  @@index([employerId])
+  @@index([createdAt])
+  @@map("assessment_attempts")
 }
 
 // Append only (AC-8): yzi_app may insert and select, never update, delete or truncate.

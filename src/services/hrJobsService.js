@@ -119,3 +119,8 @@ export function getApplication(applicationId) {
 export function getAttention() {
   return mpFetch('/api/marketplace/hr/attention')
 }
+
+/** Admins and owners: any move the application map allows, including Sent to business and Selected. */
+export function adminMoveApplication(applicationId, body) {
+  return mpFetch(`/api/marketplace/hr/applications/${encodeURIComponent(applicationId)}/status`, { method: 'POST', json: body })
+}

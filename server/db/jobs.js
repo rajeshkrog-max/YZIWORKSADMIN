@@ -341,7 +341,7 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
  * HR's job list, newest first, with filters and the number of people who applied. `q` matches the title
  * or the company name. → { items, nextCursor }
  */
-const JOB_STATUSES = ['draft', 'open', 'paused', 'filled', 'closed']
+const JOB_STATUSES = ['submitted', 'rejected', 'draft', 'open', 'paused', 'filled', 'closed']
 
 /**
  * HR's job list (spec 0007; spec 0009 AC-13, AC-14 add `status`, `staleDrafts`, `pastApplyBy`). With no
@@ -355,7 +355,8 @@ export async function listJobsForHr(prisma, viewer, { cursor, limit, q, visible,
     if (!JOB_STATUSES.includes(status)) throw new MarketplaceError(400, { error: 'invalid', field: 'status' })
     where.status = status
   } else {
-    where.status = { not: 'draft' }
+    // Drafts and business requirements waiting for HR have their own views (spec 0012 call 9).
+    where.status = { notIn: ['draft', 'submitted'] }
   }
   if (staleDrafts === true || staleDrafts === '1') Object.assign(where, { status: 'draft', updatedAt: { lte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } })
   if (pastApplyBy === true || pastApplyBy === '1') Object.assign(where, { status: 'open', applyBy: { lt: new Date(`${today}T00:00:00Z`) } })

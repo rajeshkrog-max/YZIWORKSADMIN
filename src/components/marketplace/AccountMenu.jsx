@@ -48,6 +48,11 @@ export default function AccountMenu({ me, onSignOut }) {
           <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
             <Icon name="users" className="h-4 w-4 text-fg/45" /> My profile
           </Link>
+          {me.employer && (
+            <Link role="menuitem" to="/business" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
+              <Icon name="building" className="h-4 w-4 text-fg/45" /> My business
+            </Link>
+          )}
           {me.roles?.hr && (
             <Link role="menuitem" to="/hr/jobs" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
               <Icon name="grid" className="h-4 w-4 text-fg/45" /> HR workspace

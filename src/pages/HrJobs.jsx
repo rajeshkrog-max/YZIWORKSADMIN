@@ -16,6 +16,7 @@ const VIEWS = [
   ['inactive', 'Inactive', { active: false }],
   ['masked', 'Masked', { masked: true }],
   ['drafts', 'Drafts', { status: 'draft' }],
+  ['from_businesses', 'From businesses', { status: 'submitted' }],
 ]
 // Views opened from Needs attention (spec 0009 AC-13); not shown as chips.
 const HIDDEN_VIEWS = [
@@ -31,6 +32,8 @@ const SWITCHES = [
 
 /** Where the job stands for candidates, in one word. */
 function StatusBadge({ job }) {
+  if (job.status === 'submitted') return <Badge tone="warn" icon="building">From a business</Badge>
+  if (job.status === 'rejected') return <Badge tone="muted">Rejected</Badge>
   if (job.status === 'draft') return <Badge tone="info" icon="file">Draft</Badge>
   if (job.status === 'closed') return <Badge tone="muted">Closed</Badge>
   if (!job.visible) return <Badge tone="muted" icon="eyeOff">Hidden</Badge>
@@ -153,7 +156,7 @@ function JobsTable({ initialView = 'all' }) {
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge job={job} />
                         {/* Paused or Filled next to the visibility badge; Draft and Closed already say it in the badge. */}
-                        {!['open', 'draft', 'closed'].includes(job.status) && <span className="text-xs capitalize text-fg/45">{job.status}</span>}
+                        {!['open', 'draft', 'closed', 'submitted', 'rejected'].includes(job.status) && <span className="text-xs capitalize text-fg/45">{job.status}</span>}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
@@ -187,8 +190,9 @@ function Attention() {
   useEffect(() => {
     getAttention().then((r) => r.ok && setCounts(r.data))
   }, [])
-  if (!counts || counts.staleApplied + counts.oldDrafts + counts.pastApplyBy === 0) return null
+  if (!counts || counts.staleApplied + counts.oldDrafts + counts.pastApplyBy + (counts.fromBusinesses ?? 0) === 0) return null
   const items = [
+    [counts.fromBusinesses, 'Requirements from businesses', '/hr/jobs?view=from_businesses', 'file'],
     [counts.staleApplied, 'Applications waiting 3+ days', '/hr/applications?stale=1', 'users'],
     [counts.oldDrafts, 'Drafts untouched for 7+ days', '/hr/jobs?status=draft&staleDrafts=1', 'file'],
     [counts.pastApplyBy, 'Open jobs past their apply-by date', '/hr/jobs?status=open&pastApplyBy=1', 'clock'],
@@ -196,7 +200,7 @@ function Attention() {
   return (
     <section className="mb-8">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-medium text-fg/60"><Icon name="alert" className="h-4 w-4 text-amber-400 light:text-amber-600" /> Needs attention</h2>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {items.map(([n, label, to, icon]) => (
           <Link key={to} to={to} className={`${CARD} flex items-center gap-4 p-4 transition hover:border-amber-500/40`}>
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-500/10 text-amber-400 light:text-amber-600"><Icon name={icon} className="h-5 w-5" /></span>

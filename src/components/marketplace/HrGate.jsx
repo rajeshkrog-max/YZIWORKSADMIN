@@ -43,7 +43,7 @@ export function HrTabs() {
     ['/hr/intake', 'Add from JD', 'sparkles'],
     ['/hr/applications', 'Applications', 'users'],
     ['/hr/import', 'Import', 'upload'],
-    ...(me?.roles?.admin || me?.roles?.owner ? [['/hr/payments', 'Payments', 'rupee']] : []),
+    ...(me?.roles?.admin || me?.roles?.owner ? [['/hr/employers', 'Businesses', 'building'], ['/hr/matching', 'Matching', 'sparkles'], ['/hr/engagements', 'Placements', 'users'], ['/hr/payments', 'Payments', 'rupee'], ['/hr/usage', 'Usage', 'layers'], ['/hr/alerts', 'Alerts', 'bell']] : []),
     ...(me?.roles?.owner ? [['/hr/team', 'Team', 'shield']] : []),
   ]
   const current = (to) => pathname.startsWith(to) || (to === '/hr/import' && pathname.startsWith('/hr/imports'))

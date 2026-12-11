@@ -42,6 +42,11 @@ function hit(limiter, key) {
 
 const unavailable = (what) => new MarketplaceError(503, { error: 'sign_in_unavailable', message: `${what} is unavailable right now. Please try again later.` })
 
+async function employerOf(prisma, id) {
+  const e = await prisma.employer.findUnique({ where: { id }, select: { id: true, name: true, approvalStatus: true } })
+  return e ? { id: e.id, name: e.name, status: e.approvalStatus } : null
+}
+
 /** The signed in person as the browser needs them (spec 0007 AC-2; spec 0008 AC-13 replaced `needs`). */
 async function meOf(prisma, viewer) {
   if (!viewer?.userId) return null
@@ -55,6 +60,8 @@ async function meOf(prisma, viewer) {
     roles: { hr: Boolean(viewer.canManageJobs), admin: Boolean(viewer.isAdmin), owner: Boolean(viewer.isOwner) },
     profileReady: ready,
     missing,
+    // A signed up business and where its approval stands (spec 0012), for the menu and the business page.
+    employer: viewer.employerIds?.length ? await employerOf(prisma, viewer.employerIds[0]) : null,
   }
 }
 

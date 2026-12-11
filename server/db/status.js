@@ -9,20 +9,22 @@
 // cascade updates the employer row before it looks for open opportunities, so an open move and a
 // suspension cannot both commit.
 //
-// Engagements and payment statuses join in slice 4 (their tables do not exist yet).
+// Engagements move here too (spec 0012); their payment status has its own map in engagements.js.
 import { checkTransition } from '../../netlify/lib/marketplace/transitions.js'
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
-import { canManageJobs, isAdminViewer, projectApplication, projectEmployer, projectOpportunity } from '../../netlify/lib/marketplace/projections.js'
+import { canManageJobs, isAdminViewer, projectApplication, projectEmployer, projectEngagement, projectOpportunity } from '../../netlify/lib/marketplace/projections.js'
 import { SYSTEM_ACTOR, actorOf, logChanges } from './activity.js'
 import { MarketplaceError, StaleVersionError, invalid, notFound } from './errors.js'
 import { APPLICATION_INCLUDE, EMPLOYER_INCLUDE, OPPORTUNITY_INCLUDE } from './includes.js'
 import { inTransaction, requireVersion, scalarsOf, textOrNull } from './shared.js'
 import { updateVersioned } from './versioned.js'
+import { ENGAGEMENT_INCLUDE } from './engagements.js'
 
 export const ENTITIES = {
   employer: { model: 'employer', field: 'approvalStatus', reasonField: 'approvalReason', include: EMPLOYER_INCLUDE, project: projectEmployer },
   opportunity: { model: 'opportunity', field: 'status', reasonField: 'statusReason', include: OPPORTUNITY_INCLUDE, project: projectOpportunity },
   application: { model: 'application', field: 'status', reasonField: 'statusReason', include: APPLICATION_INCLUDE, project: projectApplication },
+  engagement: { model: 'engagement', field: 'status', reasonField: 'statusReason', include: ENGAGEMENT_INCLUDE, project: projectEngagement },
 }
 
 export const SUSPENSION_REASON = 'employer_suspended'
@@ -94,7 +96,9 @@ export async function changeStatus(prisma, viewer, { entity, id, version, to, re
     if (row.version !== v) throw new StaleVersionError()
 
     const actorKind = actorKindFor(entity, row, viewer)
-    const context = { reason: why, override: Boolean(override), hasActiveEngagement: false }
+    // A selected application cannot be withdrawn while a placement that is not cancelled exists (AC-6).
+    const hasActiveEngagement = entity === 'application' && (await tx.engagement.count({ where: { applicationId: row.id, status: { not: 'cancelled' } } })) > 0
+    const context = { reason: why, override: Boolean(override), hasActiveEngagement }
     if (entity === 'opportunity' && to === 'open') context.employerApproval = await lockEmployerApproval(tx, row.employerId)
 
     const from = row[cfg.field]

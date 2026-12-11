@@ -10,7 +10,7 @@ import { changeStatus } from './status.js'
 
 const PAGE = 20
 const DISCARD_REASON = 'Discarded draft'
-const STATUSES = ['draft', 'open', 'paused', 'filled', 'closed']
+const STATUSES = ['submitted', 'rejected', 'draft', 'open', 'paused', 'filled', 'closed']
 const APP_STATUSES = ['applied', 'shortlisted', 'submitted_to_employer', 'interviewing', 'selected', 'rejected', 'withdrawn']
 
 function requireHr(viewer) {
@@ -39,6 +39,7 @@ export async function changeJobStatus(prisma, viewer, { ref, version, to, reason
     if (job.status === 'draft') why = DISCARD_REASON
     else if (why.length < 2) throw new MarketplaceError(422, { error: 'reason_required' })
   }
+  if (to === 'rejected' && why.length < 2) throw new MarketplaceError(422, { error: 'reason_required' })
   if (to === 'open' && job.employer?.approvalStatus !== 'approved') {
     throw new MarketplaceError(422, { error: 'employer_not_approved', message: 'This employer is pending or suspended.' })
   }
@@ -206,10 +207,11 @@ export async function getApplicationForHr(prisma, viewer, id) {
 
 export async function attentionCounts(prisma, viewer, { today = indiaToday() } = {}) {
   requireHr(viewer)
-  const [staleApplied, oldDrafts, pastApplyBy] = await Promise.all([
+  const [staleApplied, oldDrafts, pastApplyBy, fromBusinesses] = await Promise.all([
     prisma.application.count({ where: applicationWhere({ stale: '1' }) }),
     prisma.opportunity.count({ where: { status: 'draft', updatedAt: { lte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } } }),
     prisma.opportunity.count({ where: { status: 'open', applyBy: { lt: new Date(`${today}T00:00:00Z`) } } }),
+    prisma.opportunity.count({ where: { status: 'submitted' } }),
   ])
-  return { staleApplied, oldDrafts, pastApplyBy }
+  return { staleApplied, oldDrafts, pastApplyBy, fromBusinesses }
 }

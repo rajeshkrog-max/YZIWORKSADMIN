@@ -22,6 +22,7 @@ const LINK = ({ isActive }) =>
 function useLinks(me) {
   return [
     ['/jobs', 'Find Work'],
+    ['/business', 'For Businesses'],
     ['/meet-sera', 'Meet Ai Sera'],
     ['/about', 'About Us'],
     ...(me ? [['/my-work', 'My Work']] : []),

@@ -17,7 +17,7 @@ const between = (text, from, to) => {
   return text.slice(a, b)
 }
 const paths = (block, pattern = /to="(\/[^"]*)"/g) => [...block.matchAll(pattern)].map((m) => m[1])
-const NAV = ['/jobs', '/meet-sera', '/about', '/my-work', '/hr/jobs']
+const NAV = ['/jobs', '/business', '/meet-sera', '/about', '/my-work', '/hr/jobs']
 
 test('spec 0008 AC-1: the main Navbar, its phone menu and the marketplace header list the same links in the same order', () => {
   const navbar = read('src/components/Navbar.jsx')

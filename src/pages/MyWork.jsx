@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
+import AvailabilityCard from '../components/marketplace/AvailabilityCard'
+import AssessmentCard from '../components/marketplace/AssessmentCard'
+import EngagementsCard from '../components/marketplace/EngagementsCard'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, CompanyAvatar, EmptyState, Notice, PageHeader, Skeleton, Spinner } from '../components/marketplace/ui'
 import Icon from '../components/marketplace/icons'
 import { formatDate, formatPay, jobPath, workModeLabel } from '../components/marketplace/format'
@@ -181,9 +184,12 @@ export default function MyWork() {
       <PageHeader eyebrow="My Work" title={`Hi ${(me.name || 'there').split(' ')[0]}`} subtitle="Your profile, jobs that fit you, and where each application stands." />
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <ProfileCard me={me} />
+        <AvailabilityCard />
+        <AssessmentCard />
         <SeraCard />
       </div>
       <div className="mt-12 space-y-12">
+        <EngagementsCard />
         <Matches />
         <Applications />
       </div>

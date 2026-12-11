@@ -22,6 +22,15 @@ const HrTeam = lazy(() => import('./pages/HrTeam'))
 const HrIntake = lazy(() => import('./pages/HrIntake'))
 const HrApplications = lazy(() => import('./pages/HrApplications'))
 const HrPayments = lazy(() => import('./pages/HrPayments'))
+const Assessment = lazy(() => import('./pages/Assessment'))
+const Business = lazy(() => import('./pages/Business'))
+const BusinessRequirement = lazy(() => import('./pages/BusinessRequirement'))
+const HrEmployers = lazy(() => import('./pages/HrEmployers'))
+const BusinessTalent = lazy(() => import('./pages/BusinessTalent'))
+const HrEngagements = lazy(() => import('./pages/HrEngagements'))
+const HrMatching = lazy(() => import('./pages/HrMatching'))
+const HrUsage = lazy(() => import('./pages/HrUsage'))
+const HrAlerts = lazy(() => import('./pages/HrAlerts'))
 
 /** A new page starts at the top. Back, forward and #links keep their own position. */
 function ScrollToTop() {
@@ -52,6 +61,11 @@ function App() {
           <Route path="/signin" element={<SignIn />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/my-work" element={<MyWork />} />
+          <Route path="/assessment" element={<Assessment />} />
+          <Route path="/business" element={<Business />} />
+          <Route path="/business/assessment" element={<Assessment kind="employer" />} />
+          <Route path="/business/talent" element={<BusinessTalent />} />
+          <Route path="/business/requirements/new" element={<BusinessRequirement />} />
           <Route path="/hr" element={<Navigate to="/hr/jobs" replace />} />
           <Route path="/hr/jobs" element={<HrJobs />} />
           <Route path="/hr/jobs/new" element={<HrJobEdit />} />
@@ -63,6 +77,11 @@ function App() {
           <Route path="/hr/intake" element={<HrIntake />} />
           <Route path="/hr/applications" element={<HrApplications />} />
           <Route path="/hr/payments" element={<HrPayments />} />
+          <Route path="/hr/employers" element={<HrEmployers />} />
+          <Route path="/hr/engagements" element={<HrEngagements />} />
+          <Route path="/hr/matching" element={<HrMatching />} />
+          <Route path="/hr/usage" element={<HrUsage />} />
+          <Route path="/hr/alerts" element={<HrAlerts />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

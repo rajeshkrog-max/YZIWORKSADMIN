@@ -8,6 +8,7 @@ import { useMe } from '../components/marketplace/useMe'
 import { applyToJob, getJob } from '../services/jobsService'
 import { getMe } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
+import { useJobSeo } from '../components/marketplace/useJobSeo'
 
 const MASK = '********'
 
@@ -140,6 +141,7 @@ export default function JobDetail() {
   const job = loaded.key === key ? loaded.job : null
   const error = loaded.error
   const setJob = (j) => setLoaded((l) => ({ ...l, job: j }))
+  useJobSeo(job)
 
   useEffect(() => {
     let alive = true
@@ -149,7 +151,6 @@ export default function JobDetail() {
       if (!r.ok) return setLoaded({ key, state: 'error', job: null, error: errorMessage(r, "We couldn't load this job. Please try again.") })
       const j = r.data.job
       setLoaded({ key, state: 'ready', job: j, error: '' })
-      document.title = `${j.title} · YZI Works`
       // The ref decides; keep the address readable and right.
       if (`${j.ref}-${j.slug}` !== refSlug) navigate(jobPath(j), { replace: true })
     })

@@ -4,7 +4,10 @@ import Icon from './icons'
 import { formatDate, formatPay } from './format'
 import { FINAL_MOVES, HR_STATUS_LABELS, hrMoves } from '../../../netlify/lib/marketplace/matchRules.js'
 import { TRANSITIONS } from '../../../netlify/lib/marketplace/transitions.js'
-import { applicantResumeUrl, setApplicationStatus } from '../../services/hrJobsService'
+import { Link } from 'react-router-dom'
+import { adminMoveApplication, applicantResumeUrl, setApplicationStatus } from '../../services/hrJobsService'
+import { createEngagement } from '../../services/fulfilmentService'
+import { useMe } from './useMe'
 import { errorMessage } from '../../services/marketplaceApi'
 
 const AVAILABILITY = { available_now: 'Available now', available_from: 'Available from', not_available: 'Not available' }
@@ -19,7 +22,22 @@ export default function ApplicantCard({ applicant, onChange }) {
   // Spec 0010 AC-6: Interviewing asks for the interview date and time before it moves.
   const [askTime, setAskTime] = useState(false)
   const [when, setWhen] = useState('')
-  const moves = hrMoves(TRANSITIONS, a.status)
+  // Admins and owners also send people to the business and mark them Selected (HR's own menu stops short).
+  const { me } = useMe()
+  const admin = Boolean(me?.roles?.admin || me?.roles?.owner)
+  const [placement, setPlacement] = useState(null)
+  const moves = admin
+    ? Object.entries(TRANSITIONS.application[a.status] ?? {}).filter(([to, rule]) => rule.actors.includes('admin') && to !== 'withdrawn').map(([to]) => to)
+    : hrMoves(TRANSITIONS, a.status)
+
+  async function startPlacement() {
+    setError('')
+    setBusy(true)
+    const r = await createEngagement(a.applicationId)
+    setBusy(false)
+    if (!r.ok) return setError(r.data?.error === 'engagement_exists' ? 'A placement already exists for this person.' : errorMessage(r))
+    setPlacement(r.data.engagement.id)
+  }
 
   async function move(status, interviewAt) {
     if (!status) return
@@ -31,10 +49,10 @@ export default function ApplicantCard({ applicant, onChange }) {
     }
     setError('')
     setBusy(true)
-    const r = await setApplicationStatus(a.applicationId, { version: a.version, status, reason, interviewAt })
+    const r = await (admin ? adminMoveApplication(a.applicationId, { version: a.version, to: status, reason, interviewAt }) : setApplicationStatus(a.applicationId, { version: a.version, status, reason, interviewAt }))
     setBusy(false)
     if (r.status === 409) return setError('Someone changed this applicant just now. Reload to see the latest.')
-    if (r.data?.field === 'interview_at') return setError('Please pick the interview date and time.')
+    if (r.data?.field === 'interview_at' || (admin && r.data?.error === 'invalid')) return setError('Please pick the interview date and time.')
     if (!r.ok) return setError(errorMessage(r))
     setAskTime(false)
     setWhen('')
@@ -94,8 +112,15 @@ export default function ApplicantCard({ applicant, onChange }) {
         {moves.length > 0 && (
           <select aria-label={`Move ${a.name || 'applicant'}`} className={`${SELECT} py-2`} value="" disabled={busy} onChange={(e) => move(e.target.value)}>
             <option value="">{busy ? 'Saving…' : 'Move to…'}</option>
-            {moves.map((m) => <option key={m} value={m}>{HR_STATUS_LABELS[m]}</option>)}
+            {moves.map((m) => <option key={m} value={m}>{HR_STATUS_LABELS[m] ?? m}</option>)}
           </select>
+        )}
+        {admin && a.status === 'selected' && (
+          placement ? (
+            <Link to="/hr/engagements" className={BTN_GHOST}>Open placement</Link>
+          ) : (
+            <button type="button" className={BTN_GHOST} disabled={busy} onClick={startPlacement}>Start placement</button>
+          )
         )}
         {p?.hasResume && (
           <a href={applicantResumeUrl(a.applicationId)} className="inline-flex items-center gap-1.5 rounded-full border border-fg/15 px-3 py-2 text-sm text-fg/80 hover:border-fg/30 hover:text-fg">
