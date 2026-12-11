@@ -31,6 +31,7 @@ import { send } from './marketplace/http.js'
 import { JOB_ROUTES } from './marketplace/routes.js'
 import { CANDIDATE_ROUTES } from './marketplace/candidateRoutes.js'
 import { HR_ROUTES } from './marketplace/hrRoutes.js'
+import { PAYMENT_ROUTES } from './marketplace/paymentRoutes.js'
 import { r2Storage } from './marketplace/storage.js'
 
 export const MARKETPLACE_PREFIX = '/api/marketplace/'
@@ -38,7 +39,7 @@ const HR_PREFIX = '/api/marketplace/hr/'
 const DEFAULT_ORIGINS = 'https://yziworks.com,https://www.yziworks.com'
 
 /** Routes: { method, path | pattern, handler(ctx) }. */
-export const MARKETPLACE_ROUTES = [...JOB_ROUTES, ...CANDIDATE_ROUTES, ...HR_ROUTES]
+export const MARKETPLACE_ROUTES = [...JOB_ROUTES, ...CANDIDATE_ROUTES, ...HR_ROUTES, ...PAYMENT_ROUTES]
 
 /** The allowed origins (SITE_ORIGINS, comma separated); the first one decides https or local http. */
 export function siteOrigins(env = process.env) {
@@ -54,7 +55,12 @@ function match(routes, method, pathname) {
     if (r.path && r.path === pathname) return { route: r, params: [] }
     if (r.pattern) {
       const m = r.pattern.exec(pathname)
-      if (m) return { route: r, params: m.slice(1).map((p) => decodeURIComponent(p)) }
+      if (!m) continue
+      try {
+        return { route: r, params: m.slice(1).map((p) => decodeURIComponent(p)) }
+      } catch {
+        return null // a broken %-escape names nothing: answer 404, never leave the request hanging
+      }
     }
   }
   return null
@@ -62,7 +68,7 @@ function match(routes, method, pathname) {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD'])
 
-export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, sendJson, log = console.error, env = process.env, now = () => Date.now(), storage = null, llmCall = null }) {
+export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, sendJson, log = console.error, env = process.env, now = () => Date.now(), storage = null, llmCall = null, payments = null }) {
   // Résumé storage (spec 0008): R2 from env, created on first use; tests pass their own.
   const files = storage ?? r2Storage(env)
   const origins = siteOrigins(env)
@@ -134,6 +140,7 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
         env,
         storage: files,
         llmCall,
+        payments, // the Sera orders (file store), read only
         ip: clientIp(headers, req.socket?.remoteAddress),
         sendJson,
         send: (status, body) => reply(status, body),

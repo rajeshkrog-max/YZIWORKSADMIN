@@ -282,12 +282,13 @@ export function cleanDraft(raw, { today, typeLabels = [] } = {}) {
   const cityName = cleanLine(r.city ?? '').slice(0, 60)
   const skillNames = [...new Set((Array.isArray(r.skills) ? r.skills : []).map((s) => cleanLine(s).slice(0, 40)).filter(Boolean))].slice(0, 15)
 
+  // Before the model's own remarks, so the 12 note limit never drops this warning.
+  if ([draft.title, draft.description, draft.responsibilities, draft.qualifications, draft.workHours, draft.perks].some(hasContactDetails)) {
+    note('The text may still hold contact details (an email, phone or web address). Remove them before publishing.')
+  }
   for (const n of Array.isArray(r.notes) ? r.notes : []) {
     const s = cleanLine(n).slice(0, 200)
     if (s) note(s)
-  }
-  if ([draft.title, draft.description, draft.responsibilities, draft.qualifications, draft.workHours, draft.perks].some(hasContactDetails)) {
-    note('The text may still hold contact details (an email, phone or web address). Remove them before publishing.')
   }
   return { draft, notes, cityName, skillNames, typeLabel }
 }

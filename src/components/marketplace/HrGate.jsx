@@ -3,8 +3,8 @@ import { BTN_PRIMARY, EmptyState, Spinner } from './ui'
 import Icon from './icons'
 import { useMe } from './useMe'
 
-/** Shows `children(me)` only to HR (or owners with `owner`); everyone else gets a plain message. The server checks again. */
-export default function HrGate({ children, owner = false }) {
+/** Shows `children(me)` only to HR (admins and owners with `admin`, owners with `owner`). The server checks again. */
+export default function HrGate({ children, owner = false, admin = false }) {
   const { me, loading } = useMe()
   const location = useLocation()
   if (loading) return <Spinner />
@@ -21,11 +21,12 @@ export default function HrGate({ children, owner = false }) {
       </div>
     )
   }
-  if (owner ? !me.roles?.owner : !me.roles?.hr) {
+  const allowed = owner ? me.roles?.owner : admin ? me.roles?.admin || me.roles?.owner : me.roles?.hr
+  if (!allowed) {
     return (
       <div className="mx-auto max-w-lg">
         <EmptyState icon="shield" title="You don't have access to this page">
-          {owner ? 'Only owners signed in with Google can manage the team.' : 'Ask an owner to give your account the HR role.'}
+          {owner ? 'Only owners signed in with Google can manage the team.' : admin ? 'Only admins and owners can see this page.' : 'Ask an owner to give your account the HR role.'}
         </EmptyState>
       </div>
     )
@@ -42,13 +43,14 @@ export function HrTabs() {
     ['/hr/intake', 'Add from JD', 'sparkles'],
     ['/hr/applications', 'Applications', 'users'],
     ['/hr/import', 'Import', 'upload'],
+    ...(me?.roles?.admin || me?.roles?.owner ? [['/hr/payments', 'Payments', 'rupee']] : []),
     ...(me?.roles?.owner ? [['/hr/team', 'Team', 'shield']] : []),
   ]
   const current = (to) => pathname.startsWith(to) || (to === '/hr/import' && pathname.startsWith('/hr/imports'))
   return (
     <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">HR workspace</p>
-      <nav aria-label="HR" className="inline-flex rounded-full border border-fg/10 bg-fg/[0.03] p-1">
+      <nav aria-label="HR" className="inline-flex max-w-full flex-wrap rounded-3xl border border-fg/10 bg-fg/[0.03] p-1">
         {tabs.map(([to, label, icon]) => (
           <Link
             key={to}

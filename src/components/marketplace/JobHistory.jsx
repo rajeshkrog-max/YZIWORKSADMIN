@@ -10,6 +10,7 @@ const FIELD_LABELS = {
   work_mode: 'Work mode', pay_min_paise: 'Pay from', pay_max_paise: 'Pay to', pay_unit: 'Pay per', pay_disclosed: 'Pay shown',
   openings: 'Openings', start_date: 'Start date', apply_by: 'Apply by', duration_value: 'Duration', duration_unit: 'Duration unit',
   experience_min_years: 'Experience', work_hours: 'Hours', perks: 'Perks', employer_id: 'Employer', jd_file_id: 'JD file', slug: 'Address',
+  skill_tag_ids: 'Skills',
 }
 const VALUE_LABELS = {
   status: { draft: 'Draft', open: 'Open', paused: 'Paused', filled: 'Filled', closed: 'Closed' },

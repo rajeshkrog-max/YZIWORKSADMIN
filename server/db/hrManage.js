@@ -75,7 +75,10 @@ export async function jobHistory(prisma, viewer, { ref, cursor } = {}) {
     include: { actor: { select: { name: true, email: true } } },
   })
   const ids = new Set()
-  for (const r of rows) if (TAG_FIELDS.has(r.field) || r.field === 'employer_id') for (const v of [r.oldValue, r.newValue]) if (typeof v === 'string') ids.add(v)
+  for (const r of rows) {
+    if (!TAG_FIELDS.has(r.field) && r.field !== 'employer_id' && r.field !== 'skill_tag_ids') continue
+    for (const v of [r.oldValue, r.newValue].flat()) if (typeof v === 'string') ids.add(v)
+  }
   const [tags, employers] = await Promise.all([
     prisma.tag.findMany({ where: { id: { in: [...ids] } }, select: { id: true, label: true } }),
     prisma.employer.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } }),
@@ -83,6 +86,7 @@ export async function jobHistory(prisma, viewer, { ref, cursor } = {}) {
   const names = new Map([...tags.map((t) => [t.id, t.label]), ...employers.map((e) => [e.id, e.name])])
   const readable = (field, v) => {
     if (v == null) return null
+    if (field === 'skill_tag_ids' && Array.isArray(v)) return v.map((id) => names.get(id) ?? 'Removed').sort().join(', ') || null
     if (PAISE.has(field) && typeof v === 'number') return `₹${Math.round(v / 100).toLocaleString('en-IN')}`
     if ((TAG_FIELDS.has(field) || field === 'employer_id') && typeof v === 'string') return names.get(v) ?? 'Removed'
     if (ID_FIELDS.has(field)) return v ? 'Set' : null

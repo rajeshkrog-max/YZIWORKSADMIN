@@ -7,6 +7,7 @@ import { nameKey } from '../../netlify/lib/marketplace/names.js'
 import { canManageJobs } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logCreate, logEvent, logView } from './activity.js'
 import { MarketplaceError, forbidden, notFound } from './errors.js'
+import { sortSkillNames } from './tags.js'
 
 export const AI_RUNS_PER_HOUR = 30
 
@@ -21,14 +22,28 @@ export async function aiRunsLastHour(prisma, viewer) {
 
 const tooMany = () => new MarketplaceError(429, { error: 'rate_limited', message: 'Too many JDs read in the last hour. Please wait a little, or fill the form by hand.' })
 
+// Runs still waiting for the model are not in the log yet, so they are counted here.
+const inFlight = new Map()
+
 /**
  * Store a JD and draft a job from it. `upload` is { buffer, fileName } (a file) or { text } (pasted).
  * → { fileId, fileName, draft, matches, employerMatch, notes, aiOk }
  */
-export async function draftFromJd(prisma, viewer, upload, { storage, llmCall, today = indiaToday(), log = console.error } = {}) {
+export async function draftFromJd(prisma, viewer, upload, options = {}) {
   requireHr(viewer)
-  if ((await aiRunsLastHour(prisma, viewer)) >= AI_RUNS_PER_HOUR) throw tooMany()
+  const running = (inFlight.get(viewer.userId) ?? 0) + 1
+  inFlight.set(viewer.userId, running) // reserved before the first await
+  try {
+    if ((await aiRunsLastHour(prisma, viewer)) + running > AI_RUNS_PER_HOUR) throw tooMany()
+    return await readJd(prisma, viewer, upload, options)
+  } finally {
+    const left = inFlight.get(viewer.userId) - 1
+    if (left > 0) inFlight.set(viewer.userId, left)
+    else inFlight.delete(viewer.userId)
+  }
+}
 
+async function readJd(prisma, viewer, upload, { storage, llmCall, today = indiaToday(), log = console.error } = {}) {
   // 1. Check what came in (AC-1). A paste becomes a .txt file, so both take one path.
   let buffer
   let fileName
@@ -90,7 +105,8 @@ export async function draftFromJd(prisma, viewer, upload, { storage, llmCall, to
     return new Map(names.map((n) => [n, map.get(nameKey(n)) ?? null]))
   }
   const cities = await byKey('city', cityName ? [cityName] : [])
-  const skills = await byKey('skill', skillNames)
+  const skills = sortSkillNames(skillNames, skillNames.length ? await prisma.tag.findMany({ where: { kind: 'skill' } }) : [])
+  if (skills.leftOut.length) notes.push(`These skills were left out because they cannot be saved as written: ${skills.leftOut.join(', ')}. Add them in other words if needed.`)
   const type = types.find((t) => t.label === typeLabel) ?? null
   const city = cityName ? cities.get(cityName) : null
   let employerMatch = null
@@ -109,8 +125,8 @@ export async function draftFromJd(prisma, viewer, upload, { storage, llmCall, to
       typeTagId: type?.id ?? null,
       cityTagId: city?.id ?? null,
       cityNew: cityName && !city ? cityName : null,
-      skillTagIds: [...skills.values()].filter(Boolean).map((t) => t.id),
-      skillsNew: [...skills.entries()].filter(([, t]) => !t).map(([n]) => n),
+      skillTagIds: skills.tagIds,
+      skillsNew: skills.newNames,
     },
     employerMatch,
     notes,

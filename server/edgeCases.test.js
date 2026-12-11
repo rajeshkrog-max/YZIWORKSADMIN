@@ -16,6 +16,7 @@ import { SAMPLE_LLM_OUTPUT, SAMPLE_TRANSCRIPT } from '../netlify/lib/fixtures/se
 const here = path.dirname(fileURLToPath(import.meta.url))
 const SECRET = 'test-webhook-secret'
 const RZP_SECRET = 'rzp-test-secret'
+const RZP_WEBHOOK_SECRET = 'rzp-webhook-test-secret'
 const CLIENT_ID = 'test-client.apps.googleusercontent.com'
 const NAMES = { screening: 'Sera – Screening', hr: 'Vinit – HR Round', final: 'sonia-final round' }
 const OFFSETS = { screening: 0, hr: 300, final: 500 }
@@ -60,6 +61,7 @@ async function startApp(extraEnv = {}) {
       RAZORPAY_API_BASE: base,
       RAZORPAY_KEY_ID: 'rzp_test_key',
       RAZORPAY_KEY_SECRET: RZP_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: RZP_WEBHOOK_SECRET,
       R2_ACCOUNT_ID: 'testaccount',
       R2_ACCESS_KEY_ID: 'test-access',
       R2_SECRET_ACCESS_KEY: 'test-secret',
@@ -456,4 +458,78 @@ test("sign in with only a WhatsApp number reopens that number's interview, and o
   // Without the MSG91 key the number cannot be proven, so sign in is off.
   const off = await post('/api/sera/phone-login', { phone, msg91Token: `msg91:${phone}` }, { 'X-Forwarded-For': '10.200.0.2' })
   assert.equal(off.body.ok, false)
+})
+
+// Razorpay's own call to us, signed over the exact bytes sent.
+const webhook = async (event, { port = app.port, signature } = {}) => {
+  const raw = JSON.stringify(event)
+  const res = await fetch(`http://127.0.0.1:${port}/api/sera/payment/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Razorpay-Signature': signature ?? crypto.createHmac('sha256', RZP_WEBHOOK_SECRET).update(raw).digest('hex') },
+    body: raw,
+  })
+  return { status: res.status, body: await res.json() }
+}
+const paidEvent = (orderId, paymentId, name = 'payment.captured') => ({ event: name, payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: 24900, currency: 'INR' } } } })
+
+test('payment webhook: a paid New User can start without the page ever verifying', async () => {
+  const s = (await login('hook-only@example.com')).body.login
+  await patchSession(s.sessionId, ready)
+  const order = (await post('/api/sera/payment/create-order', { sessionId: s.sessionId })).body
+  assert.notEqual((await post('/api/sera/start-call', { sessionId: s.sessionId })).status, 200, 'not paid yet')
+
+  assert.equal((await webhook(paidEvent(order.orderId, 'pay_hook'))).status, 200)
+  assert.equal((await readOrder(order.orderId)).verifiedVia, 'webhook')
+  const again = await post('/api/sera/payment/create-order', { sessionId: s.sessionId })
+  assert.equal(again.body.alreadyPaid, true)
+  assert.equal((await post('/api/sera/start-call', { sessionId: s.sessionId })).status, 200)
+  assert.equal((await readOrder(order.orderId)).used, true)
+
+  // Razorpay sends events more than once, and late: the used payment stays used.
+  await webhook(paidEvent(order.orderId, 'pay_hook', 'order.paid'))
+  assert.equal((await readOrder(order.orderId)).used, true)
+})
+
+test('payment webhook: the page verifying and Razorpay calling together leave one verified, unused order', async () => {
+  const s = (await login('hook-race@example.com')).body.login
+  const order = (await post('/api/sera/payment/create-order', { sessionId: s.sessionId })).body
+  const verify = { orderId: order.orderId, paymentId: 'pay_race', signature: sign(order.orderId, 'pay_race'), sessionId: s.sessionId }
+  const [a, b, c] = await Promise.all([post('/api/sera/payment/verify', verify), webhook(paidEvent(order.orderId, 'pay_race')), webhook(paidEvent(order.orderId, 'pay_race', 'payment.authorized'))])
+  assert.deepEqual([a.status, b.status, c.status], [200, 200, 200])
+  const stored = await readOrder(order.orderId)
+  assert.deepEqual([stored.status, stored.paymentId, stored.used, stored.email], ['verified', 'pay_race', false, 'hook-race@example.com'])
+  assert.equal(stored.extraPaymentIds, undefined)
+})
+
+test('payment webhook: the signature is checked on the bytes as sent, not on re-written JSON', async () => {
+  const s = (await login('hook-bytes@example.com')).body.login
+  const order = (await post('/api/sera/payment/create-order', { sessionId: s.sessionId })).body
+  const event = paidEvent(order.orderId, 'pay_bytes')
+  event.payload.payment.entity.description = 'Interview ₹249 for José, escaped / slash'
+  const raw = JSON.stringify(event, null, 3).replace('/ slash', '\\/ slash')
+  assert.notEqual(raw, JSON.stringify(JSON.parse(raw)))
+  const res = await fetch(`http://127.0.0.1:${app.port}/api/sera/payment/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Razorpay-Signature': crypto.createHmac('sha256', RZP_WEBHOOK_SECRET).update(Buffer.from(raw, 'utf8')).digest('hex') },
+    body: Buffer.from(raw, 'utf8'),
+  })
+  assert.equal(res.status, 200)
+  assert.equal((await readOrder(order.orderId)).status, 'verified')
+})
+
+test('payment webhook: unsigned calls are refused, unknown orders are ignored, no secret means off', async () => {
+  const s = (await login('hook-forged@example.com')).body.login
+  const order = (await post('/api/sera/payment/create-order', { sessionId: s.sessionId })).body
+  assert.equal((await webhook(paidEvent(order.orderId, 'pay_forged'), { signature: 'not-the-signature' })).status, 400)
+  assert.equal((await readOrder(order.orderId)).status, 'created')
+
+  assert.equal((await webhook(paidEvent('order_never_made', 'pay_x'))).status, 200)
+  await assert.rejects(readOrder('order_never_made'), 'an unknown order is not created')
+
+  const off = await startApp({ RAZORPAY_WEBHOOK_SECRET: '' })
+  try {
+    assert.equal((await webhook(paidEvent(order.orderId, 'pay_off'), { port: off.port })).status, 503)
+  } finally {
+    off.proc.kill()
+  }
 })

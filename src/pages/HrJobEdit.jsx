@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import HrGate, { HrTabs } from '../components/marketplace/HrGate'
 import { BTN_GHOST, BTN_PRIMARY, BTN_TEXT, CARD, Badge, Chip, EmptyState, Field, INPUT, Notice, PageHeader, SELECT, Section, Spinner, Switch } from '../components/marketplace/ui'
@@ -22,6 +22,8 @@ const WORK_MODES = [
 ]
 const PAY_UNITS = ['hour', 'day', 'week', 'month', 'year', 'project', 'task', 'shift']
 const DURATION_UNITS = ['day', 'week', 'month', 'year']
+const MAX_NEW_SKILLS = 5 // the server refuses more in one save
+const TOO_MANY_SKILLS = `You can add up to ${MAX_NEW_SKILLS} new skills in one save. Untick one first.`
 
 const EMPTY = {
   title: '',
@@ -154,6 +156,10 @@ const FIELD_NAMES = {
   pay_unit: 'Pay unit',
   apply_by: 'Apply by',
   start_date: 'Start date',
+  skill_tag_ids: 'Skills',
+  new_tags: `New skills (at most ${MAX_NEW_SKILLS} in one save)`,
+  new_skills: 'New skills (2 to 40 letters, numbers, spaces, &, - or . ; a switched off skill cannot be added again)',
+  new_cities: 'City (2 to 40 letters, numbers, spaces, &, - or .)',
 }
 
 function saveError(r) {
@@ -164,15 +170,30 @@ function saveError(r) {
 
 function Applicants({ jobRef }) {
   const [items, setItems] = useState(null)
+  const [next, setNext] = useState(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    listApplicants(jobRef).then((r) => (r.ok ? setItems(r.data.items) : setError(errorMessage(r))))
+    listApplicants(jobRef).then((r) => {
+      if (!r.ok) return setError(errorMessage(r))
+      setItems(r.data.items)
+      setNext(r.data.nextCursor)
+    })
   }, [jobRef])
+  async function more() {
+    setLoadingMore(true)
+    const r = await listApplicants(jobRef, { cursor: next })
+    setLoadingMore(false)
+    if (!r.ok) return setError(errorMessage(r))
+    setError('')
+    setItems((all) => [...all, ...r.data.items])
+    setNext(r.data.nextCursor)
+  }
   return (
     <section className="mt-10">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">
-          People who applied{items && items.length > 0 && <span className="ml-2 text-fg/45 tabular-nums">{items.length}</span>}
+          People who applied{items && items.length > 0 && <span className="ml-2 text-fg/45 tabular-nums">{items.length}{next ? '+' : ''}</span>}
         </h2>
         <p className="inline-flex items-center gap-1.5 text-xs text-fg/50"><Icon name="shield" className="h-3.5 w-3.5" /> Opening this list is recorded, because it shows contact details.</p>
       </div>
@@ -184,9 +205,14 @@ function Applicants({ jobRef }) {
       {items && items.length > 0 && (
         <ul className={`${CARD} divide-y divide-fg/[0.07]`}>
           {items.map((a) => (
-            <ApplicantCard key={a.applicationId} applicant={a} onChange={(next) => setItems((all) => all.map((x) => (x.applicationId === next.applicationId ? next : x)))} />
+            <ApplicantCard key={a.applicationId} applicant={a} onChange={(changed) => setItems((all) => all.map((x) => (x.applicationId === changed.applicationId ? changed : x)))} />
           ))}
         </ul>
+      )}
+      {next && (
+        <div className="mt-4 text-center">
+          <button type="button" className={BTN_GHOST} onClick={more} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show more'}</button>
+        </div>
       )}
     </section>
   )
@@ -210,9 +236,9 @@ export function Editor({ jobRef, intake = null }) {
   const [form, setForm] = useState(() => (intake ? fromIntake(intake) : EMPTY))
   // Intake only (spec 0009): the employer step, and city and skill names the AI found that are not tags yet.
   const [employer, setEmployer] = useState(() => (intake?.employerMatch ? { mode: 'existing', ...intake.employerMatch } : null))
-  const [newSkills, setNewSkills] = useState(() => intake?.matches?.skillsNew ?? [])
+  const [newSkills, setNewSkills] = useState(() => (intake?.matches?.skillsNew ?? []).slice(0, MAX_NEW_SKILLS))
   const [newCity, setNewCity] = useState(() => intake?.matches?.cityNew ?? '')
-  // Spec 0010: skills typed by HR on any job form (created on save, up to 5 new names a save with a new city).
+  // Spec 0010: skills typed by HR on any job form (created on save, up to 5 new ones a save).
   const [typedSkills, setTypedSkills] = useState([])
   const [skillDraft, setSkillDraft] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
@@ -220,7 +246,8 @@ export function Editor({ jobRef, intake = null }) {
   const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
   const [state, setState] = useState(isNew ? 'ready' : 'loading')
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState('')
+  const location = useLocation()
+  const [saved, setSaved] = useState(() => location.state?.notice ?? '') // carried over from Add job
   const [busy, setBusy] = useState(false)
 
   const loadTags = () =>
@@ -248,7 +275,19 @@ export function Editor({ jobRef, intake = null }) {
     setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }))
   }
 
-  const [skillHint, setSkillHint] = useState('')
+  const [skillHint, setSkillHint] = useState(() =>
+    (intake?.matches?.skillsNew?.length ?? 0) > MAX_NEW_SKILLS ? `The first ${MAX_NEW_SKILLS} new skills are ticked. You can add up to ${MAX_NEW_SKILLS} in one save.` : '',
+  )
+  const newSkillCount = new Set([...newSkills, ...typedSkills]).size
+  function toggleNewSkill(name) {
+    setSaved('')
+    if (newSkills.includes(name)) {
+      setSkillHint('')
+      return setNewSkills((all) => all.filter((x) => x !== name))
+    }
+    if (newSkillCount >= MAX_NEW_SKILLS) return setSkillHint(TOO_MANY_SKILLS)
+    setNewSkills((all) => [...all, name])
+  }
   function addSkill() {
     const name = skillDraft.trim().replace(/\s+/g, ' ')
     if (!name) return
@@ -260,9 +299,10 @@ export function Editor({ jobRef, intake = null }) {
       setSkillHint('')
     } else if (!/^[\p{L}\p{N} &.-]{2,40}$/u.test(name)) {
       return setSkillHint('Use 2 to 40 letters, numbers, spaces, &, - or . for a skill.')
-    } else if (!typedSkills.some((x) => x.toLowerCase() === name.toLowerCase())) {
+    } else if (![...newSkills, ...typedSkills].some((x) => x.toLowerCase() === name.toLowerCase())) {
+      if (newSkillCount >= MAX_NEW_SKILLS) return setSkillHint(TOO_MANY_SKILLS)
       setTypedSkills((all) => [...all, name])
-      setSkillHint('New skills are added when you save (up to 5 new names a save).')
+      setSkillHint(`New skills are added when you save (up to ${MAX_NEW_SKILLS} in one save).`)
     }
     setSkillDraft('')
   }
@@ -315,7 +355,11 @@ export function Editor({ jobRef, intake = null }) {
       if (r.data?.error === 'employer_not_approved') return setError('This employer is pending or suspended. Pick another, or ask an admin.')
       return setError(saveError(r))
     }
-    if (isNew) return navigate(`/hr/jobs/${r.data.job.ref}`, { replace: true })
+    if (isNew) {
+      const reused = r.data.job.employerReused
+      const notice = reused ? `Saved. "${reused}" was already on file, so it was used and its contact details were not changed.` : ''
+      return navigate(`/hr/jobs/${r.data.job.ref}`, { replace: true, state: notice ? { notice } : null })
+    }
     setJob(r.data.job)
     setForm(fromJob(r.data.job))
     setNewCity('')
@@ -452,7 +496,7 @@ export function Editor({ jobRef, intake = null }) {
                     )
                   })}
                   {intake && (intake.matches.skillsNew ?? []).map((name) => (
-                    <Chip key={`new-${name}`} on={newSkills.includes(name)} onClick={() => setNewSkills((all) => (all.includes(name) ? all.filter((x) => x !== name) : [...all, name]))}>
+                    <Chip key={`new-${name}`} on={newSkills.includes(name)} onClick={() => toggleNewSkill(name)}>
                       {name} (new)
                     </Chip>
                   ))}
@@ -498,7 +542,8 @@ export function Editor({ jobRef, intake = null }) {
               </p>
             </Section>
           )}
-          {!isNew && <JobStatusBar job={job} onChange={(j) => { setJob(j); setForm(fromJob(j)); setHistoryKey((k) => k + 1) }} />}
+          {/* A status move changes the switches, never the text: unsaved edits stay in the form. */}
+          {!isNew && <JobStatusBar job={job} onChange={(j) => { setJob(j); setForm((f) => ({ ...f, active: j.active, visible: j.visible })); setHistoryKey((k) => k + 1) }} />}
           {!isNew && job.jdFileId && (
             <a href={jdFileUrl(job.jdFileId)} className={`${BTN_GHOST} w-full`}><Icon name="file" /> The original JD</a>
           )}

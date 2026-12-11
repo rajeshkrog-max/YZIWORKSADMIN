@@ -139,13 +139,39 @@ export async function findSessionByRejoin({ token, code }) {
 // --- Payment Order Store ---
 // Merges into the stored order: verify/used updates must not drop the email,
 // session or amount recorded when the order was created.
-export async function saveOrder(orderId, orderData) {
+// Writes to one order wait for each other: the webhook, the page's verify and the call start can all
+// arrive together, and a read-merge-write that overlaps another would drop its fields.
+const orderQueues = new Map()
+function serialOrder(orderId, fn) {
+  const run = (orderQueues.get(orderId) ?? Promise.resolve()).catch(() => {}).then(fn)
+  orderQueues.set(orderId, run)
+  const done = () => {
+    if (orderQueues.get(orderId) === run) orderQueues.delete(orderId)
+  }
+  run.then(done, done)
+  return run
+}
+
+async function writeOrder(orderId, orderData) {
   const safeId = String(orderId).replace(/[^a-zA-Z0-9_\-]/g, '')
   const filePath = path.join(ORDERS_DIR, `${safeId}.json`)
   const existing = (await getOrder(orderId)) ?? {}
   const now = new Date().toISOString()
   await writeJsonAtomic(filePath, { createdAt: now, ...existing, ...orderData, orderId, updatedAt: now })
 }
+
+export const saveOrder = (orderId, orderData) => serialOrder(orderId, () => writeOrder(orderId, orderData))
+
+/**
+ * Read, decide and write one order with no other write in between. `decide(order | null)` returns an
+ * object whose `update` (if any) is merged into the order. → that object, plus `order` as now stored.
+ */
+export const updateOrder = (orderId, decide) =>
+  serialOrder(orderId, async () => {
+    const result = decide(await getOrder(orderId))
+    if (result.update) await writeOrder(orderId, result.update)
+    return { ...result, order: await getOrder(orderId) }
+  })
 
 // Every order, read from disk (the payment reconcile looks up one email's orders). Unreadable files are skipped.
 export async function listOrders() {

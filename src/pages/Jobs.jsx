@@ -140,6 +140,7 @@ export default function Jobs() {
   const [state, setState] = useState('loading')
   const [error, setError] = useState('')
   const [more, setMore] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [q, setQ] = useState(filters.q)
   const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
 
@@ -200,7 +201,7 @@ export default function Jobs() {
     return () => {
       alive = false
     }
-  }, [query, me?.id, setParams])
+  }, [query, me?.id, setParams, attempt])
 
   async function loadMore() {
     setMore(true)
@@ -324,7 +325,7 @@ export default function Jobs() {
         {state === 'error' && (
           <Notice tone="error">
             {error}{' '}
-            <button type="button" className="font-medium underline underline-offset-2" onClick={() => setParams(new URLSearchParams(query), { replace: true })}>Try again</button>
+            <button type="button" className="font-medium underline underline-offset-2" onClick={() => { setState('loading'); setAttempt((a) => a + 1) }}>Try again</button>
           </Notice>
         )}
         {state === 'ready' && items.length === 0 && !filtering && !filters.forMe && (

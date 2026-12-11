@@ -6,6 +6,8 @@
 // from Razorpay (GET /v1/orders/{id}/payments) and treats a captured or authorized payment as verified,
 // so nobody is ever charged twice and a refresh never loses a payment.
 
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
 // RAZORPAY_API_BASE exists only so the tests can point at a fake Razorpay.
 export const razorpayBase = (env = process.env) => env.RAZORPAY_API_BASE || 'https://api.razorpay.com'
 
@@ -60,4 +62,43 @@ export function unusedPayment(orders, email) {
       .filter((o) => sameEmail(o.email, email) && o.status === 'verified' && !o.used && o.paymentId)
       .sort((a, b) => Date.parse(a.updatedAt ?? 0) - Date.parse(b.updatedAt ?? 0))[0] ?? null
   )
+}
+
+// --- Webhook (spec 0004 child, W-1 to W-5) ---
+
+const PAID_EVENTS = new Set(['payment.authorized', 'payment.captured', 'order.paid'])
+
+/** X-Razorpay-Signature is the hex HMAC SHA256 of the raw request body with the webhook secret. */
+export function verifyWebhookSignature(rawBody, signature, secret) {
+  if (typeof rawBody !== 'string' || typeof signature !== 'string' || !secret) return false
+  const expected = Buffer.from(createHmac('sha256', secret).update(rawBody).digest('hex'))
+  const given = Buffer.from(signature)
+  return expected.length === given.length && timingSafeEqual(expected, given)
+}
+
+/**
+ * What one webhook event changes on one of our orders. It only ever moves an order towards `verified`
+ * and never touches `used`, so a repeated or late event cannot give a second interview.
+ * `order` is null when we did not create it. → { update: fields to merge | null, outcome }
+ */
+export function applyPaymentEvent(order, event, now = Date.now()) {
+  const name = event?.event
+  const payment = event?.payload?.payment?.entity
+  const none = (outcome) => ({ update: null, outcome })
+  if ((!PAID_EVENTS.has(name) && name !== 'payment.failed') || !payment?.id) return none('ignored_event')
+  if (!order) return none('ignored_unknown_order')
+  const at = new Date(now).toISOString()
+  if (name === 'payment.failed') {
+    if (order.status === 'verified') return none('ignored_event') // a failed try before the one that paid
+    const lastFailure = { code: payment.error_code ?? null, reason: payment.error_reason ?? null, at }
+    return { update: { lastFailure, webhookAt: at }, outcome: 'failure_recorded' }
+  }
+  if (payment.amount !== order.amountPaise || payment.currency !== order.currency) return none('ignored_amount')
+  if (order.status !== 'verified') {
+    return { update: { paymentId: payment.id, status: 'verified', used: false, verifiedVia: 'webhook', webhookAt: at }, outcome: 'verified' }
+  }
+  if (order.paymentId === payment.id) return { update: { webhookAt: at }, outcome: 'already_verified' }
+  // A different payment on a paid order: the person was charged twice and is owed a refund.
+  const extra = order.extraPaymentIds ?? []
+  return { update: { extraPaymentIds: extra.includes(payment.id) ? extra : [...extra, payment.id], webhookAt: at }, outcome: 'second_payment' }
 }

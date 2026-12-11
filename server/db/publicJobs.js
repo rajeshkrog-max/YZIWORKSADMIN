@@ -40,7 +40,7 @@ const pageSize = (limit) => Math.min(Math.max(Number.parseInt(limit, 10) || 20, 
 /**
  * The WHERE parts for the filters (spec 0008, AC-3 to AC-6), over public_jobs columns only.
  * `companyMatch(pattern)` may add a match on the real company name; only signedInJobs.js passes one,
- * and only for verified accounts (AC-4).
+ * and only for HR (spec 0011 AC-13).
  */
 function filterParts(f, companyMatch) {
   const parts = []

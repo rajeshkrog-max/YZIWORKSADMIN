@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Navigate, Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import Home from './pages/Home'
 import ApplicationProcess from './pages/ApplicationProcess'
 import AboutUs from './pages/AboutUs'
@@ -21,10 +21,23 @@ const HrImportRun = lazy(() => import('./pages/HrImportRun'))
 const HrTeam = lazy(() => import('./pages/HrTeam'))
 const HrIntake = lazy(() => import('./pages/HrIntake'))
 const HrApplications = lazy(() => import('./pages/HrApplications'))
+const HrPayments = lazy(() => import('./pages/HrPayments'))
+
+/** A new page starts at the top. Back, forward and #links keep their own position. */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  const type = useNavigationType()
+  useEffect(() => {
+    if (type !== 'POP' && !hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of page scrolls, not a #link
+  }, [pathname])
+  return null
+}
 
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AnnouncementBar />
       <Suspense fallback={<div className="min-h-screen bg-surface" />}>
         <Routes>
@@ -49,6 +62,7 @@ function App() {
           <Route path="/hr/team" element={<HrTeam />} />
           <Route path="/hr/intake" element={<HrIntake />} />
           <Route path="/hr/applications" element={<HrApplications />} />
+          <Route path="/hr/payments" element={<HrPayments />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

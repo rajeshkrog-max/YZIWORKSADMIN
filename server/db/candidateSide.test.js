@@ -224,18 +224,23 @@ async function boardJobs() {
 }
 const refsOf = (page) => page.items.map((i) => i.ref)
 
-test('AC-4 (amended by spec 0010 AC-5): a masked company is found by any signed in person, never by a guest', async () => {
+test('spec 0011 AC-13: only HR finds a masked company by its real name; others still see the name on the job', async () => {
   const j = await boardJobs()
   const guest = await listPublicJobs(t.prisma, { today: TODAY, filters: parse('q=zeta') })
   assert.deepEqual(refsOf(guest), [])
   assert.doesNotMatch(JSON.stringify(await listPublicJobs(t.prisma, { today: TODAY, filters: parse('q=courier') })), /zeta/i)
   const { user: typed } = await signInWithTypedEmail(t.prisma, { email: uniq('typed'), name: 'Typed', phone: `+9177${String(++n).padStart(8, '0')}`, msg91Verified: true })
-  // A typed email (WhatsApp) account already sees the real name on the board (spec 0007 AC-17), so it may search it.
-  assert.deepEqual(refsOf(await listForSignedIn(t.prisma, await viewerOf(typed.id), { today: TODAY, filters: parse('q=zeta') })), [j.masked.ref])
   const verified = await viewerOf((await person(uniq('verified'))).id)
-  const found = await listForSignedIn(t.prisma, verified, { today: TODAY, filters: parse('q=zeta') })
+  for (const viewer of [await viewerOf(typed.id), verified]) {
+    for (const q of ['q=zeta', 'q=zeta+couriers']) {
+      assert.deepEqual(refsOf(await listForSignedIn(t.prisma, viewer, { today: TODAY, filters: parse(q) })), [])
+    }
+  }
+  // The title still finds it, and a signed in person sees the real name (spec 0007 AC-17).
+  const byTitle = await listForSignedIn(t.prisma, verified, { today: TODAY, filters: parse('q=courier') })
+  assert.equal(byTitle.items.find((i) => i.ref === j.masked.ref).company, 'Zeta Couriers')
+  const found = await listForSignedIn(t.prisma, (await base()).adminV, { today: TODAY, filters: parse('q=zeta') })
   assert.deepEqual(refsOf(found), [j.masked.ref])
-  assert.equal(found.items[0].company, 'Zeta Couriers')
 })
 
 test('AC-3, AC-5, AC-6: filters combine on both paths, typo search works, unknown slugs answer 400', async () => {

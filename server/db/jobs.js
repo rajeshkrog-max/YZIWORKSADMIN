@@ -180,6 +180,7 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
   if (!data.description) throw invalid('description')
   if (!data.workMode) throw invalid('work_mode')
   let keyInfo = null
+  let employerReused = null
 
   const created = await withDuplicateCheck(
     prisma,
@@ -187,6 +188,8 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
     () =>
       inTransaction(prisma, async (tx) => {
         const employer = await employerFor(tx, viewer, input)
+        // Spec 0009 AC-6: HR typed a "new" employer that is already on file, so say so.
+        employerReused = !input?.employerId && input?.employer && !employer.created ? employer.name : null
         const check = checkCreate('opportunity', isDraft ? 'draft' : 'open', 'admin', { employerApproval: 'approved' })
         if (!check.ok) throw unprocessable(check.error)
         if (!input?.engagementTypeTagId) throw invalid('engagement_type_tag_id')
@@ -223,7 +226,8 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
         return tx.opportunity.findUnique({ where: { id: row.id }, include: OPPORTUNITY_INCLUDE })
       }),
   )
-  return projectOpportunity(created, viewer, { today })
+  const job = projectOpportunity(created, viewer, { today })
+  return employerReused ? { ...job, employerReused } : job
 }
 
 async function loadByRef(db, ref) {
@@ -394,19 +398,23 @@ export async function listApplicantsForHr(prisma, viewer, { ref, cursor, limit }
     // Spec 0008 AC-19: the list now also shows the profile (when the candidate's consent allows).
     for (const r of rows) await logView(tx, { actor, entityType: 'application', entityId: r.id, field: 'email,phone,profile' })
     return {
-      items: rows.map((r) => ({
-        applicationId: r.id,
-        name: r.candidateProfile?.user?.name ?? '',
-        email: r.candidateProfile?.user?.email ?? null,
-        phone: r.candidateProfile?.user?.phone ?? null,
-        note: r.note ?? null,
-        appliedAt: r.candidateAppliedAt.toISOString(),
-        status: r.status,
-        statusReason: r.statusReason ?? null,
-        interviewAt: r.interviewAt ?? null,
-        version: r.version,
-        profile: projectProfile(r.candidateProfile, viewer, 'hr_applicant'),
-      })),
+      items: rows.map((r) => {
+        const user = r.candidateProfile?.user
+        const erased = Boolean(user?.erasedAt) // an erased person's contact details are never shown again
+        return {
+          applicationId: r.id,
+          name: erased ? '' : (user?.name ?? ''),
+          email: erased ? null : (user?.email ?? null),
+          phone: erased ? null : (user?.phone ?? null),
+          note: erased ? null : (r.note ?? null),
+          appliedAt: r.candidateAppliedAt.toISOString(),
+          status: r.status,
+          statusReason: r.statusReason ?? null,
+          interviewAt: r.interviewAt ?? null,
+          version: r.version,
+          profile: erased ? null : projectProfile(r.candidateProfile, viewer, 'hr_applicant'),
+        }
+      }),
       nextCursor: rows.length === take ? rows[rows.length - 1].id : null,
     }
   })

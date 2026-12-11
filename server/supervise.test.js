@@ -49,8 +49,14 @@ http.createServer((req, res) => {
 setInterval(() => {}, 1000)
 `
 
-// 50000-59999: kept apart from the 41000-48999 range the other server tests pick from, so they cannot collide
-const freePort = () => 50000 + Math.floor(Math.random() * 10000)
+// Ask the system for a free port: a random number can land in a range Windows keeps for itself.
+const freePort = () =>
+  new Promise((resolve) => {
+    const probe = http.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => resolve(port))
+    })
+  })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms, label) {
   const end = Date.now() + ms
@@ -76,7 +82,7 @@ async function rig(extra = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sera-wd-'))
   const ctrl = path.join(root, 'ctrl')
   await fs.mkdir(ctrl)
-  const serverPort = freePort()
+  const serverPort = await freePort()
   await fs.writeFile(path.join(root, 'fake-server.mjs'), FAKE_SERVER)
   await fs.writeFile(path.join(root, '.env'), `VAPI_WEBHOOK_SECRET=${SECRET}\nFAKE_CTRL=${ctrl}\n`)
   await fs.writeFile(path.join(root, 'BUILD'), 'testbuild-1\n')
@@ -85,7 +91,7 @@ async function rig(extra = {}) {
     entry: path.join(root, 'fake-server.mjs'),
     nodeBin: process.execPath,
     serverPort,
-    watchdogPort: freePort(),
+    watchdogPort: await freePort(),
     ...FAST,
     ...extra,
   })
@@ -210,7 +216,7 @@ test('AC-5: a stable run resets the delay', async () => {
 })
 
 test('AC-4: two watchdogs on one lock port leave one Node', async () => {
-  const watchdogPort = freePort()
+  const watchdogPort = await freePort()
   const r = await rig({ watchdogPort })
   try {
     await until(() => get(r.serverPort), 4000, 'first start')
@@ -227,7 +233,7 @@ test('AC-4: a Node left over from a dead watchdog is asked to exit and replaced,
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sera-wd-left-'))
   const ctrl = path.join(root, 'ctrl')
   await fs.mkdir(ctrl)
-  const port = freePort()
+  const port = await freePort()
   await fs.writeFile(path.join(root, 'fake-server.mjs'), FAKE_SERVER)
   await fs.writeFile(path.join(root, '.env'), `VAPI_WEBHOOK_SECRET=${SECRET}\nFAKE_CTRL=${ctrl}\n`)
   const leftover = spawn(process.execPath, [path.join(root, 'fake-server.mjs')], {
@@ -236,7 +242,7 @@ test('AC-4: a Node left over from a dead watchdog is asked to exit and replaced,
   })
   const leftoverGone = new Promise((resolve) => leftover.once('exit', resolve))
   await until(() => get(port), 4000, 'leftover answering')
-  const sup = createSupervisor({ root, entry: path.join(root, 'fake-server.mjs'), nodeBin: process.execPath, serverPort: port, watchdogPort: freePort(), ...FAST })
+  const sup = createSupervisor({ root, entry: path.join(root, 'fake-server.mjs'), nodeBin: process.execPath, serverPort: port, watchdogPort: await freePort(), ...FAST })
   const done = sup.run()
   try {
     await leftoverGone

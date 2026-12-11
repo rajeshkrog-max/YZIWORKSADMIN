@@ -78,6 +78,27 @@ export async function setTagActive(prisma, viewer, { id, active }) {
 }
 
 /**
+ * The AI's skill names split by what a save would do with each (spec 0009 AC-4, AC-7): an existing tag
+ * to tick, a new name that tagsFromNames will accept, or one it would refuse (characters we cannot
+ * save, or a switched off tag). Matches the way tagsFromNames does, so an offered name always saves.
+ */
+export function sortSkillNames(names, skillTags) {
+  const byKey = new Map(skillTags.map((t) => [nameKey(t.label), t]))
+  const bySlug = new Map(skillTags.map((t) => [t.slug, t]))
+  const ids = new Set()
+  const fresh = new Map()
+  const leftOut = []
+  for (const name of names) {
+    const label = cleanNewTagLabel(name)
+    const found = byKey.get(nameKey(name)) ?? (label ? bySlug.get(tagSlug(label)) : undefined)
+    if (found?.active) ids.add(found.id)
+    else if (found || !label) leftOut.push(name)
+    else fresh.set(tagSlug(label) || nameKey(label), label)
+  }
+  return { tagIds: [...ids], newNames: [...fresh.values()], leftOut }
+}
+
+/**
  * New city and skill tags typed by HR or a candidate (spec 0009 AC-7, spec 0010): safe labels, reusing a tag
  * with the same name (case and spaces ignored). An inactive same-name tag is refused.
  */
@@ -104,10 +125,10 @@ export async function tagsFromNames(tx, viewer, kind, names, reason = 'intake') 
   return out
 }
 
-/** `newCities` and `newSkills` from a request body: arrays, at most 5 names in all and one city (spec 0009, 0010). */
+/** `newCities` and `newSkills` from a request body: arrays, at most one new city and 5 new skills (spec 0009, 0010). */
 export function newTagNames(input) {
   const newCities = Array.isArray(input?.newCities) ? input.newCities : []
   const newSkills = Array.isArray(input?.newSkills) ? input.newSkills : []
-  if (newCities.length + newSkills.length > JD_LIMITS.maxNewTags || newCities.length > 1) throw invalid('new_tags')
+  if (newSkills.length > JD_LIMITS.maxNewTags || newCities.length > 1) throw invalid('new_tags')
   return { newCities, newSkills }
 }

@@ -1,19 +1,21 @@
 // The board for signed in people (spec 0007 AC-17, spec 0008 AC-3, AC-4, AC-14 to AC-16). The view
 // public_jobs still decides which jobs and in what order; this file may add a match on the real company
-// name (verified accounts only) and loads the real rows for the page, projected for the viewer.
+// name (HR only) and loads the real rows for the page, projected for the viewer.
 import { sqltag as sql } from '@prisma/client/runtime/client'
 import { jobFromProjection } from '../../netlify/lib/marketplace/jobShape.js'
-import { projectOpportunity } from '../../netlify/lib/marketplace/projections.js'
+import { canManageJobs, projectOpportunity } from '../../netlify/lib/marketplace/projections.js'
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { MarketplaceError } from './errors.js'
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { OWN_USER_INCLUDE, readinessOf } from './candidateProfile.js'
 import { listPublicJobs } from './publicJobs.js'
 
-/** Real company names count in keyword search for every signed in person (spec 0010 AC-5); guests search the masked columns. */
+/**
+ * Only HR, admins and owners find a masked job by its real company name (spec 0011 AC-13). Everyone
+ * else searches the columns of public_jobs, where a masked name is already blanked.
+ */
 function companyMatchFor(viewer) {
-  // Spec 0010 AC-5 (amends 0008 AC-4): every signed in person sees real company names (0007 AC-17), so may search them.
-  if (!viewer?.userId) return null
+  if (!canManageJobs(viewer)) return null
   return (pattern) => sql`pj."id" IN (SELECT o."id" FROM "opportunities" o WHERE o."company_name" ILIKE ${pattern} ESCAPE '\\')`
 }
 
@@ -33,7 +35,7 @@ export async function matchContextFor(prisma, viewer, opts = {}) {
   const p = user.candidateProfile
   const tagIds = (kind) => p.tags.filter((t) => t.tag?.kind === kind && t.tag.active).map((t) => t.tag.id)
   const applied = await prisma.application.findMany({
-    where: { candidateProfileId: p.id, status: { not: 'withdrawn' } },
+    where: { candidateProfileId: p.id, status: { not: 'withdrawn' }, candidateAppliedAt: { not: null } },
     select: { opportunityId: true },
   })
   return {

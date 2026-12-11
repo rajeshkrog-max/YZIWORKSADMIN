@@ -14,7 +14,7 @@ const STATUS_TONE = { applied: 'neutral', shortlisted: 'info', interviewing: 'br
 const SMALL = 'w-auto py-2 text-sm'
 
 /** One row; opening it loads the contact details and profile (logged as a view, spec 0009 AC-12). */
-function Row({ item }) {
+function Row({ item, onStatus }) {
   const [open, setOpen] = useState(false)
   const [card, setCard] = useState(null)
   const [error, setError] = useState('')
@@ -22,6 +22,7 @@ function Row({ item }) {
     if (open) return setOpen(false)
     setOpen(true)
     if (card) return
+    setError('')
     const r = await getApplication(item.applicationId)
     if (!r.ok) return setError(errorMessage(r))
     setCard(r.data.application)
@@ -41,7 +42,13 @@ function Row({ item }) {
           {!card && !error && <Spinner label="Opening" />}
           {card && (
             <ul>
-              <ApplicantCard applicant={card} onChange={setCard} />
+              <ApplicantCard
+                applicant={card}
+                onChange={(changed) => {
+                  setCard(changed)
+                  onStatus(item.applicationId, changed.status)
+                }}
+              />
             </ul>
           )}
           {card && (
@@ -106,6 +113,8 @@ function Applications() {
       alive = false
     }
   }, [query])
+  // The collapsed row shows the new status at once.
+  const setStatus = (id, status) => setItems((all) => all.map((x) => (x.applicationId === id ? { ...x, status } : x)))
   async function more() {
     const p = new URLSearchParams(params)
     p.set('cursor', next)
@@ -142,7 +151,7 @@ function Applications() {
         {error && <Notice tone="error">{error}</Notice>}
         {!items && !error && <Spinner label="Loading applications" />}
         {items && items.length === 0 && <EmptyState icon="users" title={query ? 'No applications match' : 'No applications yet'}>{query ? 'Try another filter.' : 'Applications show here as candidates apply.'}</EmptyState>}
-        {items && items.length > 0 && <ul className={`${CARD} divide-y divide-fg/[0.07] overflow-hidden`}>{items.map((i) => <Row key={i.applicationId} item={i} />)}</ul>}
+        {items && items.length > 0 && <ul className={`${CARD} divide-y divide-fg/[0.07] overflow-hidden`}>{items.map((i) => <Row key={i.applicationId} item={i} onStatus={setStatus} />)}</ul>}
         {next && (
           <div className="mt-4 text-center">
             <button type="button" className={BTN_GHOST} onClick={more}>Show more</button>

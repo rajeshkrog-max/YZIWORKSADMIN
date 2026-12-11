@@ -99,6 +99,8 @@ import {
   createRazorpayOrder,
   listOrderPayments,
   ordersToReconcile,
+  verifyWebhookSignature,
+  applyPaymentEvent,
   pickPaidPayment,
   unusedPayment,
 } from '../netlify/lib/seraPayment/index.js'
@@ -295,8 +297,11 @@ async function findPaymentCredit(email, phone = null) {
           await listOrderPayments(order.orderId, { keyId: process.env.RAZORPAY_KEY_ID, keySecret: process.env.RAZORPAY_KEY_SECRET }),
         )
         if (!paid) continue
-        await store.saveOrder(order.orderId, { paymentId: paid.id, status: 'verified', used: false, reconciled: true })
-        Object.assign(order, { paymentId: paid.id, status: 'verified', used: false })
+        // The webhook may have recorded it while we asked Razorpay: never reset an order already verified.
+        const stored = await store.updateOrder(order.orderId, (o) => ({
+          update: o?.status === 'verified' ? null : { paymentId: paid.id, status: 'verified', used: false, reconciled: true },
+        }))
+        Object.assign(order, stored.order)
         console.log(`[Payment] order ${order.orderId} was paid (${paid.status}) but never verified by the page: recovered`)
       } catch (err) {
         console.warn(`[Payment] could not check order ${order.orderId} with Razorpay: ${err.status ?? err.name}`)
@@ -581,7 +586,11 @@ process.on('unhandledRejection', (reason) => {
 // background health check (a no op when MARKETPLACE_DATABASE_URL is unset, so health shows "db":"off").
 const marketplaceDb = createMarketplaceDb()
 marketplaceDb.start()
-const handleMarketplace = createMarketplaceHandler({ db: marketplaceDb, sendJson })
+const handleMarketplace = createMarketplaceHandler({
+  db: marketplaceDb,
+  sendJson,
+  payments: { listOrders: store.listOrders, getSession: store.getSession },
+})
 
 const server = http.createServer(async (req, res) => {
   // CORS Preflight
@@ -1158,9 +1167,10 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       }
 
       // Only orders this server created; a repeat verify is answered the same way and never resets `used`.
-      const order = await store.getOrder(orderId)
-      if (!order) return sendJson(res, 400, { ok: false, error: 'Invalid verification details' })
-      if (order.status !== 'verified') await store.saveOrder(orderId, { paymentId, status: 'verified', used: false })
+      if (!(await store.getOrder(orderId))) return sendJson(res, 400, { ok: false, error: 'Invalid verification details' })
+      const { order } = await store.updateOrder(orderId, (o) => ({
+        update: o.status === 'verified' ? null : { paymentId, status: 'verified', used: false },
+      }))
 
       const session = sessionId ? await store.getSession(sessionId) : null
       if (session && order.email && session.email?.toLowerCase() === order.email.toLowerCase()) {
@@ -1171,6 +1181,28 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       }
 
       return sendJson(res, 200, { ok: true, paymentId: order.paymentId ?? paymentId })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 6b. Razorpay webhook — Razorpay itself says a payment succeeded or failed (spec 0004 child)
+    // POST /api/sera/payment/webhook   (signed with RAZORPAY_WEBHOOK_SECRET)
+    // ─────────────────────────────────────────────────────────────────────────────
+    if (pathname === '/api/sera/payment/webhook') {
+      const secret = process.env.RAZORPAY_WEBHOOK_SECRET
+      if (!secret) return sendJson(res, 503, { error: 'Payment webhook is not configured' })
+      if (req.method !== 'POST' || !verifyWebhookSignature(rawBody, req.headers['x-razorpay-signature'], secret)) {
+        console.warn('[Payment] webhook refused: bad or missing signature')
+        return sendJson(res, 400, { error: 'Invalid signature' })
+      }
+      const orderId = body?.payload?.payment?.entity?.order_id
+      // A failed write throws, answers 500, and Razorpay sends the event again.
+      const { outcome } =
+        typeof orderId === 'string' && /^[\w-]{1,64}$/.test(orderId)
+          ? await store.updateOrder(orderId, (order) => applyPaymentEvent(order, body))
+          : applyPaymentEvent(null, body)
+      // Event, order and outcome only: never the payer's email, phone, card or UPI id.
+      console.log(`[Payment] webhook ${String(body?.event).slice(0, 40)} order ${String(orderId).slice(0, 64)}: ${outcome}`)
+      return sendJson(res, 200, { ok: true })
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -1477,6 +1509,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           privateKey: Boolean(process.env.VAPI_PRIVATE_KEY), // read back finished calls after a restart
         },
         razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+        razorpayWebhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
         login: { googleClientId: Boolean(process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID), msg91Verification: Boolean(process.env.MSG91_AUTH_KEY) },
         demoCode: Boolean(process.env.SERA_DEMO_CODE),
         forms: formsStatus(),

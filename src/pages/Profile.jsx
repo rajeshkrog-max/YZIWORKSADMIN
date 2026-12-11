@@ -36,7 +36,7 @@ const FIELD_LABELS = {
   version: 'Your profile changed in another tab',
   new_cities: 'The new city (2 to 40 letters, numbers, spaces, &, - or .)',
   new_skills: 'The new skills (2 to 40 letters, numbers, spaces, &, - or .)',
-  new_tags: 'New skills and city (at most 5 new names in one save)',
+  new_tags: 'New skills (at most 5 in one save)',
 }
 
 /** The form's values from the server's profile answer. */
@@ -154,6 +154,12 @@ function Editor() {
       setData(r.data)
       setForm(formFrom(r.data))
       setStale(false)
+    })
+  // A résumé change must not throw away typed edits: refresh what the server knows, keep the form.
+  const refreshKeepingEdits = () =>
+    getMyProfile().then((r) => {
+      if (!r.ok) return setError(errorMessage(r))
+      setData(r.data)
     })
   const loadTags = () =>
     Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { limit: k === 'city' ? 500 : 100 }))).then(([e, c, s]) =>
@@ -365,7 +371,7 @@ function Editor() {
             </div>
           </Section>
 
-          <ResumeBlock hasProfile={Boolean(data.version)} resume={data.resume} onChange={load} />
+          <ResumeBlock hasProfile={Boolean(data.version)} resume={data.resume} onChange={refreshKeepingEdits} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-[calc(3rem+4rem+1.5rem)]">

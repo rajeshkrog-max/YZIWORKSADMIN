@@ -25,8 +25,4 @@ export function useMe() {
   return { me, loading }
 }
 
-/** A same site path to go back to after sign in, or My Work (spec 0008 AC-2). Never another site (no open redirect). */
-export function safeNext(value) {
-  const v = String(value ?? '')
-  return v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : '/my-work'
-}
+export { safeNext } from './safeNext.js'
