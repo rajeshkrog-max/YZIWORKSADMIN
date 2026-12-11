@@ -236,25 +236,23 @@ export default function SignIn() {
                 </form>
               </>
             )}
+            {demoOn && !confirm && (
+              <form
+                className="mt-6 space-y-3 border-t border-fg/10 pt-5"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  run(() => signInWithDemoEmail(demoEmail.trim()))
+                }}
+              >
+                <p className="text-center text-xs text-fg/50">Have a demo email? Type it to look around (look only, nothing is saved or sent).</p>
+                <input className={INPUT} type="email" autoComplete="off" placeholder="Demo email" aria-label="Demo email" value={demoEmail} onChange={(e) => setDemoEmail(e.target.value)} />
+                <button type="submit" className={`${BTN_GHOST} w-full`} disabled={busy || !demoEmail.trim()}>Open demo</button>
+              </form>
+            )}
           </GlassCard>
           <p className="mt-6 text-center text-xs leading-relaxed text-fg/45">
             By signing in you agree to the <a href="/terms" className="underline underline-offset-2 hover:text-fg/70">Terms</a>.
           </p>
-
-          {demoOn && (
-            <form
-              className="mt-8 space-y-3 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4"
-              onSubmit={(e) => {
-                e.preventDefault()
-                run(() => signInWithDemoEmail(demoEmail.trim()))
-              }}
-            >
-              <p className="text-sm font-medium">Demo access</p>
-              <p className="text-xs text-fg/55">Have a demo email? Type it here to look around. Demo accounts are look only: you can browse every page, but nothing can be saved or sent.</p>
-              <input className={INPUT} type="email" autoComplete="off" placeholder="demo email" aria-label="Demo email" value={demoEmail} onChange={(e) => setDemoEmail(e.target.value)} />
-              <button type="submit" className={BTN_GHOST} disabled={busy || !demoEmail.trim()}>Open demo</button>
-            </form>
-          )}
 
           {MOCK && (
             <form
