@@ -28,6 +28,14 @@ import seraSlide1Light from '../assets/sera_hero/slide1light.png'
 import seraSlide2Light from '../assets/sera_hero/slide2light.png'
 import seraSlide3Light from '../assets/sera_hero/slide3light.png'
 import seraSlide4Light from '../assets/sera_hero/slide4light.png'
+import seraPhoneDark1 from '../assets/phone/sera-dark-1.webp'
+import seraPhoneDark2 from '../assets/phone/sera-dark-2.webp'
+import seraPhoneDark3 from '../assets/phone/sera-dark-3.webp'
+import seraPhoneDark4 from '../assets/phone/sera-dark-4.webp'
+import seraPhoneLight1 from '../assets/phone/sera-light-1.webp'
+import seraPhoneLight2 from '../assets/phone/sera-light-2.webp'
+import seraPhoneLight3 from '../assets/phone/sera-light-3.webp'
+import seraPhoneLight4 from '../assets/phone/sera-light-4.webp'
 
 // Same index = same slide; the theme picks the set. Always 4.
 // New User-only pay screen (route 'visitor'), loaded on demand so students never download the
@@ -36,6 +44,8 @@ const SeraPay = lazy(() => import('../components/sera/pay/SeraPay'))
 
 const SERA_DARK_SLIDES = [seraSlide1Dark, seraSlide2Dark, seraSlide3Dark, seraSlide4Dark]
 const SERA_LIGHT_SLIDES = [seraSlide1Light, seraSlide2Light, seraSlide3Light, seraSlide4Light]
+const SERA_DARK_PHONE_SLIDES = [seraPhoneDark1, seraPhoneDark2, seraPhoneDark3, seraPhoneDark4]
+const SERA_LIGHT_PHONE_SLIDES = [seraPhoneLight1, seraPhoneLight2, seraPhoneLight3, seraPhoneLight4]
 
 // DEV ONLY — design review of the flow screens without sign-in, upload or a call:
 //   /meet-sera?preview=signin|upload|preparing|pay|interview|wrapup|report|blocked|lost
@@ -183,6 +193,9 @@ function MeetSera() {
           <HeroSlider
             darkSlides={SERA_DARK_SLIDES}
             lightSlides={SERA_LIGHT_SLIDES}
+            darkPhoneSlides={SERA_DARK_PHONE_SLIDES}
+            lightPhoneSlides={SERA_LIGHT_PHONE_SLIDES}
+            phoneAspect="aspect-square"
             altLabel="Meet Sera slide"
           />
           <SeraLanding
