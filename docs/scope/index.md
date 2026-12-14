@@ -12,7 +12,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 ## Epics
 
 - [Hardening](hardening.md): make what is already built work every time. 9 enrolled, 1 done, 11 planned or in progress (adds 12, BigRock migration verification).
-- [Work marketplace](marketplace.md): the 23 Nov Phase 1 and Phase 2 plan plus Jira epic YW-4. 13 planned, 14 in progress (13, data store, spec 0005; 14, data model, spec 0006; 39, Jira YW-4, spec 0007, which also covers 15, 17 and 19; 16, 18 and 21 to 24, candidate side, spec 0008; 25 and 26, intake and job management, spec 0009).
+- [Work marketplace](marketplace.md): the 23 Nov Phase 1 and Phase 2 plan plus Jira epic YW-4. 13 planned, 15 in progress (13, data store, spec 0005; 14, data model, spec 0006; 39, Jira YW-4, spec 0007, which also covers 15, 17 and 19; 16, 18 and 21 to 24, candidate side, spec 0008; 25 and 26, intake and job management, spec 0009; 40, locations by PIN code and HR lists, spec 0011).
 
 **Jira first (owner, 29 Nov).** Cards on the YW Jira board go before the scope order below, and where a card and the scope disagree, the card wins.
 
@@ -48,6 +48,7 @@ Rows are in recommended build order: launch readiness and marketplace first, the
 | 24 | Candidate dashboard (My Work) | Marketplace · Slice 3 | in-progress |
 | 25 | Requirement intake with JD upload | Marketplace · Slice 4 | in-progress |
 | 26 | Admin opportunity management | Marketplace · Slice 4 | in-progress |
+| 40 | Locations by PIN code and HR lists | Marketplace · Slice 4 | in-progress |
 | 8 | Payment safety | Hardening · Slice 2 | planned |
 | 27 | Payment records in admin | Marketplace · Slice 4 | planned |
 | 7 | Real call end to end test | Hardening · Slice 1 | planned |

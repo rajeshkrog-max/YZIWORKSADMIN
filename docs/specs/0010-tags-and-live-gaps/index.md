@@ -1,6 +1,6 @@
 # 0010 · Cities, skills and the gaps found on the live site
 
-**Status**: Assumed
+**Status**: Superseded by [0011](../0011-pin-state-city-tag-lists/index.md)
 **Date**: 2026-12-05
 **Authorized by**: the owner, during /develop ("investigate for problems more deeply then fix everything", 5 Dec 2026, after the first live walkthrough)
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Pure, unit tested logic for Meet Sera: offers, call variables, login rules, the Vapi squad helpers, the report pipeline and the OpenAI client. `server/index.js` imports these. The `netlify/functions/sera-*` files next to them are legacy and not used in production.
+Pure, unit tested logic for Meet Sera and the work marketplace. For Sera: offers, call variables, login rules, the Vapi squad helpers, the report pipeline and the OpenAI client. `server/index.js` imports these. The `netlify/functions/sera-*` files next to them are legacy and not used in production.
 
 ## Key files
 
@@ -14,6 +14,7 @@ Pure, unit tested logic for Meet Sera: offers, call variables, login rules, the 
 | seraResume/ | Résumé profile read at upload (level, years, brief), contact redaction; used by offers, call variables and the report |
 | seraReport/ | Scoring, report assembly, truth checks, PDF render (`pdfAssets.node.js` loads logo and Noto fonts) |
 | seraLogin/, seraCall/ | Login rules, first name cleanup, per round variables and summaries |
+| marketplace/ | Work marketplace rules: projections (who sees which field), status moves, profile and age rules, job import, JD drafts, filters, matching labels, consent wording, session cookie |
 | fixtures/ | Sample transcripts, offers and résumé used by tests and the sample PDF |
 | gemini.js, eligibilityStore.js | Unused legacy (Gemini, Netlify Blobs) |
 
@@ -27,7 +28,8 @@ npm run sample:pdf        # render docs/samples/sera-report-sample.pdf from fixt
 ## Conventions
 
 - Keep modules pure: no env reads, no network, except `openai.js`, `seraVapi/call.js` and `pdfAssets.node.js`. Callers pass an `llmCall` function in.
-- A module imported by the browser must not import Node APIs or read env (`clientEvents.js`, `squad.js`, `src/shared/*`).
+- A module imported by the browser must not import Node APIs or read env (`clientEvents.js`, `squad.js`, `src/shared/*`, and in `marketplace/` the files whose header says browser safe).
+- Changing marketplace consent wording means a new consent version (`marketplace/consentText.js`).
 - Tests sit beside the code as `*.test.js` and use `node:test` with `node:assert/strict`.
 - Use fixtures for tests. Never call real Vapi, OpenAI or R2 from a test.
 - Offers come only from the candidate's résumé. No canned offers.
@@ -39,6 +41,7 @@ npm run sample:pdf        # render docs/samples/sera-report-sample.pdf from fixt
 
 ## Related specs
 
+- [docs/specs/0006-marketplace-data-model](../../docs/specs/0006-marketplace-data-model/index.md) (projections, statuses, personal fields)
 - [docs/sera-report-spec.md](../../docs/sera-report-spec.md)
 - [docs/sera-interview-contract.md](../../docs/sera-interview-contract.md)
 - [docs/sera-vapi.md](../../docs/sera-vapi.md)

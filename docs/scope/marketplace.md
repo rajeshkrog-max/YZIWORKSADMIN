@@ -72,9 +72,9 @@ spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with
 - [x] Build it: /develop candidate side
   - [x] Shared nav items in Navbar and the jobs pages, My Work and avatar menu (AC-1)
   - [x] Sign in lands on /my-work (AC-2)
-- [ ] Verify it: /check verify candidate side
+- [x] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ## Slice 1: Core loop (plan Phase 1)
@@ -99,7 +99,7 @@ spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with
   - [x] Find Work filter bar bound to the address (AC-3, AC-6)
 - [ ] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ### 19. Employer name masking · in-progress
@@ -121,13 +121,13 @@ Update the privacy terms for profiles, assessments and sharing with employers, a
 **Done when:** a profile cannot be saved without the consent tick, the time and policy version of each consent is stored, a candidate can withdraw and is then hidden from matching, and the owner has approved the text.
 spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with 16, 18, 21 to 24) · code in `src/pages/{Profile,MyWork,Jobs}.jsx`, `server/db/{candidateProfile,signedInJobs,resumes,hrApplications}.js`, `server/marketplace/candidateRoutes.js`
 - [x] Design it (spec): `/architect privacy and consent update`
-- [ ] Build it: /develop candidate side
+- [x] Build it: /develop candidate side
   - [x] Versioned profile consent, swap and withdraw (AC-7, AC-8)
   - [x] Privacy block on /profile (AC-8)
-  - [ ] Terms "Your profile" section, owner approval (AC-9)
-- [ ] Verify it: /check verify candidate side
+  - [x] Terms "Your profile" section, owner approval (AC-9)
+- [x] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ### 22. Candidate profile and work preferences · in-progress
@@ -139,9 +139,9 @@ spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with
   - [x] profile_tags migration, profile rules, save and read API (AC-10, AC-11)
   - [x] /profile page and profile first apply (AC-10, AC-13)
   - [x] Résumé upload, download and HR view (AC-12, AC-19)
-- [ ] Verify it: /check verify candidate side
+- [x] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ### 23. Relevant opportunities · in-progress
@@ -152,9 +152,9 @@ spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with
 - [x] Build it: /develop candidate side
   - [x] SQL match rule, score and reasons (AC-14)
   - [x] me/matches states and Matches for me switch (AC-15, AC-16)
-- [ ] Verify it: /check verify candidate side
+- [x] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ### 24. Candidate dashboard (My Work) · in-progress
@@ -166,9 +166,9 @@ spec [0008](../specs/0008-candidate-side/index.md) (candidate side umbrella with
   - [x] My applications with labels (AC-17)
   - [x] HR status menu and applicant profile card (AC-18, AC-19)
   - [x] /my-work page with summary, Sera block and Jobs for you (AC-17)
-- [ ] Verify it: /check verify candidate side
+- [x] Verify it: /check verify candidate side
 - [x] Test it: /test candidate side (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review candidate side
+- [x] Review it (fresh model): /check review candidate side
 - [ ] Document it: /document candidate side
 
 ## Slice 4: Admin and requirement intake (plan Phase 1)
@@ -184,7 +184,7 @@ spec [0009](../specs/0009-requirement-intake-job-management/index.md) (intake an
   - [x] /hr/intake page (AC-1 to AC-8)
 - [x] Verify it: /check verify intake and job management (4 Dec, local; live run owed after deploy)
 - [x] Test it: /test intake and job management (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review intake and job management
+- [x] Review it (fresh model): /check review intake and job management
 - [ ] Document it: /document intake and job management
 
 ### 26. Admin opportunity management · in-progress
@@ -200,8 +200,24 @@ spec [0009](../specs/0009-requirement-intake-job-management/index.md) (intake an
   - [x] Needs attention panel (AC-13)
 - [x] Verify it: /check verify intake and job management (4 Dec, local; live run owed after deploy)
 - [x] Test it: /test intake and job management (4 Dec, 468 tests, 0 failed)
-- [ ] Review it (fresh model): /check review intake and job management
+- [x] Review it (fresh model): /check review intake and job management
 - [ ] Document it: /document intake and job management
+
+### 40. Locations by PIN code and HR lists · in-progress
+A location is given as other Indian sites ask for it: a PIN code fills State and City, or the person picks State then City from the government town list. HR gets one screen to fix and merge cities and skills, and only HR can search a masked employer by its real name. (basis: your 5 Dec answers; replaces the typed cities assumed in spec 0010)
+**Done when:** a candidate or HR can set a location from a PIN or from State and City, no typed city can be created, on site and hybrid jobs cannot go Visible without a matching PIN, HR can rename, switch off and merge entries, and only HR finds a masked job by its real company name.
+spec [0011](../specs/0011-pin-state-city-tag-lists/index.md)
+- [x] Design it (spec): `/architect locations by pin code and hr lists`
+- [ ] Build it: /develop locations by pin code and hr lists
+  - [ ] Real company name search for HR only (AC-13)
+  - [ ] Government PIN and town data with shared name matching (AC-1)
+  - [ ] PIN, State and City on the profile and job forms, CSV and Add from JD (AC-2 to AC-8)
+  - [ ] HR Lists screen with merge and skill approval (AC-9 to AC-12)
+  - [ ] Data credit, consent text and kept behaviour checks (AC-8, AC-14)
+- [ ] Verify it: /check verify locations by pin code and hr lists
+- [ ] Test it: /test locations by pin code and hr lists
+- [ ] Review it (fresh model): /check review locations by pin code and hr lists
+- [ ] Document it: /document locations by pin code and hr lists
 
 ### 27. Payment records in admin
 Show Sera Interview payments (success, failure, webhook outcome, whether the interview was used) in the admin area, read from the orders the backend already keeps. Proving the payment flow itself is hardening row 8.

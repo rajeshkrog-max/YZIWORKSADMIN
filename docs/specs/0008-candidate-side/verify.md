@@ -21,9 +21,9 @@ _4 Dec 2026, `/check verify` on a fresh local database (all migrations applied f
 
 ## Commands
 - [x] `npm test` → 0 failed (includes server/db/candidateSide.test.js, netlify/lib/marketplace/candidateSide.test.js) → AC-3 to AC-19 (local ✓: 447 pass)
-- [ ] On the server after deploy: migration `20261130120000_candidate_side` applied; `public_jobs` has `city_slug`, `skill_slugs`, `skill_tag_ids` → AC-3, AC-14
-- [ ] `curl -s 'https://yziworks.com/api/marketplace/jobs?pay=500'` → 400 `{"error":"invalid","field":"unit"}`; `?for=me` without a cookie → 401 → AC-5, AC-16
-- [ ] `curl -s -X PUT https://yziworks.com/api/marketplace/me/profile -H 'Origin: https://yziworks.com' -H 'X-YZI-Client: web'` → 401 sign_in_required → security model
+- [x] On the server after deploy: migration `20261130120000_candidate_side` applied; `public_jobs` has `city_slug`, `skill_slugs`, `skill_tag_ids` → AC-3, AC-14 (5 Dec, live build 0c9c911, passed)
+- [x] `curl -s 'https://yziworks.com/api/marketplace/jobs?pay=500'` → 400 `{"error":"invalid","field":"unit"}`; `?for=me` without a cookie → 401 → AC-5, AC-16 (5 Dec, live build 0c9c911, passed)
+- [x] `curl -s -X PUT https://yziworks.com/api/marketplace/me/profile -H 'Origin: https://yziworks.com' -H 'X-YZI-Client: web'` → 401 sign_in_required → security model (5 Dec, live build 0c9c911, passed)
 - [x] Two HR tabs move the same applicant → the second gets "changed just now" (409) → AC-18
 
 ## Value sourcing checks

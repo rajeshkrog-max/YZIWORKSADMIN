@@ -2,14 +2,16 @@
 
 ## Overview
 
-`server/index.js` is the live Meet Sera backend: a plain Node `http` server (no framework) on port 4005, self hosted on `ssh YZIVPS` under `/home/yzi/yzi-backend` (systemd unit `yzi-backend`). Apache proxies `/api/sera/*` to it. It stores sessions, orders and reservations as JSON files, and imports the pure logic from `netlify/lib/*`.
+`server/index.js` is the live Meet Sera backend: a plain Node `http` server (no framework) on port 4005, self hosted on `ssh YZINEW` under `/home/yzi/yzi-backend` (systemd unit `yzi-backend`). Apache proxies `/api/sera/*` and `/api/marketplace/*` to it. It stores Sera sessions, orders and reservations as JSON files, and imports the pure logic from `netlify/lib/*`. The work marketplace is served by the same process from PostgreSQL, see [db/AGENTS.md](db/AGENTS.md).
 
 ## Key files
 
 | File | Owns |
 |---|---|
 | server/index.js | All routes (login, upload, extract-resume, payment, offers, start-call, session, rejoin, vapi-webhook, get-report, report/download, diagnostics, health) |
-| server/formEndpoints.js | Runs the four website form handlers from `netlify/functions/` (send-otp, verify-otp, send-contact, r2-create-upload) with per IP rate limits and a 503 when their keys are missing |
+| server/marketplace.js, server/marketplace/ | Entry point and routes for `/api/marketplace/*` (session cookie, Origin check, HR gate, résumé storage) |
+| server/db/ | Marketplace repositories on Prisma. See [db/AGENTS.md](db/AGENTS.md) |
+| server/formEndpoints.js | Runs the four website form handlers (send-otp, verify-otp and send-contact from `netlify/functions/`, r2-create-upload written in `applicationUploads.js`) with per IP rate limits and a 503 when their keys are missing |
 | server/applicationUploads.js | Signed upload links for the application forms (HMAC with the R2 secret, 15 minute lifetime, size and type fixed in the link) and the check that a PUT matches its link |
 | server/alert.js | Owner alert emails through the local Postfix (`sendmail -t`), off unless `SERA_ALERT_EMAIL` is set. Used when a report fails twice |
 | server/store.js | File store in `server/data/` (sessions, orders, reservations, student codes). Set `SERA_DATA_DIR` to relocate it |
@@ -21,7 +23,7 @@
 | server/vapiFlow.test.js, loginFlow.test.js, server.test.js | Spawn the real server against fake Vapi and OpenAI. No network, no secrets |
 | server/edgeCases.test.js | Spec 0002 against the real server with fake Google, Vapi, OpenAI, Razorpay and R2: lost payments, login reopening an interview, the free restart, report retry, seat race, capped forgiveness, the WhatsApp login with a typed email |
 | server/supervise.test.js, shutdown.test.js, recovery.test.js, restartRecovery.test.js | Watchdog drills against a fake server, graceful stop, recovery with fakes, and the real server restarted in the middle of a fake call |
-| server/api-proxy.php, ecosystem.config.cjs | Older hosting glue. `start.sh` is what runs in production |
+| server/api-proxy.php, ecosystem.config.cjs | Older hosting glue, not used on the VPS (systemd runs the backend) |
 
 ## Commands
 
@@ -62,5 +64,6 @@ On the VPS restart with `sudo systemctl restart yzi-backend` (graceful stop), no
 - [docs/sera-vapi.md](../docs/sera-vapi.md) (call flow, control payload, squad prompt rules)
 - [docs/BACKEND_HANDOFF.md](../docs/BACKEND_HANDOFF.md) (endpoint table; the Retell parts are history)
 - [docs/specs/0001-reliable-backend-runtime](../docs/specs/0001-reliable-backend-runtime/index.md) (watchdog, cron, recovery, host limits)
+- [docs/specs/0005-marketplace-data-store](../docs/specs/0005-marketplace-data-store/index.md) (PostgreSQL, migrations on deploy, backups)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

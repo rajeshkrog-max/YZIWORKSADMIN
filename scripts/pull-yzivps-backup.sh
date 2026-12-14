@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Copies the newest nightly backup set from YZIVPS to this computer, so a copy exists off the server.
+# Copies the newest nightly backup set from the production VPS (BigRock, ssh alias YZINEW; the file name is from the
+# retired Bluehost host) to this computer, so a copy exists off the server.
 # The set holds databases, Sera candidate data and .env, mail and configs: keep the folder private and out of git.
 #
-#   bash scripts/pull-yzivps-backup.sh                 # into ~/yzivps-backups/<set>
+#   bash scripts/pull-yzivps-backup.sh                 # into ~/yzinew-backups/<set>
 #   bash scripts/pull-yzivps-backup.sh --files         # also the newest WordPress/site file snapshot (about 2.5 GB)
 #   DEST=/d/backups bash scripts/pull-yzivps-backup.sh
 set -euo pipefail
-HOST=YZIVPS
-DEST=${DEST:-$HOME/yzivps-backups}
+HOST=${BACKUP_HOST:-YZINEW}
+# A new folder, so the cleanup at the end never removes the last copies taken from the old host in ~/yzivps-backups.
+DEST=${DEST:-$HOME/yzinew-backups}
 mkdir -p "$DEST"
 chmod 700 "$DEST" 2>/dev/null || true
 
