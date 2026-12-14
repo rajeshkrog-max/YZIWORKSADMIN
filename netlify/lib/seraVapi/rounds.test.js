@@ -41,7 +41,7 @@ test('notes: nearly-up waits for the next turn, time-up makes the assistant clos
   assert.match(roundNote('up').message.content, /time is up/)
   assert.equal(roundNote('up').message.role, 'system')
   // "up" tells each interviewer exactly what to do: no new question after it
-  assert.match(roundNote('up', 'final').message.content, /^Interview system note: time is up\. Do not ask another question.*then call endCall\.$/)
+  assert.match(roundNote('up', 'final').message.content, /^Interview system note: time is up\. Do not ask another question.*then call end_call_sonia\.$/)
   assert.match(roundNote('up', 'hr').message.content, /^Interview system note: time is up\. Do not ask another question.*then call handoff_to_assistant\.$/)
   assert.match(roundNote('up', 'screening').message.content, /^Interview system note: time is up\. Do not ask another question.*call show_offers/)
   assert.equal(roundNote('up').message.content, 'Interview system note: time is up.')
@@ -150,6 +150,6 @@ test('final round: the "up" note names the round, and every end-call retry sends
   rt.start({ sessionId: 's1', round: 'final', seconds: 240, controlUrl: 'u' })
   for (const t of timers.sort((a, b) => a.ms - b.ms)) await t.fn()
   const up = sent.find((m) => m.type === 'add-message' && /time is up/.test(m.message.content))
-  assert.match(up.message.content, /then call endCall/)
+  assert.match(up.message.content, /then call end_call_sonia/)
   assert.equal(sent.filter((m) => m.type === 'end-call').length, 1 + 2, 'end-call, then 2 retries while live, the 3rd skipped')
 })

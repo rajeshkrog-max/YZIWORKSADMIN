@@ -46,7 +46,7 @@ export const isForward = (from, to) => ROUND_ORDER.indexOf(to) > ROUND_ORDER.ind
 const CLOSE_NOW = {
   screening: 'Do not ask another question. In one sentence, say the three offer cards are on screen, then call show_offers and stay silent.',
   hr: 'Do not ask another question. Say your closing lines now in at most two short sentences, then call handoff_to_assistant.',
-  final: 'Do not ask another question or repeat one. Say your closing lines now in at most two short sentences, then call endCall.',
+  final: 'Do not ask another question or repeat one. Say your closing lines now in at most two short sentences, then call end_call_sonia.',
 }
 // The full "time is up" note per round (the same text roundNote sends).
 export const TIME_UP_NOTES = Object.fromEntries(

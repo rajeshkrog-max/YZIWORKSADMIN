@@ -92,7 +92,7 @@ test('round timers: the HR backstop handoff waits for quiet, and is dropped if V
 
 test('time notes: each round is told exactly how to close', () => {
   assert.match(roundNote('up', 'hr').message.content, /^Interview system note: time is up\. .*handoff_to_assistant/)
-  assert.match(roundNote('up', 'final').message.content, /endCall/)
+  assert.match(roundNote('up', 'final').message.content, /end_call_sonia/)
   assert.match(roundNote('up', 'final').message.content, /repeat/)
   assert.match(roundNote('up', 'screening').message.content, /show_offers/)
   assert.match(roundNote('nearly', 'hr').message.content, /^Interview system note: time is nearly up\. /)
