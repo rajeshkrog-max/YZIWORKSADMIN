@@ -562,7 +562,7 @@ export async function handler(event) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: 'YZI Works <onboarding@resend.dev>',
+          from: process.env.RESEND_FROM_EMAIL || 'YZI Works <onboarding@resend.dev>',
           to: ['works@youngzoneindia.com'],
           subject,
           html: htmlContent
