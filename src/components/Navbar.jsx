@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import Logo from './Logo'
 import ChoiceModal from './ChoiceModal'
 import EarlyBuildersForm from './EarlyBuildersForm'
@@ -17,11 +17,14 @@ const NAV_LINK_CLASS = [
   'focus-visible:outline-none',
   "after:content-[''] after:absolute after:left-0 after:right-0 after:-bottom-1.5 after:h-[2px] after:rounded-full",
   'after:bg-gradient-to-r after:from-yzi-orange after:to-yzi-blue',
-  'after:scale-x-0 after:origin-center after:transition-transform after:duration-200 motion-reduce:after:transition-none',
-  'hover:after:scale-x-100 focus-visible:after:scale-x-100',
+  'after:origin-center after:transition-transform after:duration-200 motion-reduce:after:transition-none',
   'after:shadow-[0_0_8px_rgba(255,94,0,0.85),0_0_16px_rgba(59,130,246,0.75)]',
   'light:after:shadow-[0_0_5px_rgba(255,94,0,0.35),0_0_9px_rgba(59,130,246,0.3)]',
 ].join(' ')
+const IDLE = 'after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'
+// The current page keeps its underline, as in the marketplace header (MpShell).
+const navLink = ({ isActive }) => `${NAV_LINK_CLASS} ${isActive ? 'text-fg after:scale-x-100' : IDLE}`
+const mobileLink = ({ isActive }) => `block py-2 ${isActive ? 'font-medium text-fg' : 'text-fg/90'}`
 
 function Navbar() {
   const [isChoiceOpen, setIsChoiceOpen] = useState(false)
@@ -45,17 +48,17 @@ function Navbar() {
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
             {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
-            <Link to="/jobs" className={NAV_LINK_CLASS}>Find Work</Link>
-            <Link to="/business" className={NAV_LINK_CLASS}>For Businesses</Link>
-            <Link to="/meet-sera" className={NAV_LINK_CLASS}>
+            <NavLink to="/jobs" className={navLink}>Find Work</NavLink>
+            <NavLink to="/business" className={navLink}>For Businesses</NavLink>
+            <NavLink to="/meet-sera" className={navLink}>
               Meet Ai Sera
-            </Link>
-            <Link to="/about" className={NAV_LINK_CLASS}>About Us</Link>
+            </NavLink>
+            <NavLink to="/about" className={navLink}>About Us</NavLink>
             {me && (
-              <Link to="/my-work" className={NAV_LINK_CLASS}>My Work</Link>
+              <NavLink to="/my-work" className={navLink}>My Work</NavLink>
             )}
             {me?.roles?.hr && (
-              <Link to="/hr/jobs" className={NAV_LINK_CLASS}>HR workspace</Link>
+              <NavLink to="/hr/jobs" className={navLink}>HR workspace</NavLink>
             )}
           </div>
 
@@ -65,7 +68,7 @@ function Navbar() {
           {me ? (
             <AccountMenu me={me} onSignOut={() => signOut()} />
           ) : (
-            <Link to="/signin" className={`${NAV_LINK_CLASS} text-sm text-fg/80`}>Sign in</Link>
+            <Link to="/signin" className={`${NAV_LINK_CLASS} ${IDLE} text-sm text-fg/80`}>Sign in</Link>
           )}
           <button 
             onClick={() => setIsChoiceOpen(true)}
@@ -102,37 +105,37 @@ function Navbar() {
           <div className="md:hidden bg-pure/95 border-t border-fg/10 px-5 py-6 space-y-4">
             {/* Same items and order as the desktop row (spec 0008 AC-1); My profile and Sign out live in the
                 account menu beside the hamburger. */}
-            <Link
+            <NavLink
               to="/jobs"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block text-fg/90 py-2"
+              className={mobileLink}
             >
               Find Work
-            </Link>
-            <Link
+            </NavLink>
+            <NavLink
               to="/business"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block text-fg/90 py-2"
+              className={mobileLink}
             >
               For Businesses
-            </Link>
-            <Link
+            </NavLink>
+            <NavLink
               to="/meet-sera"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block text-fg/90 py-2"
+              className={mobileLink}
             >
               Meet Ai Sera
-            </Link>
-            <Link
+            </NavLink>
+            <NavLink
               to="/about"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block text-fg/90 py-2"
+              className={mobileLink}
             >
               About Us
-            </Link>
-            {me && <Link to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">My Work</Link>}
+            </NavLink>
+            {me && <NavLink to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>My Work</NavLink>}
             {me?.roles?.hr && (
-              <Link to="/hr/jobs" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">HR workspace</Link>
+              <NavLink to="/hr/jobs" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>HR workspace</NavLink>
             )}
             {!me && <Link to="/signin" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">Sign in</Link>}
             <div className="flex items-center justify-between py-2">

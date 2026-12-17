@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
+import BackLink from '../components/BackLink'
 import { BTN_GHOST, BTN_PRIMARY, Badge, Chip, Field, INPUT, Notice, PageHeader, SELECT, Section, Spinner, Switch } from '../components/marketplace/ui'
 import Icon from '../components/marketplace/icons'
 import { formatDate } from '../components/marketplace/format'
@@ -233,6 +234,7 @@ function Editor() {
 
   return (
     <>
+      <BackLink to="/my-work" label="My Work" className="mb-4 inline-block text-sm text-fg/60 hover:text-fg" />
       <PageHeader
         eyebrow="My profile"
         title={form.name ? `Hi ${form.name.split(' ')[0]}` : 'Your profile'}
@@ -331,7 +333,7 @@ function Editor() {
               </Field>
               <Field label="Per" htmlFor="p-unit">
                 <select id="p-unit" className={`${SELECT} ${bad('expected_pay')}`} value={form.expectedPayUnit} onChange={set('expectedPayUnit')}>
-                  <option value="">Not given</option>
+                  <option value="">Not applicable</option>
                   {PAY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </Field>

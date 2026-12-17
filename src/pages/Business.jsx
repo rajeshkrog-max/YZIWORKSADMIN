@@ -147,6 +147,19 @@ export default function Business() {
     )
   }
   if (business === undefined) return <MpShell><Spinner /></MpShell>
+  // Say it before the form, not after it: a WhatsApp sign in cannot add a business until Google proves the email.
+  if (!business && me.emailVerified === false) {
+    return (
+      <MpShell>
+        {header}
+        <div className="mt-8 max-w-xl">
+          <EmptyState icon="building" title="Continue with Google to add your business" action={<Link to="/signin?google=1&next=%2Fbusiness" className={BTN_PRIMARY}>Continue with Google</Link>}>
+            You signed in with WhatsApp. A Google account proves your email, so we can trust who is asking.
+          </EmptyState>
+        </div>
+      </MpShell>
+    )
+  }
   if (!business) {
     return (
       <MpShell>

@@ -59,6 +59,8 @@ async function meOf(prisma, viewer) {
     id: user.id,
     name: user.name,
     email: user.email,
+    // Only Google proves an email; adding a business needs it (spec 0012).
+    emailVerified: Boolean(viewer.emailVerified),
     roles: { hr: Boolean(viewer.canManageJobs), admin: Boolean(viewer.isAdmin), owner: Boolean(viewer.isOwner) },
     profileReady: ready,
     missing,

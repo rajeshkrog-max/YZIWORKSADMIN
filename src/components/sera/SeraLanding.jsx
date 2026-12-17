@@ -7,7 +7,7 @@ import { SERA_ROUNDS, INTERVIEW_LENGTH_LABEL } from '../../config/seraRounds'
 // the campus line calls onStudent (sign in on the Student tab, no payment).
 // Prices come from the display plan; the amount charged comes from the server's order.
 const NEON_RING = 'linear-gradient(135deg, #22D3EE 0%, #FF008A 38%, #8B5CF6 68%, #FF5E00 100%)'
-const SUPPORT_EMAIL = 'works@youngzoneindia.com'
+const SUPPORT_EMAIL = 'support@yziworks.com'
 const OVERVIEW_VIDEO_SRC = '/sera-overview.mp4'
 
 // "Screening with Sera, HR round with Vinit and Final round with Sonia"

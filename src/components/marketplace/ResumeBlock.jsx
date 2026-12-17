@@ -50,7 +50,8 @@ export default function ResumeBlock({ hasProfile, resume, onChange }) {
         <div className="flex flex-wrap items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-fg/[0.06] text-fg/60"><Icon name="file" className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Résumé (PDF)</p>
+            {/* Uploads from before names were kept have none. */}
+            <p className="truncate text-sm font-medium" title={resume.fileName || undefined}>{resume.fileName || 'Résumé (PDF)'}</p>
             <p className="text-xs text-fg/50">{size(resume.sizeBytes)} · added {formatDate(resume.uploadedAt)}</p>
           </div>
           <a href={MY_RESUME_URL} className={BTN_GHOST}><Icon name="download" /> View</a>

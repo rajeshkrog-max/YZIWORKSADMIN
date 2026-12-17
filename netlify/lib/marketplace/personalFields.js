@@ -3,6 +3,7 @@
 // Prisma field names (camelCase); the log stores the snake_case column name.
 
 export const PERSONAL_FIELDS = Object.freeze({
+  file: Object.freeze(['originalName']),
   user: Object.freeze(['email', 'emailVerifiedAt', 'phone', 'googleSub', 'name', 'birthDate']),
   candidate_profile: Object.freeze(['headline', 'about', 'linkedinUrl', 'portfolioUrl', 'resumeFileId', 'location']),
   guardian_consent: Object.freeze(['guardianName', 'guardianPhone']),

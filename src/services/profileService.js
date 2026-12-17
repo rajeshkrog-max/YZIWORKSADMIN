@@ -25,7 +25,9 @@ export function listPublicTags(kind, { q = '', limit = 100, scope = '' } = {}) {
 
 /** Upload a PDF résumé (spec 0008 AC-12). Sent as octet-stream; the server checks it is a PDF. */
 export function uploadMyResume(file) {
-  return mpFetch('/api/marketplace/me/resume', { method: 'PUT', raw: file, rawType: 'application/octet-stream' })
+  // The name goes in a header, percent encoded: a query string would land in the web server's logs.
+  const name = Array.from(file.name ?? '').slice(-150).join('')
+  return mpFetch('/api/marketplace/me/resume', { method: 'PUT', raw: file, rawType: 'application/octet-stream', headers: { 'X-File-Name': encodeURIComponent(name) } })
 }
 
 export function removeMyResume() {

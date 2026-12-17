@@ -5,8 +5,8 @@ import OurVerticals from '../components/OurVerticals'
 import PhotoWall from '../components/PhotoWall'
 import EarlyBuildersForm from '../components/EarlyBuildersForm'
 import EarlyPartnersForm from '../components/EarlyPartnersForm'
-import aboutHero from '../assets/aboutus/aboutushero.png'
-import onceImage from '../assets/aboutus/once.png'
+import aboutHero from '../assets/aboutus/aboutushero.webp'
+import onceImage from '../assets/aboutus/once.webp'
 
 const testimonials = [
   {

@@ -378,6 +378,7 @@ model File {
   contentType  String    @map("content_type")
   sizeBytes    Int       @map("size_bytes")
   sha256       String
+  originalName String?   @map("original_name")
   uploadedById String    @map("uploaded_by_id") @db.Uuid
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

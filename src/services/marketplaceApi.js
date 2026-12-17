@@ -4,8 +4,8 @@
 
 const FRIENDLY = 'Something went wrong. Please try again.'
 
-export async function mpFetch(path, { method = 'GET', json, raw, rawType = 'application/octet-stream' } = {}) {
-  const headers = {}
+export async function mpFetch(path, { method = 'GET', json, raw, rawType = 'application/octet-stream', headers: extra } = {}) {
+  const headers = { ...extra }
   let body
   if (method !== 'GET') headers['X-YZI-Client'] = 'web'
   if (json !== undefined) {

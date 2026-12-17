@@ -61,7 +61,7 @@ export async function ownProfileView(user, opts) {
     version: p?.version ?? null,
     user: { name: user.name ?? '', birthDate: iso(user.birthDate) },
     consents: (user.consents ?? []).filter((c) => !c.withdrawnAt).map(consentOut),
-    resume: p?.resumeFile && !p.resumeFile.deletedAt ? { sizeBytes: p.resumeFile.sizeBytes, uploadedAt: p.resumeFile.createdAt } : null,
+    resume: p?.resumeFile && !p.resumeFile.deletedAt ? { sizeBytes: p.resumeFile.sizeBytes, uploadedAt: p.resumeFile.createdAt, fileName: p.resumeFile.originalName } : null,
     ready,
     missing,
   }

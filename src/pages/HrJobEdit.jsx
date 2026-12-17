@@ -458,7 +458,7 @@ export function Editor({ jobRef, intake = null }) {
               <Field label="Pay to (₹)" htmlFor="f-pmax"><input id="f-pmax" className={INPUT} inputMode="numeric" value={form.payMax} onChange={set('payMax')} /></Field>
               <Field label="Pay per" htmlFor="f-punit">
                 <select id="f-punit" className={SELECT} value={form.payUnit} onChange={set('payUnit')}>
-                  <option value="">Not given</option>
+                  <option value="">Not applicable</option>
                   {PAY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </Field>

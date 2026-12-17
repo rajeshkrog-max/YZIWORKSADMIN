@@ -10,7 +10,7 @@ import { createTag, listTags } from './tags.js'
 import { createJob, listApplicantsForHr } from './jobs.js'
 import { apply, listOwn } from './applications.js'
 import { setApplicationStatus } from './hrApplications.js'
-import { RESUME_MAX_BYTES, getApplicantResume, getOwnResume, removeResume, uploadResume } from './resumes.js'
+import { RESUME_MAX_BYTES, cleanFileName, getApplicantResume, getOwnResume, removeResume, uploadResume } from './resumes.js'
 import { getOwnProfile, saveProfile, setConsent } from './candidateProfile.js'
 import { listPublicTags } from './publicTags.js'
 import { listPublicJobs } from './publicJobs.js'
@@ -339,7 +339,10 @@ test('AC-12, AC-19: résumé upload, replace, HR download logged, hidden after c
   const first = await uploadResume(t.prisma, v, { buffer: pdf('one'), storage })
   assert.ok(first.sizeBytes > 0)
   const firstKey = [...storage.objects.keys()][0]
-  await uploadResume(t.prisma, v, { buffer: pdf('two'), storage })
+  assert.equal(first.fileName, null, 'no name sent, none kept')
+  const second = await uploadResume(t.prisma, v, { buffer: pdf('two'), fileName: 'C:\\Users\\ravi\\Ravi CV 2026.pdf', storage })
+  assert.equal(second.fileName, 'Ravi CV 2026.pdf', 'the picked name comes back, without its folders')
+  assert.equal((await getOwnProfile(t.prisma, v)).resume.fileName, 'Ravi CV 2026.pdf')
   assert.equal(storage.objects.size, 1, 'the old object is deleted after the new one is in place')
   assert.ok(!storage.objects.has(firstKey))
   assert.equal(await t.prisma.file.count({ where: { uploadedById: u.id, deletedAt: null } }), 1)
@@ -365,5 +368,18 @@ test('AC-12, AC-19: résumé upload, replace, HR download logged, hidden after c
   await setConsent(t.prisma, v, { purpose: 'profile_processing', granted: true })
   await removeResume(t.prisma, v, { storage })
   assert.equal(storage.objects.size, 0)
+  assert.equal(await t.prisma.file.count({ where: { uploadedById: u.id, originalName: { not: null } } }), 0, 'deleted files keep no name')
+  // The log says the name changed, never what it was.
+  const nameRows = await t.prisma.activityLog.findMany({ where: { entityType: 'file', field: 'original_name' } })
+  assert.ok(nameRows.length > 0, 'the change is logged')
+  assert.ok(nameRows.every((r) => r.oldValue === null && r.newValue === null), 'without the name itself')
   assert.equal((await httpError(getOwnResume(t.prisma, v, { storage }))).status, 404)
+})
+
+test('a résumé file name is stored without paths or hidden characters, and kept short', () => {
+  assert.equal(cleanFileName('../../etc/cv.pdf'), 'cv.pdf')
+  assert.equal(cleanFileName('cv\u202Efdp.exe\u0000'), 'cvfdp.exe')
+  assert.equal(cleanFileName('   '), null)
+  assert.equal(cleanFileName(undefined), null)
+  assert.equal(Array.from(cleanFileName(`${'a'.repeat(300)}.pdf`)).length, 120)
 })

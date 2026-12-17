@@ -12,6 +12,15 @@ import { listForSignedIn, matchContextFor } from '../db/signedInJobs.js'
 import { setApplicationStatus } from '../db/hrApplications.js'
 import { STATUS_LABELS } from '../../netlify/lib/marketplace/matchRules.js'
 
+/** A header the browser sent percent encoded (a file name may hold any letter). Bad encoding → nothing. */
+function decodedHeader(value) {
+  try {
+    return value ? decodeURIComponent(String(value)) : null
+  } catch {
+    return null
+  }
+}
+
 const limits = {
   reads: createRateLimiter({ windowMs: 60 * 1000, max: 120 }),
   writes: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 30 }),
@@ -128,7 +137,8 @@ export const CANDIDATE_ROUTES = [
       signedIn(ctx)
       hit(limits.resumeUploads, ctx.viewer.userId)
       const buffer = await readRaw(ctx.req, RESUME_MAX_BYTES, 'too_large')
-      ctx.send(200, { resume: await uploadResume(ctx.prisma, ctx.viewer, { buffer, storage: ctx.storage }) })
+      const fileName = decodedHeader(ctx.req.headers['x-file-name'])
+      ctx.send(200, { resume: await uploadResume(ctx.prisma, ctx.viewer, { buffer, fileName, storage: ctx.storage }) })
     },
   },
   {

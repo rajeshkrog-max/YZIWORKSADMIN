@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
 import Footer from '../components/Footer'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
+import BackLink from '../components/BackLink'
 
 const UPDATED = '26 October 2026'
-const CONTACT_EMAIL = 'works@youngzoneindia.com'
+const CONTACT_EMAIL = 'support@yziworks.com'
 
 // The Terms and the Refund Policy that the Meet Sera pay screen links to. They describe
 // what the backend actually does (one interview per email, one free restart, report retry).
@@ -107,7 +108,7 @@ function Policies({ page }) {
   return (
     <div className="min-h-screen bg-surface text-fg">
       <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-16 pb-20">
-        <Link to="/" className="text-sm text-fg/60 hover:text-fg">← yziworks.com</Link>
+        <BackLink to="/" label="yziworks.com" className="text-sm text-fg/60 hover:text-fg" />
         <h1 className="mt-6 text-3xl sm:text-4xl font-bold">{title}</h1>
         <p className="mt-2 text-sm text-fg/50">Last updated {UPDATED}</p>
         <p className="mt-1 text-sm text-fg/50">

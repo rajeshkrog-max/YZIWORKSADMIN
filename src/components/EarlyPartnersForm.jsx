@@ -796,10 +796,10 @@ function EarlyPartnersForm({ isOpen, onClose }) {
                       data erasure at any time by emailing our Data Protection
                       Officer at{' '}
                       <a
-                        href="mailto:works@youngzoneindia.com"
+                        href="mailto:support@yziworks.com"
                         className="text-fg/80 underline underline-offset-2 hover:text-fg transition-colors"
                       >
-                        works@youngzoneindia.com
+                        support@yziworks.com
                       </a>{' '}
                       [DPDPA 2023].
                     </p>

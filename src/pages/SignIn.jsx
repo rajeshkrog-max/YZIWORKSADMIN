@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import { BTN_GHOST, BTN_TEXT, Field, INPUT, Notice } from '../components/marketplace/ui'
 import Icon, { GoogleMark, WhatsAppMark } from '../components/marketplace/icons'
@@ -27,7 +27,7 @@ function refusal(r) {
     case 'phone_not_verified':
       return "We couldn't verify your WhatsApp number. Please try again."
     case 'conflict':
-      return 'This email or number already belongs to another account. Try the other sign in option, or write to works@youngzoneindia.com.'
+      return 'This email or number already belongs to another account. Try the other sign in option, or write to support@yziworks.com.'
     case 'invalid':
       return r.data?.field === 'email' ? 'Please enter a valid email.' : r.data?.field === 'phone' ? 'Please enter a valid 10 digit WhatsApp number.' : errorMessage(r)
     default:
@@ -70,9 +70,11 @@ export default function SignIn() {
   useEffect(() => {
     getDemoStatus().then((r) => setDemoOn(Boolean(r.ok && r.data?.enabled)))
   }, [])
+  // ?google=1: signed in with WhatsApp and sent here to prove the email with Google, so stay on the page.
+  const addGoogle = params.get('google') === '1' && me?.emailVerified === false
   useEffect(() => {
-    if (me) navigate(next, { replace: true })
-  }, [me, next, navigate])
+    if (me && !addGoogle) navigate(next, { replace: true })
+  }, [me, addGoogle, next, navigate])
 
   async function run(work) {
     setError('')
@@ -185,9 +187,9 @@ export default function SignIn() {
         <div className="mx-auto w-full max-w-[440px]">
           <GlassCard className="max-w-[440px]">
             <div className="text-center">
-              <h1 className="text-2xl font-bold tracking-tight lg:text-[26px]">{confirm ? 'Confirm your number' : 'Sign in'}</h1>
+              <h1 className="text-2xl font-bold tracking-tight lg:text-[26px]">{confirm ? 'Confirm your number' : addGoogle ? 'Continue with Google' : 'Sign in'}</h1>
               <p className="mt-1.5 text-sm text-fg/60">
-                {confirm ? 'One quick step to finish signing in.' : next.startsWith('/jobs/') ? 'Sign in to apply. You come straight back to the job.' : 'One account for YZI Works and Meet Ai Sera.'}
+                {confirm ? 'One quick step to finish signing in.' : addGoogle ? `Use the Google account for ${me.email || 'your email'}. A different Google account opens a separate YZI Works account.` : next.startsWith('/jobs/') ? 'Sign in to apply. You come straight back to the job.' : 'One account for YZI Works and Meet Ai Sera.'}
               </p>
             </div>
 
@@ -210,6 +212,8 @@ export default function SignIn() {
                   {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-fg/30 border-t-fg" /> : <GoogleMark />}
                   Continue with Google
                 </button>
+                {!addGoogle && (
+                <>
                 <div className="my-5 flex items-center gap-3 text-xs text-fg/40">
                   <span className="h-px flex-1 bg-fg/10" /> or with WhatsApp <span className="h-px flex-1 bg-fg/10" />
                 </div>
@@ -234,9 +238,11 @@ export default function SignIn() {
                     {isNew ? 'I already have an account' : 'New here? Add your name and email'}
                   </button>
                 </form>
+                </>
+                )}
               </>
             )}
-            {demoOn && !confirm && (
+            {demoOn && !confirm && !addGoogle && (
               <form
                 className="mt-6 space-y-3 border-t border-fg/10 pt-5"
                 onSubmit={(e) => {
@@ -251,7 +257,7 @@ export default function SignIn() {
             )}
           </GlassCard>
           <p className="mt-6 text-center text-xs leading-relaxed text-fg/45">
-            By signing in you agree to the <a href="/terms" className="underline underline-offset-2 hover:text-fg/70">Terms</a>.
+            By signing in you agree to the <Link to="/terms" className="underline underline-offset-2 hover:text-fg/70">Terms</Link>.
           </p>
 
           {MOCK && (
