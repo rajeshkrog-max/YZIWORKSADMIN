@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import LinkGoogleCard from '../components/marketplace/LinkGoogleCard'
 import MpShell from '../components/marketplace/MpShell'
 import BackLink from '../components/BackLink'
 import { BTN_GHOST, BTN_PRIMARY, Badge, Chip, Field, INPUT, Notice, PageHeader, SELECT, Section, Spinner, Switch } from '../components/marketplace/ui'
@@ -136,6 +137,7 @@ function Privacy({ data, onChange }) {
 }
 
 function Editor() {
+  const { me } = useMe()
   const [params] = useSearchParams()
   const next = params.get('next') ? safeNext(params.get('next')) : null
   const navigate = useNavigate()
@@ -251,6 +253,7 @@ function Editor() {
         </div>
       )}
       {saved && <Notice tone="ok" className="mt-6">{saved}</Notice>}
+      <LinkGoogleCard me={me} />
       {stale && (
         <Notice tone="warn" className="mt-6">
           Your profile changed in another tab or window.{' '}

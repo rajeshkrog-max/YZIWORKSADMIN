@@ -2,14 +2,18 @@
 // ctx: { req, res, prisma, url, params, viewer, env, ip, send, startSession, endSession }.
 // The router (server/marketplace.js) has already run the Origin check (AC-23), resolved the viewer from
 // the cookie, and answered 401/403 for /hr/ paths without HR rights (AC-12).
-import { createRateLimiter, msg91 } from './deps.js'
+import { createRateLimiter } from './deps.js'
+import { otpVerified, unavailable } from './otp.js'
+import { checkTypedEmail } from './emailCheck.js'
+import { EMAIL_DOMAIN_MESSAGE } from '../../netlify/lib/marketplace/emailDomain.js'
 import { readJson, readRaw, refOf, sendDownload } from './http.js'
 import { verifyGoogleAccount } from '../../netlify/lib/marketplace/googleAccount.js'
 import { jobFromProjection } from '../../netlify/lib/marketplace/jobShape.js'
 import { IMPORT_LIMITS, importErrorMessage } from '../../netlify/lib/marketplace/jobImportRules.js'
 import { UNDER_18_MESSAGE } from '../../netlify/lib/marketplace/consentText.js'
 import { MarketplaceError, forbidden } from '../db/errors.js'
-import { signInWithGoogle, signInWithPhone, signInWithTypedEmail } from '../db/users.js'
+import { linkGoogleAccount, normaliseEmail, signInWithGoogle, signInWithPhone, signInWithTypedEmail } from '../db/users.js'
+import { latestGoogleSeraSession } from '../db/seraLink.js'
 import { signInDemo } from '../db/demo.js'
 import { demoAccountFor } from '../../netlify/lib/marketplace/demoAccounts.js'
 import { resolveViewer } from '../db/viewer.js'
@@ -42,7 +46,6 @@ function hit(limiter, key) {
   if (!limiter.hit(key).allowed) throw tooMany()
 }
 
-const unavailable = (what) => new MarketplaceError(503, { error: 'sign_in_unavailable', message: `${what} is unavailable right now. Please try again later.` })
 
 async function employerOf(prisma, id) {
   const e = await prisma.employer.findUnique({ where: { id }, select: { id: true, name: true, approvalStatus: true } })
@@ -59,23 +62,19 @@ async function meOf(prisma, viewer) {
     id: user.id,
     name: user.name,
     email: user.email,
+    // Their own confirmed WhatsApp number (null if none): the Add Google step sends a code to it (spec 0013).
+    phone: user.phone ?? null,
     // Only Google proves an email; adding a business needs it (spec 0012).
     emailVerified: Boolean(viewer.emailVerified),
     roles: { hr: Boolean(viewer.canManageJobs), admin: Boolean(viewer.isAdmin), owner: Boolean(viewer.isOwner) },
     profileReady: ready,
     missing,
+    // True once a job seeker profile row exists (made by saving the profile or applying); the menus use it
+    // to hide Find Work and My Work from a business only account (spec 0013 AC-6).
+    hasProfile: Boolean(viewer.candidateProfileId),
     // A signed up business and where its approval stands (spec 0012), for the menu and the business page.
     employer: viewer.employerIds?.length ? await employerOf(prisma, viewer.employerIds[0]) : null,
   }
-}
-
-/** Verify a MSG91 widget token for this 10 digit number. → true when MSG91 verified exactly this number. */
-async function otpVerified(env, { phone, msg91Token }) {
-  const digits = String(phone ?? '').replace(/\D/g, '').slice(-10)
-  if (env.SERA_ALLOW_MOCK_LOGIN === '1' && msg91Token === 'mock-otp') return true
-  if (!env.MSG91_AUTH_KEY) throw unavailable('Sign in with WhatsApp')
-  const otp = await msg91.verifyMsg91Token({ token: msg91Token, authKey: env.MSG91_AUTH_KEY, url: env.MSG91_VERIFY_URL || undefined })
-  return otp.ok && msg91.msg91NumberMatches(otp.identifier, digits)
 }
 
 /** Finish a sign in: stamp the cookie no earlier than a revocation the sign in itself made. */
@@ -155,6 +154,13 @@ const authRoutes = [
     async handler(ctx) {
       hit(limits.signIn, ctx.ip)
       const body = await readJson(ctx.req)
+      // Spec 0013 AC-1 to AC-3: a new account needs an email whose domain can receive mail. An existing
+      // account is never refused here, and a lookup fault lets the email through.
+      const email = normaliseEmail(body.email)
+      if (!(await ctx.prisma.user.findUnique({ where: { email }, select: { id: true } }))) {
+        const check = await checkTypedEmail(ctx.env, email)
+        if (!check.ok) throw new MarketplaceError(422, { error: 'email_domain', reason: check.reason, message: EMAIL_DOMAIN_MESSAGE[check.reason] })
+      }
       const result = await signInWithTypedEmail(ctx.prisma, {
         email: body.email,
         name: body.name,
@@ -162,6 +168,38 @@ const authRoutes = [
         msg91Verified: await otpVerified(ctx.env, body),
       })
       await finishSignIn(ctx, result, 'phone')
+    },
+  },
+  {
+    // Spec 0013 AC-10, AC-11: link a Google account to the account the person is signed in to. Needs a fresh
+    // WhatsApp code for the account's own number, so a borrowed phone or cookie cannot attach a new sign in.
+    method: 'POST',
+    path: '/api/marketplace/me/google',
+    async handler(ctx) {
+      if (!ctx.viewer.userId) throw new MarketplaceError(401, { error: 'sign_in_required' })
+      hit(limits.signIn, ctx.ip)
+      const body = await readJson(ctx.req)
+      const clientId = ctx.env.GOOGLE_CLIENT_ID || ctx.env.VITE_GOOGLE_CLIENT_ID || ''
+      const allowMock = ctx.env.SERA_ALLOW_MOCK_LOGIN === '1'
+      if (!clientId && !allowMock) throw unavailable('Sign in with Google')
+      const google = await verifyGoogleAccount(body.accessToken, { clientId, allowMock, mockEmail: body.mockEmail, mockName: body.mockName })
+      if (!google.ok) throw new MarketplaceError(401, { error: 'google_failed', message: google.error })
+      const own = await ctx.prisma.user.findUnique({ where: { id: ctx.viewer.userId }, select: { email: true, phone: true, googleSub: true } })
+      if (!own) throw new MarketplaceError(401, { error: 'sign_in_required' })
+      if (own.googleSub) throw new MarketplaceError(409, { error: 'already_linked' })
+      if (!own.phone) throw new MarketplaceError(422, { error: 'phone_missing' })
+      const msg91Verified = await otpVerified(ctx.env, { phone: own.phone, msg91Token: body.msg91Token })
+      const different = own.email.toLowerCase() !== google.account.email
+      const oldEmailHasGoogleReport = different && Boolean(await latestGoogleSeraSession(own.email))
+      const result = await linkGoogleAccount(ctx.prisma, ctx.viewer, {
+        email: google.account.email,
+        emailVerified: google.account.emailVerified,
+        googleSub: google.account.sub,
+        name: google.account.name,
+        msg91Verified,
+        oldEmailHasGoogleReport,
+      })
+      await finishSignIn(ctx, result, 'google')
     },
   },
   {

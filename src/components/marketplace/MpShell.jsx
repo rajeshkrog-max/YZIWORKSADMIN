@@ -7,6 +7,7 @@ import { signOut } from '../../services/marketplaceAuthService'
 import { useMe } from './useMe'
 import Icon from './icons'
 import AccountMenu from './AccountMenu'
+import { isBusinessOnly } from './menuRules'
 
 // The same link treatment as the site's Navbar: a thin orange→blue underline that grows from the centre,
 // and stays on for the current page.
@@ -20,12 +21,13 @@ const LINK = ({ isActive }) =>
   `${UNDERLINE} ${isActive ? 'text-fg font-medium after:scale-x-100' : 'text-fg/70 after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'}`
 
 function useLinks(me) {
+  const workMenus = !isBusinessOnly(me)
   return [
-    ['/jobs', 'Find Work'],
+    ...(workMenus ? [['/jobs', 'Find Work']] : []),
     ['/business', 'For Businesses'],
     ['/meet-sera', 'Meet Ai Sera'],
     ['/about', 'About Us'],
-    ...(me ? [['/my-work', 'My Work']] : []),
+    ...(me && workMenus ? [['/my-work', 'My Work']] : []),
     ...(me?.roles?.hr ? [['/hr/jobs', 'HR workspace']] : []),
   ]
 }

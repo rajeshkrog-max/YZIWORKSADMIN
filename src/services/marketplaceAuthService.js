@@ -41,6 +41,11 @@ export function signInWithGoogleToken(accessToken, extra = {}) {
   return mpFetch('/api/marketplace/auth/google', { method: 'POST', json: { accessToken, ...extra } }).then(finish)
 }
 
+/** Spec 0013: add a Google account to the signed in account. Needs a fresh WhatsApp code for the account's own number. */
+export function linkGoogle(accessToken, { msg91Token, mockEmail } = {}) {
+  return mpFetch('/api/marketplace/me/google', { method: 'POST', json: { accessToken, msg91Token, ...(mockEmail ? { mockEmail, mockName: mockEmail.split('@')[0] } : {}) } }).then(finish)
+}
+
 export const getDemoStatus = () => mpFetch('/api/marketplace/auth/demo')
 export function signInWithDemoEmail(email) {
   return mpFetch('/api/marketplace/auth/demo', { method: 'POST', json: { email } }).then(finish)

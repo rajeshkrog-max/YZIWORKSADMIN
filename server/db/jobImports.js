@@ -84,7 +84,8 @@ async function createTags(tx, viewer, kind, wanted, bySlug) {
       made.set(key, { id: existing.id, label: existing.label })
       continue
     }
-    const tag = await tx.tag.create({ data: { kind, slug, label, active: true } })
+    // A skill HR brings in by file is approved at once (spec 0013 AC-8).
+    const tag = await tx.tag.create({ data: { kind, slug, label, active: true, ...(kind === 'skill' ? { approvedAt: new Date() } : {}) } })
     bySlug.set(slug, { id: tag.id, active: true, label })
     await logCreate(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: tag.id, reason: 'job_import' })
     made.set(key, { id: tag.id, label })

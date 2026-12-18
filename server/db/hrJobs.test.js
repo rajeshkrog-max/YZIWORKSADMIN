@@ -96,16 +96,13 @@ test('AC-1: an HR grant gives HR rights only, never admin; owners change and rev
   assert.deepEqual(await httpError(listActivity(t.prisma, b.hrV, {})), { status: 403, body: { error: 'forbidden' } })
   // HR cannot grant.
   assert.deepEqual((await httpError(grantRole(t.prisma, b.hrV, { email: b.candidate.email, role: 'hr' }))).status, 403)
-  // A typed email account cannot be given a role.
+  // Spec 0013 AC-12: a typed email account takes the grant but has no rights until Google proves the email.
   const typed = await person(uniq('typed'), { verified: false })
-  assert.deepEqual(await httpError(grantRole(t.prisma, b.ownerV, { email: typed.email, role: 'hr' })), {
-    status: 422,
-    body: { error: 'email_not_verified' },
-  })
-  assert.deepEqual(await httpError(grantRole(t.prisma, b.ownerV, { email: 'nobody@hr.test', role: 'hr' })), {
-    status: 404,
-    body: { error: 'no_account' },
-  })
+  await grantRole(t.prisma, b.ownerV, { email: typed.email, role: 'hr' })
+  assert.equal((await viewerOf(typed.id)).isHr, false)
+  assert.equal((await viewerOf(typed.id)).canManageJobs, false)
+  // An unknown user id is still a 404.
+  assert.equal((await httpError(grantRole(t.prisma, b.ownerV, { userId: '00000000-0000-7000-8000-000000000000', role: 'hr' }))).status, 404)
   // Change a role: HR → admin → revoked, one active grant each time.
   const x = await person(uniq('switch'))
   await grantRole(t.prisma, b.ownerV, { email: x.email, role: 'hr' })
@@ -118,6 +115,40 @@ test('AC-1: an HR grant gives HR rights only, never admin; owners change and rev
   // An owner signed in by WhatsApp cannot grant.
   const ownerByPhone = await viewerOf(b.owner.id, 'phone')
   assert.equal((await httpError(grantRole(t.prisma, ownerByPhone, { email: x.email, role: 'hr' }))).status, 403)
+})
+
+test('spec 0013 AC-12: a role can be given to an email with no account; it works after that email signs in with Google', async () => {
+  const b = await base()
+  const email = uniq('invitee')
+  const grant = await grantRole(t.prisma, b.ownerV, { email, role: 'hr' })
+  assert.ok(grant.id)
+  // The waiting account exists, has no Google sub and no proven email, so no rights yet.
+  const waiting = await t.prisma.user.findUnique({ where: { email } })
+  assert.equal(waiting.googleSub, null)
+  assert.equal(waiting.emailVerifiedAt, null)
+  const before = await viewerOf(waiting.id)
+  assert.equal(before.isHr, false)
+  assert.equal(before.canManageJobs, false)
+  const listed = (await listAdmins(t.prisma, b.ownerV)).find((g) => g.userId === waiting.id)
+  assert.equal(listed.role, 'hr')
+  assert.equal(listed.emailVerified, false)
+  // A typed email sign in opens the account (AC-13 is relaxed: the owner asked for it) but gives no rights.
+  const typed = await signInWithTypedEmail(t.prisma, { email, name: 'Raksha', phone: nextPhone(), msg91Verified: true })
+  assert.equal(typed.user.id, waiting.id)
+  assert.equal((await viewerOf(waiting.id, 'phone')).canManageJobs, false)
+  // First Google sign in for that exact email: the phone on file must be confirmed or removed, then HR works at once.
+  const claim = await signInWithGoogle(t.prisma, { email, emailVerified: true, googleSub: `g-${email}`, name: 'Raksha', phoneOnFile: { remove: true } })
+  assert.equal(claim.user.id, waiting.id)
+  const after = await viewerOf(waiting.id)
+  assert.equal(after.isHr, true)
+  assert.equal(after.canManageJobs, true)
+  assert.equal((await listAdmins(t.prisma, b.ownerV)).find((g) => g.userId === waiting.id).emailVerified, true)
+  // Removing it works as for any role, and only owners can invite.
+  await revokeAdmin(t.prisma, b.ownerV, { userId: waiting.id }, { ownerEmails })
+  assert.equal((await viewerOf(waiting.id)).canManageJobs, false)
+  assert.equal((await httpError(grantRole(t.prisma, b.hrV, { email: uniq('other'), role: 'hr' }))).status, 403)
+  // A mistyped email is rejected before anything is created.
+  assert.equal((await httpError(grantRole(t.prisma, b.ownerV, { email: 'not-an-email', role: 'hr' }))).status, 422)
 })
 
 // ---------------------------------------------------------------------------------------------

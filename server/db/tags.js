@@ -55,7 +55,7 @@ export async function createTag(prisma, viewer, { kind, slug, label, state, sort
   if (!Number.isInteger(sortOrder)) throw invalid('sort_order')
   try {
     return await inTransaction(prisma, async (tx) => {
-      const tag = await tx.tag.create({ data: { kind, slug, label: cleanLabel, state: textOrNull(state), sortOrder } })
+      const tag = await tx.tag.create({ data: { kind, slug, label: cleanLabel, state: textOrNull(state), sortOrder, ...(kind === 'skill' ? { approvedAt: new Date() } : {}) } })
       await logCreate(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: tag.id })
       return tagOut(tag)
     })
@@ -117,7 +117,10 @@ export async function tagsFromNames(tx, viewer, kind, names, reason = 'intake') 
       out.push(found)
       continue
     }
-    const tag = await tx.tag.create({ data: { kind, slug: tagSlug(label) || `${kind}_${randomBytes(4).toString('hex')}`, label, active: true } })
+    // Spec 0013 AC-8: a skill typed by HR or an admin is approved at once; one typed by a job seeker waits
+    // (offered only to them) until it is on a public job or approved.
+    const approvedAt = kind === 'skill' && viewer?.canManageJobs ? new Date() : null
+    const tag = await tx.tag.create({ data: { kind, slug: tagSlug(label) || `${kind}_${randomBytes(4).toString('hex')}`, label, active: true, approvedAt } })
     await logCreate(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: tag.id, reason })
     byKey.set(nameKey(label), tag)
     out.push(tag)

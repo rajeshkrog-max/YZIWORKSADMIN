@@ -10,9 +10,9 @@ import { errorMessage } from '../services/marketplaceApi'
 function teamError(r) {
   switch (r.data?.error) {
     case 'no_account':
-      return 'No account has that email. Ask them to sign in once with Google first.'
-    case 'email_not_verified':
-      return 'That account has never signed in with Google, so its email is not proven. Ask them to sign in with Google once.'
+      return 'That account has been closed, so it cannot be given a role.'
+    case 'invalid':
+      return 'That does not look like a valid email address. Check the spelling.'
     case 'conflict':
       return 'They already have that role.'
     case 'owner_cannot_be_revoked':
@@ -55,7 +55,7 @@ function Team() {
 
   return (
     <>
-      <PageHeader title="Team" subtitle="HR can import, edit and switch jobs and see who applied. Admin can do everything. The person must have signed in once with Google." />
+      <PageHeader title="Team" subtitle="HR can import, edit and switch jobs and see who applied. Admin can do everything. You can add someone before they sign in. The role starts working the first time they sign in with Google using that exact email." />
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <section>
           <h2 className="mb-3 text-sm font-medium text-fg/60">People with a role</h2>
@@ -71,6 +71,7 @@ function Team() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{g.name || g.email}</span>
                       <Badge tone={g.role === 'hr' ? 'info' : 'brand'}>{g.role === 'hr' ? 'HR' : 'Admin'}</Badge>
+                      {!g.emailVerified && <Badge tone="warn">Waiting for first Google sign in</Badge>}
                     </div>
                     <div className="mt-0.5 truncate text-sm text-fg/55">{g.email} · since {formatDate(g.grantedAt)}</div>
                   </div>
@@ -85,7 +86,7 @@ function Team() {
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yzi-orange/20 to-yzi-pink/15 text-accent-orange-fg"><Icon name="users" className="h-5 w-5" /></span>
             <div>
               <h2 className="text-base font-semibold">Give someone a role</h2>
-              <p className="text-xs text-fg/50">They must have signed in with Google once.</p>
+              <p className="text-xs text-fg/50">Works from their first Google sign in. Check the spelling: the role goes to whoever owns that email.</p>
             </div>
           </div>
           <Field label="Email" htmlFor="team-email">

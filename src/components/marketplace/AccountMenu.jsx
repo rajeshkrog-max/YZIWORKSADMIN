@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './icons'
 import { PersonAvatar } from './ui'
+import { isBusinessOnly } from './menuRules'
 
 /**
  * The signed in person's menu (spec 0008 AC-1): who they are, My Work, My profile, HR workspace for HR,
@@ -42,9 +43,11 @@ export default function AccountMenu({ me, onSignOut }) {
             <p className="truncate text-sm font-medium">{me.name || 'Your account'}</p>
             {me.email && <p className="truncate text-xs text-fg/55">{me.email}</p>}
           </div>
-          <Link role="menuitem" to="/my-work" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
-            <Icon name="briefcase" className="h-4 w-4 text-fg/45" /> My Work
-          </Link>
+          {!isBusinessOnly(me) && (
+            <Link role="menuitem" to="/my-work" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
+              <Icon name="briefcase" className="h-4 w-4 text-fg/45" /> My work
+            </Link>
+          )}
           <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
             <Icon name="users" className="h-4 w-4 text-fg/45" /> My profile
           </Link>

@@ -41,7 +41,8 @@ async function usage(db, userId, kind) {
   const left = Math.max(ASSESSMENT_LIMITS.scored - used, 0)
   // The oldest scored attempt in the window is the first to fall out of it.
   const nextAt = left ? null : new Date(scored[used - ASSESSMENT_LIMITS.scored].createdAt.getTime() + ASSESSMENT_LIMITS.windowDays * DAY).toISOString()
-  return { used, left, max: ASSESSMENT_LIMITS.scored, windowDays: ASSESSMENT_LIMITS.windowDays, nextAt }
+  const returnsAt = used ? new Date(scored[0].createdAt.getTime() + ASSESSMENT_LIMITS.windowDays * DAY).toISOString() : null
+  return { used, left, max: ASSESSMENT_LIMITS.scored, windowDays: ASSESSMENT_LIMITS.windowDays, nextAt, returnsAt }
 }
 
 const out = (row, viewer) => {

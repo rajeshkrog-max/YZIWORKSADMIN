@@ -114,6 +114,8 @@ import { authorizeUpload, storeUpload, UPLOAD_PATH } from './applicationUploads.
 // client are imported on first use, so the database can never stop Sera from starting.
 import { createMarketplaceDb } from './db/client.js'
 import { MARKETPLACE_PREFIX, createMarketplaceHandler } from './marketplace.js'
+import { checkTypedEmail } from './marketplace/emailCheck.js'
+import { EMAIL_DOMAIN_MESSAGE } from '../netlify/lib/marketplace/emailDomain.js'
 
 const PORT = Number(process.env.SERA_PORT || process.env.PORT || 4005)
 
@@ -754,8 +756,9 @@ const server = http.createServer(async (req, res) => {
       // This email already has an interview (started, finished, or waiting for its restart): open THAT one,
       // so a refresh, a lost tab or a second device shows the report or the restart instead of a dead end.
       const email = verified.identity.email
+      let reservation = null
       if (!isAdminEmail(email)) {
-        const reservation = await store.getReservation(email)
+        reservation = await store.getReservation(email)
         const existing = reservation?.sessionId ? await store.getSession(reservation.sessionId) : null
         if (existing && existing.email?.toLowerCase() === email.toLowerCase()) {
           // A typed email proves nothing, so it reopens an interview only from the number that took it.
@@ -793,6 +796,12 @@ const server = http.createServer(async (req, res) => {
           session.payment = credit
           session.status = 'reserved'
         }
+      }
+      // Spec 0013 AC-3: a typed email must be able to receive mail. Skipped when the email already has a
+      // reservation or a payment, so nobody loses an interview they paid for; a lookup fault lets it through.
+      if (typed && !reservation && !session.payment) {
+        const check = await checkTypedEmail(process.env, email)
+        if (!check.ok) return sendJson(res, 200, { ok: false, error: EMAIL_DOMAIN_MESSAGE[check.reason] })
       }
       await store.saveSession(session)
 

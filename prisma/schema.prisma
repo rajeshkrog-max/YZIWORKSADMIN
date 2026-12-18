@@ -354,6 +354,9 @@ model Tag {
   state     String?
   active    Boolean  @default(true)
   sortOrder Int      @default(0) @map("sort_order")
+  // Spec 0013: a skill is offered to everyone in the pickers once approved. A skill a job seeker types stays
+  // private to them until it is on a public job or approved. Null for the other kinds.
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -9,6 +9,7 @@ import { listJobs } from '../services/jobsService'
 import { errorMessage } from '../services/marketplaceApi'
 import { listPublicTags } from '../services/profileService'
 import { filtersToQuery, hasFilters } from '../../netlify/lib/marketplace/jobFilters.js'
+import TagSearch from '../components/marketplace/TagSearch'
 
 const MASK = '********'
 
@@ -115,6 +116,7 @@ const PAY_UNITS = [
   ['year', 'a year'],
 ]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
+const SMALL_TEXT = `${INPUT.replace('w-full', 'w-36')} py-2`
 
 /** The filters as the page holds them, read from the address (spec 0008 AC-3). */
 function fromParams(params) {
@@ -143,11 +145,12 @@ export default function Jobs() {
   const [attempt, setAttempt] = useState(0)
   const [q, setQ] = useState(filters.q)
   const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
+  const [picked, setPicked] = useState({})
 
   useEffect(() => {
     document.title = 'Find Work · YZI Works'
     // Spec 0010 AC-4: the city and skill filters list only what has public jobs.
-    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { scope: k === 'engagement_type' ? '' : 'jobs' }))).then(([e, c, s]) =>
+    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { scope: k === 'engagement_type' ? '' : 'jobs', limit: 100 }))).then(([e, c, s]) =>
       setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
     )
   }, [])
@@ -220,7 +223,12 @@ export default function Jobs() {
     setQ('')
     setParams(filters.forMe ? 'for=me' : '', { replace: true })
   }
-  const skillLabel = (slug) => tags.skill.find((t) => t.slug === slug)?.label ?? slug
+  // A name picked from the search is remembered; one that came in a shared link is in the loaded lists.
+  const labelOf = (kind, slug) => picked[`${kind}:${slug}`] ?? tags[kind].find((t) => t.slug === slug)?.label ?? slug
+  const pickTag = (kind, tag, patch) => {
+    setPicked((p) => ({ ...p, [`${kind}:${tag.slug}`]: tag.label }))
+    update(patch)
+  }
 
   return (
     <MpShell>
@@ -269,24 +277,26 @@ export default function Jobs() {
               <option value="">Any kind of work</option>
               {tags.engagement_type.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
             </select>
-            <select aria-label="City" className={SMALL_SELECT} value={filters.city} onChange={(e) => update({ city: e.target.value })}>
-              <option value="">Any city</option>
-              {tags.city.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
-            </select>
+            {filters.city ? (
+              <Chip on onClick={() => update({ city: '' })}>
+                {labelOf('city', filters.city)} <Icon name="x" className="h-3.5 w-3.5" />
+              </Chip>
+            ) : (
+              <TagSearch kind="city" label="City" placeholder="Type a city" className={SMALL_TEXT} onPick={(t) => pickTag('city', t, { city: t.slug })} />
+            )}
             <select aria-label="Work mode" className={SMALL_SELECT} value={filters.mode} onChange={(e) => update({ mode: e.target.value })}>
               <option value="">Any work mode</option>
               {WORK_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <select
-              aria-label="Add a skill"
-              className={SMALL_SELECT}
-              value=""
+            <TagSearch
+              kind="skill"
+              label="Add a skill"
+              placeholder={filters.skills.length >= 5 ? 'Up to 5 skills' : 'Type a skill'}
+              className={SMALL_TEXT}
               disabled={filters.skills.length >= 5}
-              onChange={(e) => e.target.value && update({ skills: [...filters.skills, e.target.value] })}
-            >
-              <option value="">{filters.skills.length >= 5 ? 'Up to 5 skills' : 'Add a skill'}</option>
-              {tags.skill.filter((t) => !filters.skills.includes(t.slug)).map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
-            </select>
+              taken={filters.skills}
+              onPick={(t) => pickTag('skill', t, { skills: [...filters.skills, t.slug] })}
+            />
             <PayFilter key={`${filters.pay}|${filters.unit}`} pay={filters.pay} unit={filters.unit} onChange={(pay, unit) => update({ pay, unit })} />
             {filtering && (
               <button type="button" onClick={clear} className="ml-1 text-sm text-fg/55 underline-offset-4 hover:text-fg hover:underline">
@@ -298,7 +308,7 @@ export default function Jobs() {
             <div className="mt-3 flex flex-wrap gap-2">
               {filters.skills.map((s) => (
                 <Chip key={s} on onClick={() => update({ skills: filters.skills.filter((x) => x !== s) })}>
-                  {skillLabel(s)} <Icon name="x" className="h-3.5 w-3.5" />
+                  {labelOf('skill', s)} <Icon name="x" className="h-3.5 w-3.5" />
                 </Chip>
               ))}
             </div>

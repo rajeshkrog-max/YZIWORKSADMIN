@@ -16,7 +16,7 @@ export function setMyConsent(purpose, granted) {
 }
 
 /** kind: 'engagement_type' | 'city' | 'skill'. scope 'jobs': only tags on public jobs (Find Work's filters, spec 0010). */
-export function listPublicTags(kind, { q = '', limit = 100, scope = '' } = {}) {
+export function listPublicTags(kind, { q = '', limit = 500, scope = '' } = {}) {
   const p = new URLSearchParams({ kind, limit: String(limit) })
   if (q) p.set('q', q)
   if (scope) p.set('scope', scope)

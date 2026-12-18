@@ -9,7 +9,7 @@ const out = (t) => ({ id: t.id, slug: t.slug, label: t.label, ...(t.kind === 'ci
 export async function listPublicTags(prisma, viewer, { kind, q, limit, scope } = {}) {
   if (!KINDS.includes(kind)) return null
   const onlyJobs = scope === 'jobs'
-  const take = Math.min(Math.max(Number(limit) || 50, 1), kind === 'city' ? 500 : 100) // the seeded city list is about 220
+  const take = Math.min(Math.max(Number(limit) || 50, 1), kind === 'engagement_type' ? 100 : 500) // the seeded city list is about 220; the starter skill list about 125
   const prefix = String(q ?? '').trim().toLowerCase().slice(0, 40)
   const where = { kind, active: true, ...(prefix ? { label: { startsWith: prefix, mode: 'insensitive' } } : {}) }
   if (kind === 'city' && onlyJobs) {
@@ -28,7 +28,10 @@ export async function listPublicTags(prisma, viewer, { kind, q, limit, scope } =
     const own = await prisma.profileTag.findMany({ where: { profile: { userId: viewer.userId } }, select: { tagId: true } })
     for (const t of own) ids.add(t.tagId)
   }
-  if (!ids.size) return []
-  const rows = await prisma.tag.findMany({ where: { ...where, id: { in: [...ids] } }, orderBy: { label: 'asc' }, take })
+  // Spec 0013 AC-7: approved skills (the starter list and anything an admin or HR added) are offered to
+  // everyone, except in Find Work's filters (AC-9), which stay on skills that are on public jobs.
+  const offered = [...(ids.size ? [{ id: { in: [...ids] } }] : []), ...(onlyJobs ? [] : [{ approvedAt: { not: null } }])]
+  if (!offered.length) return []
+  const rows = await prisma.tag.findMany({ where: { ...where, OR: offered }, orderBy: { label: 'asc' }, take })
   return rows.map(out)
 }

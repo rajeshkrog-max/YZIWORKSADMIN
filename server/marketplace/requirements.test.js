@@ -15,7 +15,7 @@ after(() => app.close())
 
 async function approvedBusiness(email, name) {
   const person = await app.signIn(email, name)
-  const made = await person.post('/me/business', { name: `${name} Pvt` })
+  const made = await person.post('/me/business', { name: `${name} Pvt`, contactPhone: '9876543210', msg91Token: 'mock-otp' })
   const id = made.body.business.id
   await owner.post(`/hr/employer-requests/${id}/status`, { version: made.body.business.version, to: 'approved' })
   return { person, id }
@@ -79,7 +79,7 @@ test('HR accepts one as a draft and rejects another with a reason the business s
 
 test('pending businesses, candidates and guests cannot send one; HR can read the business name', async () => {
   const pending = await app.signIn('p@req.test', 'Pending')
-  await pending.post('/me/business', { name: 'Pending Co' })
+  await pending.post('/me/business', { name: 'Pending Co', contactPhone: '9876543210', msg91Token: 'mock-otp' })
   assert.equal((await pending.post('/me/requirements', need())).status, 403)
   const cand = await app.candidate('cand@req.test')
   assert.equal((await cand.post('/me/requirements', need())).status, 403)

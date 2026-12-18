@@ -359,15 +359,20 @@ function EarlyBuildersForm({ isOpen, onClose }) {
     <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 overflow-hidden">
       <div className="relative w-full max-w-5xl bg-yzi-card rounded-3xl overflow-hidden border border-fg/10 shadow-2xl mt-14 mb-4 sm:mt-16 sm:mb-6 max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
 
-        <button
-          onClick={() => {
-            resetForm()
-            onClose()
-          }}
-          className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 light:bg-black/40 light:hover:bg-black/55 flex items-center justify-center text-white"
-        >
-          ✕
-        </button>
+        {/* Stays in view while the popup scrolls. The empty height keeps the layout as it was. */}
+        <div className="sticky top-0 z-20 flex h-0 items-start justify-end">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              resetForm()
+              onClose()
+            }}
+            className="mt-4 mr-4 shrink-0 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 light:bg-black/40 light:hover:bg-black/55 backdrop-blur-sm flex items-center justify-center text-white"
+          >
+            ✕
+          </button>
+        </div>
 
         {/* Mobile image banner */}
         <div

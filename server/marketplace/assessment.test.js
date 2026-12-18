@@ -66,6 +66,8 @@ test('three scored tries in 30 days, then no more', async () => {
   const fourth = await take(ravi)
   assert.deepEqual([fourth.status, fourth.body.error], [429, 'attempt_limit'])
   assert.ok(fourth.body.nextAt > new Date().toISOString())
+  const { usage } = (await ravi.get('/me/assessment')).body
+  assert.equal(usage.returnsAt, usage.nextAt) // the oldest try is the next one back
   assert.equal(calls.length, 0)
 })
 

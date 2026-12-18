@@ -7,6 +7,7 @@ import EarlyPartnersForm from './EarlyPartnersForm'
 import ThemeToggle from '../theme/ThemeToggle'
 import { useMe } from './marketplace/useMe'
 import AccountMenu from './marketplace/AccountMenu'
+import { isBusinessOnly } from './marketplace/menuRules'
 import { signOut } from '../services/marketplaceAuthService'
 
 // Desktop nav links: on hover/focus a thin orange→blue underline grows from the
@@ -32,6 +33,7 @@ function Navbar() {
   const [isPartnersOpen, setIsPartnersOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { me } = useMe()
+  const workMenus = !isBusinessOnly(me)
 
   return (
     <>
@@ -48,13 +50,13 @@ function Navbar() {
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
             {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
-            <NavLink to="/jobs" className={navLink}>Find Work</NavLink>
+            {workMenus && <NavLink to="/jobs" className={navLink}>Find Work</NavLink>}
             <NavLink to="/business" className={navLink}>For Businesses</NavLink>
             <NavLink to="/meet-sera" className={navLink}>
               Meet Ai Sera
             </NavLink>
             <NavLink to="/about" className={navLink}>About Us</NavLink>
-            {me && (
+            {me && workMenus && (
               <NavLink to="/my-work" className={navLink}>My Work</NavLink>
             )}
             {me?.roles?.hr && (
@@ -70,12 +72,15 @@ function Navbar() {
           ) : (
             <Link to="/signin" className={`${NAV_LINK_CLASS} ${IDLE} text-sm text-fg/80`}>Sign in</Link>
           )}
-          <button 
-            onClick={() => setIsChoiceOpen(true)}
-            className="px-5 py-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium hover:scale-105 transition-transform"
-          >
-            Apply Now
-          </button>
+          {/* The program forms are for people who have not joined yet; About Us still has them for everyone. */}
+          {!me && (
+            <button
+              onClick={() => setIsChoiceOpen(true)}
+              className="px-5 py-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium hover:scale-105 transition-transform"
+            >
+              Apply Now
+            </button>
+          )}
           </div>
 
           {/* Mobile: theme toggle, the account menu when signed in, and the hamburger */}
@@ -105,13 +110,15 @@ function Navbar() {
           <div className="md:hidden bg-pure/95 border-t border-fg/10 px-5 py-6 space-y-4">
             {/* Same items and order as the desktop row (spec 0008 AC-1); My profile and Sign out live in the
                 account menu beside the hamburger. */}
-            <NavLink
-              to="/jobs"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={mobileLink}
-            >
-              Find Work
-            </NavLink>
+            {workMenus && (
+              <NavLink
+                to="/jobs"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={mobileLink}
+              >
+                Find Work
+              </NavLink>
+            )}
             <NavLink
               to="/business"
               onClick={() => setIsMobileMenuOpen(false)}
@@ -133,7 +140,7 @@ function Navbar() {
             >
               About Us
             </NavLink>
-            {me && <NavLink to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>My Work</NavLink>}
+            {me && workMenus && <NavLink to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>My Work</NavLink>}
             {me?.roles?.hr && (
               <NavLink to="/hr/jobs" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>HR workspace</NavLink>
             )}
@@ -142,15 +149,17 @@ function Navbar() {
               <span className="text-fg/90">Theme</span>
               <ThemeToggle variant="inline" />
             </div>
-            <button 
-              onClick={() => {
-                setIsMobileMenuOpen(false)
-                setIsChoiceOpen(true)
-              }}
-              className="w-full mt-2 py-3 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium"
-            >
-              Join Now
-            </button>
+            {!me && (
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false)
+                  setIsChoiceOpen(true)
+                }}
+                className="w-full mt-2 py-3 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium"
+              >
+                Join Now
+              </button>
+            )}
           </div>
         )}
       </nav>

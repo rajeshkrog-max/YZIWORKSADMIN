@@ -15,7 +15,7 @@ before(async () => {
   await owner.post('/hr/team', { email: 'hr@ful.test', role: 'hr' })
   type = await app.prisma.tag.findFirst({ where: { kind: 'engagement_type', active: true }, orderBy: { slug: 'asc' } })
   biz = await app.signIn('biz@ful.test', 'Biz')
-  const made = await biz.post('/me/business', { name: 'Fulfil Co' })
+  const made = await biz.post('/me/business', { name: 'Fulfil Co', contactPhone: '9876543210', msg91Token: 'mock-otp' })
   await owner.post(`/hr/employer-requests/${made.body.business.id}/status`, { version: made.body.business.version, to: 'approved' })
 })
 after(() => app.close())

@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSeraInterview } from '../hooks/useSeraInterview'
 import HeroSlider from '../components/HeroSlider'
+import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import SeraNetworkBackground from '../components/sera/SeraNetworkBackground'
 import SeraLanding from '../components/sera/SeraLanding'
@@ -188,7 +189,8 @@ function MeetSera() {
   if (view.screen === 'hero') {
     return (
       <div className="min-h-screen bg-surface text-fg">
-        {topControls}
+        {/* The landing has the site menu; the sign in and interview screens keep their own frame (spec 0008 AC-1). */}
+        <Navbar />
         <main>
           <HeroSlider
             darkSlides={SERA_DARK_SLIDES}

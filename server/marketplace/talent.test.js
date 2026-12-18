@@ -14,7 +14,7 @@ before(async () => {
   owner = await app.signIn('owner@app.test', 'Owner')
   type = await app.prisma.tag.findFirst({ where: { kind: 'engagement_type', active: true }, orderBy: { slug: 'asc' } })
   biz = await app.signIn('biz@talent.test', 'Biz')
-  const made = await biz.post('/me/business', { name: 'Talent Seekers' })
+  const made = await biz.post('/me/business', { name: 'Talent Seekers', contactPhone: '9876543210', msg91Token: 'mock-otp' })
   await owner.post(`/hr/employer-requests/${made.body.business.id}/status`, { version: made.body.business.version, to: 'approved' })
   reqRef = (await biz.post('/me/requirements', { title: 'Helper', description: 'Help in the shop.', workMode: 'remote', engagementTypeTagId: type.id })).body.requirement
 })
@@ -63,7 +63,7 @@ test('only approved businesses browse; candidates, pending businesses and guests
   const cand = await app.candidate('c@talent.test', 'Cee', { share: true })
   assert.equal((await cand.get('/me/talent')).status, 403)
   const pending = await app.signIn('pend@talent.test')
-  await pending.post('/me/business', { name: 'Pending Talent Co' })
+  await pending.post('/me/business', { name: 'Pending Talent Co', contactPhone: '9876543210', msg91Token: 'mock-otp' })
   assert.equal((await pending.get('/me/talent')).status, 403)
   assert.equal((await app.guest('/me/talent')).status, 401)
 })
@@ -82,7 +82,7 @@ test('an intro request creates a shortlisted application for HR, once, only for 
 
   // Another business cannot use this business's requirement.
   const other = await app.signIn('other@talent.test')
-  const made = await other.post('/me/business', { name: 'Other Seekers' })
+  const made = await other.post('/me/business', { name: 'Other Seekers', contactPhone: '9876543210', msg91Token: 'mock-otp' })
   await owner.post(`/hr/employer-requests/${made.body.business.id}/status`, { version: made.body.business.version, to: 'approved' })
   assert.equal((await other.post('/me/talent/intro', { opportunityId: reqRef.id, candidateProfileId: sharer.profileId })).status, 404)
 })

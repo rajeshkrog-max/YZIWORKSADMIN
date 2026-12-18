@@ -108,7 +108,8 @@ export default function Assessment({ kind = 'candidate' }) {
           <form onSubmit={submit} className={`${CARD} space-y-6 p-5 sm:p-6`} noValidate>
             <Notice tone="info">
               Your answers are read by AI (OpenAI) to give you a score. Do not type phone numbers, ID numbers or anything private.
-              You have {data.usage.left} of {data.usage.max} tries every {data.usage.windowDays} days.
+              You have {data.usage.max} tries every {data.usage.windowDays} days. {data.usage.left} {data.usage.left === 1 ? 'is' : 'are'} remaining.
+              {data.usage.returnsAt ? ` You get one back on ${formatDate(data.usage.returnsAt)}.` : ''}
             </Notice>
             {data.questions.map((q, i) => (
               <Field key={q} label={`${i + 1}. ${q}`} htmlFor={`answer-${i}`} hint={`${answers[i]?.length ?? 0} / ${ANSWER_MAX}`}>

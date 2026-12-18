@@ -12,6 +12,7 @@ import { actorOf, logChanges, logCreate } from './activity.js'
 import {
   confirmPhone,
   conflict,
+  conflictNamed,
   emailNotVerified,
   forbidden,
   googleSignInRequired,
@@ -190,6 +191,51 @@ export async function signInWithTypedEmail(prisma, { email, name, phone, msg91Ve
       if (byEmail.emailVerifiedAt) throw googleSignInRequired()
       if (byPhone) throw conflict()
       return updateOnSignIn(tx, byEmail, { ...data, phone: cleanPhone })
+    }),
+  )
+}
+
+/**
+ * Spec 0013 AC-10, AC-11: a signed in person with no Google account links one. The caller has checked the
+ * Google token (`verifyGoogleAccount`) and a fresh WhatsApp code for the account's own number
+ * (`msg91Verified`); `oldEmailHasGoogleReport` says a Sera report made with Google sits on the current email.
+ * The Google email becomes the account email and the account is verified; every older session is signed out
+ * (`sessionsRevokedAt`). Refused with nothing changed when the Google account or its email belongs to another
+ * account (409 google_in_use), a Google made Sera report sits on the old email (409 sera_report_on_old_email),
+ * the account already has Google (409 already_linked) or it holds a role and the emails differ (409
+ * role_needs_same_email: a role invited by email must never move to another address).
+ * → { user, revokedAt }
+ */
+export async function linkGoogleAccount(prisma, viewer, { email, emailVerified, googleSub, name, msg91Verified, oldEmailHasGoogleReport = false } = {}) {
+  if (!viewer?.userId) throw forbidden()
+  requireOtp(msg91Verified)
+  if (emailVerified !== true) throw emailNotVerified()
+  const cleanEmail = normaliseEmail(email)
+  const sub = textOrNull(googleSub)
+  if (!sub) throw invalid('google_sub')
+  const cleanName = textOrNull(name)
+  return rethrowConflict(() =>
+    inTransaction(prisma, async (tx) => {
+      await lockUsers(tx, { id: viewer.userId, email: cleanEmail, googleSub: sub })
+      const before = await tx.user.findUnique({ where: { id: viewer.userId } })
+      if (!before || before.erasedAt || before.erasureRequestedAt) throw notFound()
+      if (before.googleSub) throw conflictNamed('already_linked')
+      const bySub = await tx.user.findUnique({ where: { googleSub: sub }, select: { id: true } })
+      const byEmail = await tx.user.findUnique({ where: { email: cleanEmail }, select: { id: true } })
+      if (bySub || (byEmail && byEmail.id !== before.id)) throw conflictNamed('google_in_use')
+      const sameEmail = before.email.toLowerCase() === cleanEmail
+      if (!sameEmail) {
+        if (oldEmailHasGoogleReport) throw conflictNamed('sera_report_on_old_email')
+        if (await tx.adminGrant.findFirst({ where: { userId: before.id, revokedAt: null }, select: { id: true } })) {
+          throw conflictNamed('role_needs_same_email')
+        }
+      }
+      const now = new Date()
+      const data = { email: cleanEmail, googleSub: sub, emailVerifiedAt: now, sessionsRevokedAt: now, lastSignInAt: now }
+      if (cleanName && !before.name) data.name = cleanName
+      const after = await tx.user.update({ where: { id: before.id }, data })
+      await logChanges(tx, { actor: actorOf(viewer), entityType: 'user', entityId: before.id, before, after, reason: 'google_linked' })
+      return { user: after, revokedAt: now.getTime() }
     }),
   )
 }

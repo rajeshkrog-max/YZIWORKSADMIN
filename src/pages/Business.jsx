@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
+import PhoneVerify from '../components/marketplace/PhoneVerify'
 import EngagementsCard from '../components/marketplace/EngagementsCard'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, EmptyState, Field, INPUT, Notice, PageHeader, Spinner } from '../components/marketplace/ui'
 import { formatDate } from '../components/marketplace/format'
@@ -20,8 +21,18 @@ const STATUS = {
   rejected: ['muted', 'Not taken'],
 }
 
+const digitsOf = (v) => String(v ?? '').replace(/\D/g, '').slice(-10)
+
+/** Words for a refused business phone (spec 0013 AC-4, AC-5). */
+function phoneProblem(r) {
+  if (r.data?.error === 'phone_not_verified') return 'Please confirm this number: press "Send code" and enter the code we send on WhatsApp.'
+  if (r.data?.error === 'invalid' && r.data.field === 'contactPhone') return 'Please enter a valid 10 digit Indian mobile number.'
+  return null
+}
+
 function SignUpForm({ onDone }) {
-  const [form, setForm] = useState({ name: '', contactName: '', contactPhone: '', website: '' })
+  const [form, setForm] = useState({ name: '', contactName: '', website: '' })
+  const [phone, setPhone] = useState({ number: '', token: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -29,9 +40,10 @@ function SignUpForm({ onDone }) {
     e.preventDefault()
     setError('')
     setBusy(true)
-    const r = await signUpBusiness(form)
+    const r = await signUpBusiness({ ...form, contactPhone: digitsOf(phone.number), msg91Token: phone.token })
     setBusy(false)
     if (!r.ok) {
+      if (phoneProblem(r)) return setError(phoneProblem(r))
       if (r.data?.error === 'invalid') return setError(r.data.field === 'name' ? 'Please enter your business name.' : 'Please check the details and try again.')
       return setError(errorMessage(r))
     }
@@ -41,11 +53,11 @@ function SignUpForm({ onDone }) {
     <form onSubmit={submit} className={`${CARD} mt-8 max-w-xl space-y-5 p-5 sm:p-6`} noValidate>
       <Field label="Business name" htmlFor="b-name"><input id="b-name" className={INPUT} value={form.name} onChange={set('name')} maxLength={120} required /></Field>
       <Field label="Your name" htmlFor="b-contact" optional><input id="b-contact" className={INPUT} value={form.contactName} onChange={set('contactName')} maxLength={80} /></Field>
-      <Field label="Phone" htmlFor="b-phone" optional hint="Only our team sees this."><input id="b-phone" className={INPUT} inputMode="tel" value={form.contactPhone} onChange={set('contactPhone')} maxLength={20} /></Field>
+      <Field label="WhatsApp number" htmlFor="b-phone" hint="Only our team sees this. We send a one time code to confirm it. If it is already the number on your account, no code is needed."><PhoneVerify id="b-phone" value={phone} onChange={setPhone} /></Field>
       <Field label="Website" htmlFor="b-web" optional><input id="b-web" className={INPUT} value={form.website} onChange={set('website')} maxLength={200} placeholder="https://" /></Field>
       <Notice tone="info">Our team checks every business before it can send requirements. This usually takes a working day.</Notice>
       {error && <Notice tone="error">{error}</Notice>}
-      <button type="submit" className={BTN_PRIMARY} disabled={busy || !form.name.trim()}>{busy ? 'Sending…' : 'Add my business'}</button>
+      <button type="submit" className={BTN_PRIMARY} disabled={busy || !form.name.trim() || digitsOf(phone.number).length !== 10}>{busy ? 'Sending…' : 'Add my business'}</button>
     </form>
   )
 }
@@ -93,7 +105,8 @@ function Requirements() {
 }
 
 function Details({ business, onSaved }) {
-  const [form, setForm] = useState({ contactName: business.contactName ?? '', contactPhone: business.contactPhone ?? '', website: business.website ?? '' })
+  const [form, setForm] = useState({ contactName: business.contactName ?? '', website: business.website ?? '' })
+  const [phone, setPhone] = useState({ number: business.contactPhone ?? '', token: null })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -101,9 +114,12 @@ function Details({ business, onSaved }) {
     e.preventDefault()
     setBusy(true)
     setMsg(null)
-    const r = await saveMyBusiness({ version: business.version, data: form })
+    // An unchanged number is sent back exactly as stored, so it needs no new code (spec 0013 AC-5).
+    const changed = digitsOf(phone.number) !== digitsOf(business.contactPhone) || (business.contactPhone ?? '') === ''
+    const data = changed ? { ...form, contactPhone: digitsOf(phone.number), msg91Token: phone.token } : { ...form, contactPhone: business.contactPhone }
+    const r = await saveMyBusiness({ version: business.version, data })
     setBusy(false)
-    if (!r.ok) return setMsg(['error', r.status === 409 ? 'This changed in another tab. Reload and try again.' : errorMessage(r)])
+    if (!r.ok) return setMsg(['error', phoneProblem(r) ?? (r.status === 409 ? 'This changed in another tab. Reload and try again.' : errorMessage(r))])
     onSaved(r.data.business)
     setMsg(['ok', 'Saved.'])
   }
@@ -112,7 +128,7 @@ function Details({ business, onSaved }) {
     <form onSubmit={save} className={`${CARD} space-y-4 p-5 sm:p-6`}>
       <h2 className="text-base font-semibold">Contact details</h2>
       <Field label="Contact name" htmlFor="d-name"><input id="d-name" className={INPUT} value={form.contactName} onChange={set('contactName')} maxLength={80} /></Field>
-      <Field label="Phone" htmlFor="d-phone" hint="Only our team sees this."><input id="d-phone" className={INPUT} inputMode="tel" value={form.contactPhone} onChange={set('contactPhone')} maxLength={20} /></Field>
+      <Field label="WhatsApp number" htmlFor="d-phone" hint="Only our team sees this. Changing it needs a new code."><PhoneVerify id="d-phone" value={phone} onChange={setPhone} /></Field>
       <Field label="Website" htmlFor="d-web"><input id="d-web" className={INPUT} value={form.website} onChange={set('website')} maxLength={200} /></Field>
       {msg && <Notice tone={msg[0]}>{msg[1]}</Notice>}
       <button type="submit" className={BTN_GHOST} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>

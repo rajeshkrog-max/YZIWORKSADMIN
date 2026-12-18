@@ -3,11 +3,35 @@ import { getOwnBusiness, listEmployerRequests, signUpBusiness } from '../db/busi
 import { updateEmployer } from '../db/employers.js'
 import { changeStatus } from '../db/status.js'
 import { sendPush } from '../push.js'
+import { MarketplaceError } from '../db/errors.js'
+import { normaliseIndianPhone } from '../db/users.js'
 import { HOUR, MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
 import { readJson } from './http.js'
+import { otpVerified } from './otp.js'
 
 const reads = limiter(120, MINUTE)
 const signups = limiter(5, HOUR)
+
+const badPhone = () => new MarketplaceError(422, { error: 'invalid', field: 'contactPhone' })
+
+/**
+ * Spec 0013 AC-4 and AC-5: a business phone is an Indian mobile number proven with a WhatsApp code. The
+ * account's own confirmed number needs no new code. → the number as stored, "+91" and 10 digits.
+ */
+async function provenBusinessPhone(ctx, { phone, msg91Token }) {
+  let clean
+  try {
+    clean = normaliseIndianPhone(phone)
+  } catch {
+    throw badPhone()
+  }
+  const own = await ctx.prisma.user.findUnique({ where: { id: ctx.viewer.userId }, select: { phone: true } })
+  if (own?.phone === clean) return clean
+  if (!msg91Token || !(await otpVerified(ctx.env, { phone: clean, msg91Token }))) {
+    throw new MarketplaceError(422, { error: 'phone_not_verified' })
+  }
+  return clean
+}
 
 export const BUSINESS_ROUTES = [
   {
@@ -25,7 +49,13 @@ export const BUSINESS_ROUTES = [
     async handler(ctx) {
       signedIn(ctx)
       signups(ctx.viewer.userId)
-      const business = await signUpBusiness(ctx.prisma, ctx.viewer, await readJson(ctx.req))
+      const { msg91Token, ...input } = await readJson(ctx.req)
+      // signUpBusiness refuses first when the person has no Google proof or already has a business, so those
+      // answers do not cost a code check.
+      if (ctx.viewer.emailVerified && !ctx.viewer.employerIds?.length) {
+        input.contactPhone = await provenBusinessPhone(ctx, { phone: input.contactPhone, msg91Token })
+      }
+      const business = await signUpBusiness(ctx.prisma, ctx.viewer, input)
       void sendPush({ title: 'New business to approve', body: String(business?.name ?? '').slice(0, 80), url: '/hr/employers', tag: 'business' })
       ctx.send(201, { business })
     },
@@ -39,7 +69,16 @@ export const BUSINESS_ROUTES = [
       const body = await readJson(ctx.req)
       const id = ctx.viewer.employerIds?.[0]
       if (!id) return ctx.send(404, { error: 'not_found' })
-      await updateEmployer(ctx.prisma, ctx.viewer, { id, version: body.version, data: body.data ?? {} })
+      const { msg91Token, ...data } = body.data ?? {}
+      // Spec 0013 AC-5: only a changed number needs a code. A blank number cannot replace one.
+      if ('contactPhone' in data) {
+        const current = (await getOwnBusiness(ctx.prisma, ctx.viewer))?.contactPhone ?? ''
+        const sent = String(data.contactPhone ?? '').trim()
+        if (sent !== String(current).trim()) {
+          data.contactPhone = await provenBusinessPhone(ctx, { phone: sent, msg91Token })
+        }
+      }
+      await updateEmployer(ctx.prisma, ctx.viewer, { id, version: body.version, data })
       ctx.send(200, { business: await getOwnBusiness(ctx.prisma, ctx.viewer) })
     },
   },

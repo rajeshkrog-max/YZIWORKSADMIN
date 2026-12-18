@@ -145,6 +145,8 @@ test('AC-8: turning profile consent off withdraws both, blocks saves and applyin
 
 test('AC-6 (tags): public skill lists show only skills on public jobs, plus the person own', async () => {
   const b = await base()
+  // Spec 0013: an approved skill is offered to everyone. This skill stands for one used only on a hidden job, so it is not approved.
+  await t.prisma.tag.update({ where: { id: b.hidden.id }, data: { approvedAt: null } })
   const guest = await listPublicTags(t.prisma, null, { kind: 'skill' })
   assert.deepEqual(guest.map((x) => x.slug), ['billing'])
   const u = await person(uniq('tags'))
@@ -153,6 +155,11 @@ test('AC-6 (tags): public skill lists show only skills on public jobs, plus the 
   await t.prisma.profileTag.create({ data: { profileId: (await t.prisma.candidateProfile.findUnique({ where: { userId: u.id } })).id, tagId: b.hidden.id } })
   const own = await listPublicTags(t.prisma, v, { kind: 'skill' })
   assert.deepEqual(own.map((x) => x.slug).sort(), ['billing', 'secret_skill'])
+  // Approving it (an admin or HR did) offers it to everyone, jobs or not.
+  await t.prisma.tag.update({ where: { id: b.hidden.id }, data: { approvedAt: new Date() } })
+  assert.deepEqual((await listPublicTags(t.prisma, null, { kind: 'skill' })).map((x) => x.slug).sort(), ['billing', 'secret_skill'])
+  assert.deepEqual((await listPublicTags(t.prisma, null, { kind: 'skill', scope: 'jobs' })).map((x) => x.slug), ['billing'])
+  await t.prisma.tag.update({ where: { id: b.hidden.id }, data: { approvedAt: null } })
   assert.ok((await listPublicTags(t.prisma, null, { kind: 'engagement_type' })).length >= 10)
   assert.equal(await listPublicTags(t.prisma, null, { kind: 'industry' }), null)
 })

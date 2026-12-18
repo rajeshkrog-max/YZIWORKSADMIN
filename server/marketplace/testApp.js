@@ -101,6 +101,7 @@ export async function startTestApp({ owner = 'owner@app.test', llmCall = null, s
   return {
     t,
     env,
+    base,
     demoSignIn,
     prisma: t.prisma,
     logs,
