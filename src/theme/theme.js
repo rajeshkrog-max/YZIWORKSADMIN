@@ -4,7 +4,7 @@ const STORAGE_KEY = 'yzi-theme'
 const listeners = new Set()
 
 export function getTheme() {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 }
 
 // Swap every colour in one frame instead of letting each element run its own
@@ -16,20 +16,39 @@ function suppressTransitions() {
   requestAnimationFrame(() => requestAnimationFrame(() => style.remove()))
 }
 
-export function setTheme(theme) {
-  const next = theme === 'light' ? 'light' : 'dark'
+function applyTheme(next) {
   if (next === getTheme()) return
   suppressTransitions()
   const root = document.documentElement
   root.dataset.theme = next
   root.style.colorScheme = next
+  listeners.forEach((fn) => fn())
+}
+
+export function setTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light'
+  if (next === getTheme()) return
   try {
     localStorage.setItem(STORAGE_KEY, next)
   } catch {
     // Storage blocked (private mode etc.): the theme still applies for this page view.
   }
-  listeners.forEach((fn) => fn())
+  applyTheme(next)
 }
+
+function hasSavedTheme() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved === 'light' || saved === 'dark'
+  } catch {
+    return false
+  }
+}
+
+// Until the visitor picks a theme themselves, follow the device as it changes.
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', (event) => {
+  if (!hasSavedTheme()) applyTheme(event.matches ? 'dark' : 'light')
+})
 
 export function subscribe(fn) {
   listeners.add(fn)

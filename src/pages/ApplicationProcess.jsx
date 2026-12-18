@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import Footer from '../components/Footer'
-import ApplyTop from '../assets/Applytop.png'
-import ApplyBottom from '../assets/Applybottom.png'
+import ApplyTop from '../assets/Applytop.webp'
+import ApplyBottom from '../assets/Applybottom.webp'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
 
 function ApplicationProcess() {

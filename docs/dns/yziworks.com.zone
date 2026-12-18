@@ -1,0 +1,43 @@
+; yziworks.com - YZI Works / Sera. Records to recreate at the new DNS host. No cPanel service records on purpose.
+; Addresses are the origin server (BigRock). Checked against public DNS on 2026-12-05; names behind the Cloudflare proxy
+; answer with Cloudflare addresses in public, so their origin value here comes from the server move, not from a lookup.
+; Proxied on that date: @, www, mail, admin, app and the wildcard. Mail for this domain is Microsoft 365.
+; Seen and left out because they look wrong: selector1._domainkey and selector2._domainkey answer CNAME yziworks.com,
+; and there is no DMARC record (the wildcard TXT answers for _dmarc).
+$ORIGIN yziworks.com.
+$TTL 600
+@ IN A 64.247.186.129
+@ IN MX 0 yziworks-com.mail.protection.outlook.com.
+autodiscover IN CNAME autodiscover.outlook.com.
+@ IN TXT "MS=ms42822010"
+@ IN TXT "v=spf1 ip4:64.247.186.129 a mx include:spf.protection.outlook.com ~all"
+mail IN A 64.247.186.129
+; Resend, sends the website form emails (added and verified 2026-12-14, all DNS only). Do not proxy rsend.
+resend._domainkey IN TXT "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDbt5PDDTufFxMNGgztvJdGfyqIa1QrWTKtXVTkxenWY0AUnEejBXvV1HSa/V5tqNh73+ac/myj184bLDdzf3FlCHL/RKB2Uc02wkdRfDlO5+03feHoSTeO/Au+ChuLpvBBC3DLtjqP3lUWTprak9w8qDPC+r3iMlGqKcSdp0c+4QIDAQAB"
+send IN MX 10 feedback-smtp.us-east-1.amazonses.com.
+send IN TXT "v=spf1 include:amazonses.com ~all"
+rsend IN CNAME send.forge.rmta.net.
+www IN CNAME yziworks.com.
+* IN A 64.247.186.129
+* IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+admin IN A 64.247.186.129
+www.admin IN A 64.247.186.129
+admin IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+app IN A 64.247.186.129
+www.app IN A 64.247.186.129
+app IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+eventrics IN A 64.247.186.129
+www.eventrics IN A 64.247.186.129
+eventrics IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+vd-technical IN A 64.247.186.129
+www.vd-technical IN A 64.247.186.129
+vd-technical IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+hypertech IN A 64.247.186.129
+www.hypertech IN A 64.247.186.129
+hypertech IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+apex-cloud-partners IN A 64.247.186.129
+www.apex-cloud-partners IN A 64.247.186.129
+apex-cloud-partners IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+apex-labs IN A 64.247.186.129
+www.apex-labs IN A 64.247.186.129
+apex-labs IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"

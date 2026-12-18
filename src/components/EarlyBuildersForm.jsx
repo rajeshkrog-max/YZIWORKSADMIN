@@ -357,17 +357,22 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 overflow-hidden">
-      <div className="relative w-full max-w-5xl bg-yzi-card rounded-3xl overflow-hidden border border-fg/10 shadow-2xl my-8 max-h-[90vh] overflow-y-auto overscroll-contain">
+      <div className="relative w-full max-w-5xl bg-yzi-card rounded-3xl overflow-hidden border border-fg/10 shadow-2xl mt-14 mb-4 sm:mt-16 sm:mb-6 max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
 
-        <button
-          onClick={() => {
-            resetForm()
-            onClose()
-          }}
-          className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 light:bg-black/40 light:hover:bg-black/55 flex items-center justify-center text-white"
-        >
-          ✕
-        </button>
+        {/* Stays in view while the popup scrolls. The empty height keeps the layout as it was. */}
+        <div className="sticky top-0 z-20 flex h-0 items-start justify-end">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              resetForm()
+              onClose()
+            }}
+            className="mt-4 mr-4 shrink-0 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 light:bg-black/40 light:hover:bg-black/55 backdrop-blur-sm flex items-center justify-center text-white"
+          >
+            ✕
+          </button>
+        </div>
 
         {/* Mobile image banner */}
         <div
@@ -396,14 +401,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     First Name
                   </label>
                   <input
                     name="firstName"
                     value={formData.firstName}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.firstName && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -413,14 +418,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Last Name
                   </label>
                   <input
                     name="lastName"
                     value={formData.lastName}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.lastName && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -432,7 +437,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Age
                   </label>
                   <input
@@ -440,7 +445,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                     name="age"
                     value={formData.age}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.age && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -450,14 +455,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Gender
                   </label>
                   <select
                     name="gender"
                     value={formData.gender}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   >
                     <option value="">Select</option>
                     <option value="Male">Male</option>
@@ -474,14 +479,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Qualification
                 </label>
                 <select
                   name="qualification"
                   value={formData.qualification}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                 >
                   <option value="">Select</option>
                   <option value="10th">10th</option>
@@ -500,27 +505,27 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               {formData.qualification === 'Other' && (
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Please specify your qualification
                   </label>
                   <input
                     name="otherQualification"
                     value={formData.otherQualification}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                 </div>
               )}
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Field / Industry
                 </label>
                 <select
                   name="field"
                   value={formData.field}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                 >
                   <option value="">Select your field</option>
                   {industries.map(item => (
@@ -538,14 +543,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               {formData.field === 'Other' && (
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Please specify your field
                   </label>
                   <input
                     name="otherField"
                     value={formData.otherField}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.otherField && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -556,7 +561,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               )}
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Current Role
                 </label>
                 <input
@@ -564,7 +569,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                   value={formData.role}
                   onChange={handleChange}
                   placeholder="e.g. Student, Freelancer, Intern..."
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                 />
                 {errors.role && (
                   <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -575,7 +580,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Email
                   </label>
                   <input
@@ -583,7 +588,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.email && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -593,7 +598,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                 </div>
 
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Phone (WhatsApp)
                   </label>
                   <input
@@ -603,7 +608,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                     onChange={handleChange}
                     placeholder="10-digit number"
                     maxLength="10"
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.phone && (
                     <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -614,7 +619,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   Tell us about yourself (short)
                 </label>
                 <textarea
@@ -622,7 +627,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                   value={formData.about}
                   onChange={handleChange}
                   rows="3"
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange resize-none"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition resize-none"
                 />
                 {errors.about && (
                   <p className="text-red-400 light:text-red-600 text-xs mt-1">
@@ -632,14 +637,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="text-sm text-yzi-muted mb-1 block">
+                <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                   How did you hear about us?
                 </label>
                 <select
                   name="source"
                   value={formData.source}
                   onChange={handleChange}
-                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                  className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                 >
                   <option value="">Select</option>
                   <option value="Instagram">Instagram</option>
@@ -657,14 +662,14 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
               {formData.source === 'Other' && (
                 <div>
-                  <label className="text-sm text-yzi-muted mb-1 block">
+                  <label className="text-sm font-medium text-fg/75 mb-1.5 block">
                     Please specify
                   </label>
                   <input
                     name="otherSource"
                     value={formData.otherSource}
                     onChange={handleChange}
-                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yzi-orange"
+                    className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                 </div>
               )}
@@ -775,10 +780,10 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                       data erasure at any time by emailing our Data Protection
                       Officer at{' '}
                       <a
-                        href="mailto:admin@youngzoneindia.com"
+                        href="mailto:support@yziworks.com"
                         className="text-fg/80 underline underline-offset-2 hover:text-fg transition-colors"
                       >
-                        admin@youngzoneindia.com
+                        support@yziworks.com
                       </a>{' '}
                       [DPDPA 2023].
                     </p>
@@ -850,7 +855,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               <button
                 type="submit"
                 disabled={isProcessingSubmission || isOtpLaunching}
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white font-semibold hover:scale-[1.02] transition-transform mt-5 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white font-semibold shadow-[0_8px_24px_-8px_rgba(255,0,138,0.55)] hover:brightness-110 active:scale-[0.98] transition mt-5 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isProcessingSubmission
                   ? 'Processing...'
@@ -865,7 +870,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
           </div>
 
           <div
-            className="hidden lg:block relative overflow-hidden"
+            className="hidden lg:block relative overflow-hidden lg:sticky lg:top-0 lg:self-start lg:h-[calc(100dvh-6rem)]"
             style={{
               backgroundImage: `url(${photo})`,
               backgroundSize: 'cover',

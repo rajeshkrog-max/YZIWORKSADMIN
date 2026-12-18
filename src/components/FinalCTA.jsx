@@ -2,11 +2,16 @@ import { useState } from 'react'
 import ChoiceModal from './ChoiceModal'
 import EarlyBuildersForm from './EarlyBuildersForm'
 import EarlyPartnersForm from './EarlyPartnersForm'
+import { useMe } from './marketplace/useMe'
 
 function FinalCTA() {
   const [isChoiceOpen, setIsChoiceOpen] = useState(false)
   const [isBuildersOpen, setIsBuildersOpen] = useState(false)
   const [isPartnersOpen, setIsPartnersOpen] = useState(false)
+  const { me } = useMe()
+
+  // "Apply Now" means nothing to someone who is already signed in.
+  if (me) return null
 
   return (
     <>

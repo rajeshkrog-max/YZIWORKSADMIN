@@ -113,9 +113,9 @@ export async function handler(event) {
         },
 
         body: JSON.stringify({
-          from: 'YZI Works <onboarding@resend.dev>',
+          from: process.env.RESEND_FROM_EMAIL || 'YZI Works <onboarding@resend.dev>',
 
-          to: ['admin@youngzoneindia.com'],
+          to: ['support@yziworks.com'],
 
           reply_to: cleanEmail,
 

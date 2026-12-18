@@ -1,0 +1,4 @@
+# Files that run or are read on the Linux server must keep LF line endings (a CR breaks bash and
+# Postgres config). core.autocrlf=true would otherwise check them out as CRLF on Windows.
+*.sh text eol=lf
+ops/** text eol=lf

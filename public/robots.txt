@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /hr
+Disallow: /my-work
+Disallow: /profile
+Disallow: /signin
+Disallow: /assessment
+Disallow: /business/
+
+Sitemap: https://yziworks.com/api/marketplace/sitemap.xml

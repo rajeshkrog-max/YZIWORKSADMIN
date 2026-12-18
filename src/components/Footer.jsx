@@ -166,15 +166,20 @@ function Footer() {
 
       <div className="relative max-w-7xl mx-auto px-6">
         {isContactOpen && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-            <div className="relative w-full max-w-4xl bg-surface-2 border border-fg/10 rounded-3xl overflow-hidden shadow-2xl">
-              <button
-                onClick={closeContactModal}
-                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-fg/10 hover:bg-fg/20 flex items-center justify-center text-fg z-10"
-                aria-label="Close contact form"
-              >
-                ✕
-              </button>
+          <div className="fixed inset-0 z-[200] overflow-y-auto bg-black/80 backdrop-blur-sm">
+            <div className="flex min-h-full items-center justify-center p-4">
+            <div className="relative w-full max-w-4xl bg-surface-2 border border-fg/10 rounded-3xl overflow-clip shadow-2xl">
+              {/* Stays in view while the page scrolls on a short screen. The empty height keeps the layout as it was. */}
+              <div className="sticky top-0 z-10 flex h-0 items-start justify-end">
+                <button
+                  type="button"
+                  onClick={closeContactModal}
+                  className="mt-4 mr-4 shrink-0 w-10 h-10 rounded-full bg-fg/10 hover:bg-fg/20 backdrop-blur-sm flex items-center justify-center text-fg"
+                  aria-label="Close contact form"
+                >
+                  ✕
+                </button>
+              </div>
 
               {sent ? (
                 <div className="py-24 px-8 text-center">
@@ -338,6 +343,7 @@ function Footer() {
                 </div>
               )}
             </div>
+            </div>
           </div>
         )}
 
@@ -346,8 +352,8 @@ function Footer() {
             {/* h-28 + my-2 = the old h-32 img with py-2: same 112px logo, same 128px footprint */}
             <Logo className="h-28 my-2" />
 
-            <p className="text-fg/50 text-sm max-w-xs leading-relaxed">
-              A flexible work and opportunity platform by Young Zone India, connecting people, businesses and service providers to discover, collaborate and grow through a better way of working.
+            <p className="text-fg/50 text-sm max-w-sm leading-relaxed">
+              An AI-powered work and career platform by Young Zone India, connecting people, businesses and opportunities. With SERA, our intelligent AI layer, we help turn ideas into action, improve career readiness and simplify the journey from finding the right opportunity to getting work done.
             </p>
           </div>
 

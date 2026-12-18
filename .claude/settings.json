@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/feature-status-pdf.py\" --hook",
+            "timeout": 60,
+            "statusMessage": "Updating the feature status PDF"
+          }
+        ]
+      }
+    ]
+  }
+}

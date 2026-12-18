@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly full backup of PostgreSQL to R2 (pgBackRest, spec 0005)
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/usr/bin/pgbackrest --stanza=yzi --type=full --log-level-console=warn backup
+Nice=10
+IOSchedulingClass=idle

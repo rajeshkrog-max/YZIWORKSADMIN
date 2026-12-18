@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# PostgreSQL and backup checks for yzi-health (spec 0005, AC-12, amended 28 Nov). Prints one "key|message" line
+# per problem and nothing when all is well; yzi-health turns each line into a WARN (logged at most once an hour).
+# It never restarts anything. Installed to /usr/local/sbin by ops/postgres/install-backups.sh.
+# Available memory under 300 MB is already checked by yzi-health itself.
+#
+# Warns when:
+#   - Postgres does not accept connections                                     pg-down
+#   - the last dump upload failed (its fail line is newer than its ok line)    pg-dump-fail
+#   - no dump ever reached R2, or the newest is older than 26 hours            pg-dump-none, pg-dump-stale
+#   - the newest dump, named in the status file, is not in R2 with the
+#     recorded size (a HEAD, at most every 6 hours; only a good answer is
+#     cached, so a failure is checked again on the next run)                   pg-dump-missing, pg-dump-check
+#
+# The YZI_* overrides exist only for drills and the offline tests (ops/postgres/dump.test.js).
+set -u
+STATUS=${YZI_PG_DUMP_STATUS:-/var/lib/yzi/pg-dump.status}
+CONF=${YZI_PG_DUMP_CONF:-/etc/yzi/r2-dump.conf}
+R2LIB=${YZI_R2_LIB:-/usr/local/lib/yzi/r2.sh}
+CACHE_DIR=${YZI_HEALTH_CACHE:-/run/yzi-health}
+DUMP_MAX_SEC=${YZI_PG_DUMP_MAX_SEC:-93600}         # 26 hours: one day plus room for a slow run
+HEAD_EVERY_SEC=${YZI_PG_DUMP_HEAD_EVERY_SEC:-21600} # 6 hours
+CACHE=$CACHE_DIR/pg-dump-head.ok                   # "<key> <bytes> <epoch>" of the last good HEAD
+
+pg_isready -q -t 3 || echo "pg-down|PostgreSQL is not accepting connections (marketplace routes answer 503)"
+
+now=$(date +%s)
+num() { [[ "${1:-}" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf 0; }
+ago() { local s=$(( now - $1 )); [ "$s" -ge 7200 ] && echo "$(( s / 3600 )) h" || echo "$(( s / 60 )) min"; }
+
+ok_line=$(grep -m1 '^ok ' "$STATUS" 2>/dev/null || true)
+fail_line=$(grep -m1 '^fail ' "$STATUS" 2>/dev/null || true)
+read -r _ ok_at ok_key ok_bytes _ <<<"$ok_line"
+read -r _ fail_at fail_why <<<"$fail_line"
+ok_at=$(num "${ok_at:-}"); fail_at=$(num "${fail_at:-}"); ok_bytes=$(num "${ok_bytes:-}")
+
+[ "$fail_at" -gt "$ok_at" ] && echo "pg-dump-fail|last nightly dump upload failed $(ago "$fail_at") ago (${fail_why:-no reason given})"
+
+if [ "$ok_at" = 0 ]; then
+  echo "pg-dump-none|no marketplace dump has reached R2 yet ($STATUS has no ok line)"
+  exit 0
+fi
+[ $(( now - ok_at )) -gt "$DUMP_MAX_SEC" ] && echo "pg-dump-stale|newest dump in R2 is $(ago "$ok_at") old (over 26 h)"
+
+if ! [[ "${ok_key:-}" =~ ^dumps/yzi_marketplace-[0-9]{8}T[0-9]{2}Z-[0-9a-f]{8}\.dump\.age$ ]]; then
+  echo "pg-dump-check|the status file names no valid dump key"
+  exit 0
+fi
+read -r c_key c_bytes c_at _ 2>/dev/null < "$CACHE" || true
+if [ "${c_key:-}" = "$ok_key" ] && [ "${c_bytes:-}" = "$ok_bytes" ] && [ $(( now - $(num "${c_at:-}") )) -lt "$HEAD_EVERY_SEC" ]; then
+  exit 0
+fi
+[ -r "$R2LIB" ] || R2LIB=$(cd "$(dirname "$0")" && pwd)/r2.sh
+# shellcheck source=r2.sh
+. "$R2LIB" 2>/dev/null || { echo "pg-dump-check|cannot load r2.sh to look for the newest dump in R2"; exit 0; }
+r2_load_conf "$CONF" || { echo "pg-dump-check|cannot look for the newest dump in R2 ($R2_CONF_ERROR)"; exit 0; }
+mkdir -p "$CACHE_DIR"
+h=$(mktemp "$CACHE_DIR/head.XXXXXX")
+code=$(r2_head "$R2_BUCKET/$ok_key" "$h")
+len=$(r2_header Content-Length "$h"); rm -f "$h"
+unset R2_KEY R2_SECRET
+if [ "$code" = 200 ] && [ "$len" = "$ok_bytes" ]; then
+  echo "$ok_key $ok_bytes $now" > "$CACHE"
+else
+  rm -f "$CACHE"
+  echo "pg-dump-missing|newest dump $ok_key is not in R2 as recorded (HTTP $code, ${len:-no} bytes, expected $ok_bytes)"
+fi
+exit 0
