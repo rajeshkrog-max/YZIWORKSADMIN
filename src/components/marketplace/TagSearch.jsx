@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { listPublicTags } from '../../services/profileService'
 
-const MIN = 2 // two letters, so short names such as HR, UI and QA can still be found
+const MIN = 3 // three letters, as the QA list asked; short skills such as GST, SEO and SQL still work
 const LIST_PX = 224 // the list's width (w-56)
 
 /**
