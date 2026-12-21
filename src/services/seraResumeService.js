@@ -7,10 +7,10 @@ import { isMockMode } from './seraAuthService'
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// → { ok: true, resume: { objectKey, highlight, field }, offers: [3] }
+// → { ok: true, resume: { objectKey, highlight, field }, offers: [3, or 1 for a Practice] }
 //   | { ok: false, rejected: true, error }  — not a resume: ask for another file
 //   | { ok: false, rejected: false, error } — our side failed: don't blame the file
-export async function prepareResume(file, sessionId = null) {
+export async function prepareResume(file, sessionId = null, practice = false) {
   if (import.meta.env.DEV && isMockMode()) {
     // DEV ONLY — the real offers module on the sample resume. A file name
     // containing "bad" simulates a rejected resume.
@@ -40,7 +40,7 @@ export async function prepareResume(file, sessionId = null) {
   }
   if (!data.valid) return { ok: false, rejected: true, error: data.reason || "That doesn't look like a resume — please try another file." }
   // TODO(backend): sera-extract-resume must return `offers` (generateOffers).
-  if (!Array.isArray(data.offers) || data.offers.length !== 3) {
+  if (!Array.isArray(data.offers) || data.offers.length !== (practice ? 1 : 3)) {
     return { ok: false, rejected: false, error: "We couldn't prepare your offers — please try again in a moment." }
   }
   return {

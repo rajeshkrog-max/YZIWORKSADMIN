@@ -428,7 +428,10 @@ async function sendPracticeNote(sessionId) {
       v.practiceNoteAt = new Date().toISOString()
       return { controlUrl: v.controlUrl, offer: s.offers[0] }
     })
-    if (claim) await sendControlMessage(claim.controlUrl, practiceNoteMessage(claim.offer))
+    if (claim) {
+      await sendControlMessage(claim.controlUrl, practiceNoteMessage(claim.offer))
+      console.log(`[Practice] session ${String(sessionId).slice(0, 8)}: practice note sent`)
+    }
   } catch (err) {
     console.warn(`[Practice] could not send the practice note: ${err.message}`)
   }

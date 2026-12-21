@@ -640,7 +640,7 @@ export function useSeraInterview() {
       }
       // "Try again" after a start that did not connect: the offers from this file are already stored.
       const current = sessionRef.current
-      if (file === preparedFileRef.current && current.offers?.length === 3 && current.resume?.objectKey) {
+      if (file === preparedFileRef.current && current.offers?.length === (current.practice ? 1 : 3) && current.resume?.objectKey) {
         setBusy(false)
         if (current.route === 'student' || current.payment?.paymentId) await startInterview()
         else setScreen('pay')
@@ -649,7 +649,7 @@ export function useSeraInterview() {
       setScreen('preparing')
 
       try {
-        const result = await prepareResume(file, sessionRef.current?.sessionId)
+        const result = await prepareResume(file, sessionRef.current?.sessionId, Boolean(sessionRef.current?.practice))
         if (!result.ok) {
           setError(result.error)
           setResumeFile(null)
