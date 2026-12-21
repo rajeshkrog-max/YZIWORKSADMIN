@@ -72,6 +72,7 @@ import {
   VapiNotConfiguredError,
   buildToolCallResults,
   createVapiCall,
+  practiceNoteMessage,
   decideOutcome,
   getVapiConfig,
   parseEndOfCall,
@@ -114,6 +115,10 @@ import { authorizeUpload, storeUpload, UPLOAD_PATH } from './applicationUploads.
 // client are imported on first use, so the database can never stop Sera from starting.
 import { createMarketplaceDb } from './db/client.js'
 import { createFeedSync } from './db/feedSync.js'
+import { getFeedJob } from './db/feedJobs.js'
+import { generatePracticeOffer } from '../netlify/lib/seraPractice/offer.js'
+import { publicPractice, reservationEmailFor, snapshotFeedJob } from '../netlify/lib/seraPractice/job.js'
+import { practiceAllowed } from '../netlify/lib/marketplace/feedJobs/normalize.js'
 import { MARKETPLACE_PREFIX, createMarketplaceHandler } from './marketplace.js'
 import { checkTypedEmail } from './marketplace/emailCheck.js'
 import { EMAIL_DOMAIN_MESSAGE } from '../netlify/lib/marketplace/emailDomain.js'
@@ -241,9 +246,9 @@ function isAdminEmail(email) {
 // Public view of a session. The Vapi controlUrl (a capability to steer the live call)
 // and the resume text stay on the server.
 function toPublicSession(session) {
-  const { vapi, resumeText, resumeRead, ...rest } = session
+  const { vapi, resumeText, resumeRead, practice, ...rest } = session // the listing text of a practice stays on the server
   const hangUp = Boolean(vapi?.hangUpAfter && !vapi.endHandled && Date.now() >= Date.parse(vapi.hangUpAfter))
-  return { ...rest, offersShown: Boolean(vapi?.offersShownAt), callRound: vapi?.round ?? null, ...(hangUp ? { hangUp: true } : {}) }
+  return { ...rest, ...(practice ? { practice: publicPractice(practice) } : {}), offersShown: Boolean(vapi?.offersShownAt), callRound: vapi?.round ?? null, ...(hangUp ? { hangUp: true } : {}) }
 }
 
 // Read-modify-write one session at a time. A report takes ~30 s to build; without
@@ -283,6 +288,7 @@ const publicLogin = (session) => ({
   phone: session.phone,
   studentCode: session.studentCode,
   payment: session.payment ?? { orderId: null, paymentId: null },
+  ...(session.practice ? { practice: publicPractice(session.practice) } : {}),
 })
 
 const isRazorpayConfigured = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
@@ -290,11 +296,11 @@ const isRazorpayConfigured = () => Boolean(process.env.RAZORPAY_KEY_ID && proces
 // A verified, unused payment for this email, after asking Razorpay about orders that were paid but never
 // verified by the browser. Never throws: a Razorpay outage only means nothing new is found.
 // `phone` narrows it to orders paid from that number: a typed (unverified) email must not unlock someone else's payment.
-async function findPaymentCredit(email, phone = null) {
+async function findPaymentCredit(email, phone = null, practiceJobId = null) {
   if (typeof email !== 'string' || !email.includes('@')) return null
   const orders = (await store.listOrders()).filter((o) => !phone || o.phone === phone)
   if (isRazorpayConfigured()) {
-    for (const order of ordersToReconcile(orders, email)) {
+    for (const order of ordersToReconcile(orders, email, Date.now(), practiceJobId)) {
       try {
         const paid = pickPaidPayment(
           await listOrderPayments(order.orderId, { keyId: process.env.RAZORPAY_KEY_ID, keySecret: process.env.RAZORPAY_KEY_SECRET }),
@@ -311,10 +317,28 @@ async function findPaymentCredit(email, phone = null) {
       }
     }
   }
-  const credit = unusedPayment(orders, email)
+  const credit = unusedPayment(orders, email, practiceJobId)
   return credit ? { orderId: credit.orderId, paymentId: credit.paymentId } : null
 }
-const paymentCreditFor = (session) => findPaymentCredit(session.email, session.emailVerified === false ? session.phone : null)
+// A practice (spec 0016) only ever finds the payment made for its own job; a normal interview never finds a practice payment.
+const paymentCreditFor = (session) => findPaymentCredit(session.email, session.emailVerified === false ? session.phone : null, session.practice?.jobId ?? null)
+
+// Practice (spec 0016): the feed job a person clicked, copied for the session. Read once, at sign in; nothing after that needs the
+// marketplace database. → { ok: true, job } | { ok: false, error } (a message the person can read).
+async function loadPracticeJob(jobId) {
+  if (typeof jobId !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(jobId)) return { ok: false, error: 'That job is not available for practice.' }
+  let found
+  try {
+    found = await getFeedJob(await marketplaceDb.getClient(), jobId)
+  } catch (err) {
+    if (err?.status === 404) return { ok: false, error: 'This job is no longer listed. Pick another one to practise.' }
+    console.warn(`[Practice] could not read the job: ${err?.name ?? 'error'}`)
+    return { ok: false, error: 'Practice is unavailable right now. Please try again in a few minutes.' }
+  }
+  if (!practiceAllowed(found.source, process.env)) return { ok: false, error: `Practice is not offered for jobs from ${found.sourceLabel} yet.` }
+  const job = snapshotFeedJob(found)
+  return job ? { ok: true, job } : { ok: false, error: 'That job is not available for practice.' }
+}
 
 // The round timers: "time is nearly up" / "time is up" notes into the live call (Vinit's and Sonia's
 // prompts expect them), plus backstops. SERA_ROUND_TIME_SCALE only shrinks the delays in tests.
@@ -393,6 +417,23 @@ async function enterRound(sessionId, round, { blind = false } = {}) {
   return true
 }
 
+// Practice (spec 0016): once, when Sera's round starts, tell her it is a practice for one real job and that there are no offers.
+// Recorded BEFORE it is sent (a crash can lose the note, never send it twice). Never sent for a normal interview. A failure is
+// only logged: the call goes on, and the page picks the job by itself when Sera signals the end of screening.
+async function sendPracticeNote(sessionId) {
+  try {
+    const claim = await mutateSession(sessionId, (s) => {
+      const v = s.vapi
+      if (!s.practice || !v || v.endHandled || v.practiceNoteAt || !v.controlUrl || !s.offers?.[0]) return null
+      v.practiceNoteAt = new Date().toISOString()
+      return { controlUrl: v.controlUrl, offer: s.offers[0] }
+    })
+    if (claim) await sendControlMessage(claim.controlUrl, practiceNoteMessage(claim.offer))
+  } catch (err) {
+    console.warn(`[Practice] could not send the practice note: ${err.message}`)
+  }
+}
+
 // Any Vapi server message that says which assistant is speaking. Never throws, never slow.
 async function noteRoundSignal(message) {
   if (!message || typeof message !== 'object') return
@@ -401,6 +442,7 @@ async function noteRoundSignal(message) {
   if (!sessionId) return
   speech.note(sessionId, message) // a speech-update may not name the assistant, so before the round check
   const round = roundFromServerMessage(message)
+  if (round === 'screening') await sendPracticeNote(sessionId)
   if (!round) return
   await mutateSession(sessionId, (s) => {
     if (s.vapi && !s.vapi.sawSignals) s.vapi.sawSignals = true
@@ -429,7 +471,7 @@ async function forgiveEarlyStall(session) {
   }
   callSessions.delete(v.callId)
   if (!v.admin && !v.restart) {
-    await store.releaseReservation(session.email)
+    await store.releaseReservation(reservationEmailFor(session)) // a practice frees only its own slot, never the normal interview's
     if (v.paymentOrderId) await store.saveOrder(v.paymentOrderId, { used: false, usedBySessionId: null })
     if (v.seatConsumedFor) await store.refundStudentSeat(v.seatConsumedFor)
   }
@@ -724,7 +766,7 @@ const server = http.createServer(async (req, res) => {
       const limited = loginLimiter.hit(clientIp(req.headers, req.socket.remoteAddress))
       if (!limited.allowed) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Please wait a few minutes and try again.' })
 
-      const { route, google, manual, phone, msg91Token, studentCode } = body
+      const { route, google, manual, phone, msg91Token, studentCode, practiceJobId } = body
       if (route !== 'visitor' && route !== 'student') {
         return sendJson(res, 200, { ok: false, error: 'Please choose New User or Student.' })
       }
@@ -754,12 +796,22 @@ const server = http.createServer(async (req, res) => {
         console.warn('[Login] MSG91_AUTH_KEY is not set: the WhatsApp OTP token is NOT verified server-side')
       }
 
+      // Practice (spec 0016): one real job from the job feed. It is a paid New User interview of its own, so a student code
+      // does not apply, and it has its own slot per email and job: it neither takes nor is blocked by the normal interview.
+      let practice = null
+      if (practiceJobId != null) {
+        if (route !== 'visitor') return sendJson(res, 200, { ok: false, error: 'Practice is a New User interview. Please choose New User.' })
+        const loaded = await loadPracticeJob(practiceJobId)
+        if (!loaded.ok) return sendJson(res, 200, { ok: false, error: loaded.error })
+        practice = loaded.job
+      }
+
       // This email already has an interview (started, finished, or waiting for its restart): open THAT one,
       // so a refresh, a lost tab or a second device shows the report or the restart instead of a dead end.
       const email = verified.identity.email
       let reservation = null
       if (!isAdminEmail(email)) {
-        reservation = await store.getReservation(email)
+        reservation = await store.getReservation(practice ? reservationEmailFor({ email, practice }) : email)
         const existing = reservation?.sessionId ? await store.getSession(reservation.sessionId) : null
         if (existing && existing.email?.toLowerCase() === email.toLowerCase()) {
           // A typed email proves nothing, so it reopens an interview only from the number that took it.
@@ -788,6 +840,7 @@ const server = http.createServer(async (req, res) => {
         email: verified.identity.email,
         phone: cleanPhone,
         studentCode: route === 'student' ? String(studentCode).trim().toUpperCase() : null,
+        practice,
       })
       session.phoneVerified = Boolean(msg91Key)
       session.emailVerified = !typed
@@ -1052,7 +1105,16 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         // 2. The 3 offers, from THIS resume, stored before any call exists. No canned fallback.
         let offers
         try {
-          offers = await generateOffers(
+          // Practice (spec 0016): the one job replaces the three offers (one job-context call; no canned fallback).
+          if (session.practice) {
+            offers = [
+              await generatePracticeOffer(
+                ({ prompt, schema }) => generateJson({ prompt, schema, timeoutMs: RESUME_LLM_TIMEOUT_MS }),
+                { job: session.practice, profile, field: check.field, resumeText },
+                { onAttempt: ({ attempt, ok, errors }) => !ok && console.warn(`[Practice] session ${session.sessionId.slice(0, 8)} attempt ${attempt} rejected: ${errors.join('; ')}`) },
+              ),
+            ]
+          } else offers = await generateOffers(
             ({ prompt, schema }) => generateJson({ prompt, schema, timeoutMs: RESUME_LLM_TIMEOUT_MS }),
             { resumeText, field: check.field, highlight: check.highlight, profile },
             {
@@ -1063,7 +1125,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           )
         } catch (offerErr) {
           console.error('[Offers] generation failed:', offerErr.message)
-          return sendJson(res, 500, { error: "We couldn't prepare your offers — please try again in a moment." })
+          return sendJson(res, 500, { error: session.practice ? "We couldn't prepare your practice interview — please try again in a moment." : "We couldn't prepare your offers — please try again in a moment." })
         }
 
         await mutateSession(session.sessionId, (s) => {
@@ -1096,8 +1158,8 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       }
       const email = session.email
       // Nobody pays for an interview they can't start (one interview per email).
-      if (!isAdminEmail(email) && (await store.getReservation(email))) {
-        return sendJson(res, 403, { ok: false, error: ALREADY_USED_MESSAGE })
+      if (!isAdminEmail(email) && (await store.getReservation(reservationEmailFor(session)))) {
+        return sendJson(res, 403, { ok: false, error: session.practice ? 'You have already practised for this job.' : ALREADY_USED_MESSAGE })
       }
       if (!isRazorpayConfigured()) {
         return sendJson(res, 500, { ok: false, error: 'Payment gateway is not configured' })
@@ -1127,7 +1189,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           keyId,
           keySecret,
           amountPaise: 24900, // ₹249 in paise (server-enforced)
-          notes: { email, phone: session.phone, objectKey: session.resume?.objectKey ?? '', sessionId: session.sessionId },
+          notes: { email, phone: session.phone, objectKey: session.resume?.objectKey ?? '', sessionId: session.sessionId, ...(session.practice ? { purpose: 'practice' } : {}) },
         })
       } catch (err) {
         console.error('Razorpay order creation failed:', err.status ?? err.name, err.message)
@@ -1142,6 +1204,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         amountPaise: 24900,
         currency: 'INR',
         status: 'created',
+        ...(session.practice ? { practiceJobId: session.practice.jobId } : {}), // a practice payment only ever counts for its own job
       })
       await mutateSession(session.sessionId, (s) => {
         s.pendingOrderId = orderData.id
@@ -1183,7 +1246,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       }))
 
       const session = sessionId ? await store.getSession(sessionId) : null
-      if (session && order.email && session.email?.toLowerCase() === order.email.toLowerCase()) {
+      if (session && order.email && session.email?.toLowerCase() === order.email.toLowerCase() && (order.practiceJobId ?? null) === (session.practice?.jobId ?? null)) {
         await mutateSession(session.sessionId, (s) => {
           s.payment = { orderId, paymentId: order.paymentId ?? paymentId }
           if (s.status === 'new') s.status = 'reserved'
@@ -1284,7 +1347,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       if (typeof objectKey !== 'string' || !objectKey.startsWith('sera-interviews/')) {
         return sendJson(res, 400, { error: 'Invalid attachment location' })
       }
-      if (!Array.isArray(session.offers) || session.offers.length !== 3) {
+      if (!Array.isArray(session.offers) || session.offers.length !== (session.practice ? 1 : 3)) {
         return sendJson(res, 400, { error: 'Your offers are not ready — please upload your resume again.' })
       }
       // Spec 0002: the call was lost before the offers, so this interview may start ONE more call. Its
@@ -1300,6 +1363,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         return sendJson(res, 500, { error: 'Interview service is not configured' })
       }
 
+      const slot = reservationEmailFor(session) // the email, or for a practice its own slot (spec 0016)
       const lockKey = `start:${session.sessionId}`
       if (inFlight.has(lockKey)) return sendJson(res, 409, { error: 'Your interview is already starting.' })
       inFlight.add(lockKey)
@@ -1310,7 +1374,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
       try {
         let order = null
         if (restart && !admin) {
-          const reservation = await store.getReservation(email)
+          const reservation = await store.getReservation(slot)
           if (reservation?.sessionId !== session.sessionId) return sendJson(res, 403, { error: 'already-used', message: ALREADY_USED_MESSAGE })
         } else if (!admin) {
           // New User: a verified, unused payment for THIS email. A retry after a failed
@@ -1320,7 +1384,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
             const pid = paymentId || session.payment?.paymentId || (await paymentCreditFor(session))?.paymentId
             if (!pid) return sendJson(res, 403, { error: 'payment-required', message: 'A verified payment is required to start.' })
             order = await store.findOrderByPaymentId(pid)
-            if (!order || order.status !== 'verified' || (order.email && order.email.toLowerCase() !== email.toLowerCase())) {
+            if (!order || order.status !== 'verified' || (order.email && order.email.toLowerCase() !== email.toLowerCase()) || (order.practiceJobId ?? null) !== (session.practice?.jobId ?? null)) {
               return sendJson(res, 403, { error: 'unverified-payment', message: 'Payment verification failed.' })
             }
             if (order.used) return sendJson(res, 403, { error: 'payment-used', message: 'This payment has already been used.' })
@@ -1332,18 +1396,18 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           }
 
           // One interview per email. Reserved BEFORE the call is created.
-          reserved = await store.reserveInterview(email, { sessionId: session.sessionId })
-          if (!reserved) return sendJson(res, 403, { error: 'already-used', message: ALREADY_USED_MESSAGE })
+          reserved = await store.reserveInterview(slot, { sessionId: session.sessionId })
+          if (!reserved) return sendJson(res, 403, { error: 'already-used', message: session.practice ? 'You have already practised for this job.' : ALREADY_USED_MESSAGE })
 
           if (session.route === 'student') {
             const seatRes = await store.consumeStudentSeat(session.studentCode)
             if (!seatRes.success) {
-              await store.releaseReservation(email)
+              await store.releaseReservation(slot)
               reserved = false
               return sendJson(res, 403, { error: 'no-seats', message: 'No interview seats remaining for this code.' })
             }
             seatConsumedFor = session.studentCode
-            await store.updateReservation(email, { seatConsumedFor }) // lets recovery refund the seat if the server dies before the call exists
+            await store.updateReservation(slot, { seatConsumedFor }) // lets recovery refund the seat if the server dies before the call exists
           }
         }
 
@@ -1352,7 +1416,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           call = await createVapiCall(session, { objectKey })
         } catch (err) {
           console.error('[Vapi] call creation failed:', err.message, err.body || '')
-          if (reserved) await store.releaseReservation(email)
+          if (reserved) await store.releaseReservation(slot)
           if (seatConsumedFor) await store.refundStudentSeat(seatConsumedFor)
           return sendJson(res, err instanceof VapiNotConfiguredError ? 500 : 502, {
             error: err instanceof VapiNotConfiguredError ? 'Interview service is not configured' : 'Unable to start the interview — please try again',
@@ -1384,7 +1448,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         })
         if (restart) console.log(`[Vapi] session ${session.sessionId.slice(0, 8)}: restarted after a lost call`)
         callSessions.set(call.callId, session.sessionId)
-        if (reserved || (restart && !admin)) await store.updateReservation(email, { status: 'started', callId: call.callId })
+        if (reserved || (restart && !admin)) await store.updateReservation(slot, { status: 'started', callId: call.callId })
         if (order) await store.saveOrder(order.orderId, { used: true, usedBySessionId: session.sessionId, usedAt: new Date().toISOString() })
 
         return sendJson(res, 200, { success: true, sessionId: session.sessionId, callId: call.callId, webCallUrl: call.webCallUrl })

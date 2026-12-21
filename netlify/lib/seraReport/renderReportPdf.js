@@ -296,7 +296,7 @@ export async function renderReportPdf(report, { logoPng = null, logoJpeg = null,
   text(`${name}.`, { f: face.bold, size: 24, color: ORANGE, lead: 1.25 })
   space(4)
   text(
-    `3-round interview · about ${report.interviewMinutes} minutes${report.chosenOffer ? ` · Practice offer: ${report.chosenOffer.company} · ${report.chosenOffer.role}` : ''}`,
+    `3-round interview · about ${report.interviewMinutes} minutes${report.chosenOffer ? ` · ${report.chosenOffer.practice ? 'Practice for' : 'Practice offer:'} ${report.chosenOffer.company} · ${report.chosenOffer.role}` : ''}`,
     { size: 9.5 },
   )
   if (report.level) text(`Judged at your level from your resume: ${report.level.label}`, { size: 8.5, color: MUTED })
@@ -464,7 +464,7 @@ export async function renderReportPdf(report, { logoPng = null, logoJpeg = null,
 
   // ── Offer fit ──
   if (show.offerFit) {
-    items('Offer fit', `Fit for the ${report.offerFit.company} offer`, report.offerFit.items, (item, i, x, w) => {
+    items(report.offerFit.practice ? 'Job fit' : 'Offer fit', report.offerFit.practice ? `Fit for the ${report.offerFit.role} job at ${report.offerFit.company}` : `Fit for the ${report.offerFit.company} offer`, report.offerFit.items, (item, i, x, w) => {
       spans(
         [
           [item.requirement.toUpperCase(), face.bold, accent(i + 2)],

@@ -25,7 +25,7 @@ const progress = (s) => {
 export async function pickPhoneSession(sessions, phone, reservationFor) {
   let best = null
   for (const s of sessions) {
-    if (s.demo || !s.sessionId || s.phone !== phone) continue
+    if (s.demo || s.practice || !s.sessionId || s.phone !== phone) continue // a practice (spec 0016) is never "the" interview of a number
     const reservation = s.email ? await reservationFor(s.email) : null
     if (reservation?.sessionId && reservation.sessionId !== s.sessionId) continue
     if (!best || progress(s) > progress(best)) best = s

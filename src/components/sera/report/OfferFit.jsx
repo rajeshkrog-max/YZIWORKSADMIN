@@ -6,11 +6,11 @@ import { PANEL, SECTION_LABEL, SECTION_TITLE } from './reportStyles'
 function OfferFit({ offerFit }) {
   return (
     <section className={PANEL} aria-labelledby="sera-fit">
-      <p className={SECTION_LABEL}>Offer fit</p>
+      <p className={SECTION_LABEL}>{offerFit.practice ? 'Job fit' : 'Offer fit'}</p>
       <h2 id="sera-fit" className={`${SECTION_TITLE} mt-1`}>
-        Fit for the {offerFit.company} offer
+        {offerFit.practice ? `Fit for the ${offerFit.role} job at ${offerFit.company}` : `Fit for the ${offerFit.company} offer`}
       </h2>
-      <p className="mt-1 text-sm text-fg/55">{offerFit.role} · matching offer</p>
+      <p className="mt-1 text-sm text-fg/55">{offerFit.practice ? 'The job you practised for' : `${offerFit.role} · matching offer`}</p>
       <ul className="mt-5 flex flex-col gap-3">
         {offerFit.items.map((item) => (
           <li key={item.requirement} className="flex items-start gap-3 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4">

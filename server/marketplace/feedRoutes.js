@@ -2,6 +2,7 @@
 // Kept out of search engine data on purpose (Remotive's terms): the answers say noindex and nothing here feeds jobSeo or the sitemap.
 import { feedFacets, getFeedJob, listFeedJobs, listFeedSources } from '../db/feedJobs.js'
 import { MarketplaceError } from '../db/errors.js'
+import { practiceAllowed } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { parseFeedFilters } from '../../netlify/lib/marketplace/feedJobs/filters.js'
 import { MINUTE, UUID, adminOnly, limiter } from './guards.js'
 
@@ -22,7 +23,8 @@ export const FEED_ROUTES = [
       reads(ctx.ip)
       const parsed = parseFeedFilters(ctx.url.searchParams)
       if (!parsed.ok) throw new MarketplaceError(400, { error: 'invalid', field: parsed.field })
-      publicAnswer(ctx, await listFeedJobs(ctx.prisma, { filters: parsed.filters, limit: parsed.limit, cursor: parsed.cursor }))
+      const page = await listFeedJobs(ctx.prisma, { filters: parsed.filters, limit: parsed.limit, cursor: parsed.cursor })
+      publicAnswer(ctx, { ...page, items: page.items.map((j) => ({ ...j, practice: practiceAllowed(j.source, ctx.env) })) })
     },
   },
   {
@@ -38,7 +40,8 @@ export const FEED_ROUTES = [
     pattern: new RegExp(`^/api/marketplace/feed-jobs/${UUID}$`),
     async handler(ctx) {
       reads(ctx.ip)
-      publicAnswer(ctx, { job: await getFeedJob(ctx.prisma, ctx.params[0]) })
+      const job = await getFeedJob(ctx.prisma, ctx.params[0])
+      publicAnswer(ctx, { job: { ...job, practice: practiceAllowed(job.source, ctx.env) } })
     },
   },
   {

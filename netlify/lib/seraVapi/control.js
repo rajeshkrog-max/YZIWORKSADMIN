@@ -7,6 +7,17 @@ import { SQUAD_MEMBERS } from './squad.js'
 const bare = (text) => String(text).trim().replace(/[.\s]+$/, '')
 
 export function offerContextMessage(offer) {
+  // Practice (spec 0016): a real listing, not one of three invented offers. Only short, capped fields go in, never the listing text.
+  if (offer.practice) {
+    return (
+      `Practice interview for a real job listing: ${offer.role} at ${offer.company}, ${offer.city}, ${offer.workMode}. ` +
+      `Pay: ${offer.payText ?? 'not stated'}. ` +
+      `Key requirements: ${offer.skills.join(', ')}. ` +
+      `About the candidate and the role: ${bare(offer.whyFit)}. ` +
+      `Final-round situation: ${bare(offer.finalTwist)}. ` +
+      'Use only this job. Do not mention, compare or suggest any other job or offer.'
+    )
+  }
   return (
     `Candidate chose ${offer.company}, ${offer.role}, ${offer.city}, ${offer.workMode}, CTC ${formatCtcRange(offer.ctcMinLpa, offer.ctcMaxLpa)}. ` +
     `Skills: ${offer.skills.join(', ')}. ` +
@@ -14,6 +25,22 @@ export function offerContextMessage(offer) {
     `Final-round situation: ${bare(offer.finalTwist)}. ` +
     'Use only this offer.'
   )
+}
+
+// Practice (spec 0016): Sera's screening is about the real job and she must not talk about offers. Added as a system note
+// when her round starts; only the short capped offer fields go in. Never sent for a normal interview.
+export function practiceNoteMessage(offer) {
+  return {
+    type: 'add-message',
+    triggerResponseEnabled: false,
+    message: {
+      role: 'system',
+      content:
+        `Interview system note: this is a PRACTICE interview for one real job: ${offer.role} at ${offer.company}. ` +
+        'Ask your screening questions about this role and the candidate\'s resume. Do not mention, compare or suggest any other job, and do not say that offers or job options are on screen. ' +
+        'When your screening questions are done, say you will now move on to the next round, call show_offers (it is only a signal and shows nothing), then stay silent.',
+    },
+  }
 }
 
 // Vinit's and Sonia's first messages use liquid variables ({{company}}, {{role}}...).

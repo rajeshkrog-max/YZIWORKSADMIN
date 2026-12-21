@@ -11,6 +11,10 @@ export const SOURCES = {
   oneemt: { label: 'EMT HR Solutions', home: 'https://careers.oneemt.in/', hosts: ['careers.oneemt.in'] },
   freelancer: { label: 'Freelancer.com', home: 'https://www.freelancer.com/', hosts: ['freelancer.com'] },
 }
+/** Is Practice offered for jobs from this board? On by default; FEED_PRACTICE_OFF="arbeitnow,freelancer" turns boards off without a deploy. */
+export const practiceAllowed = (source, env = {}) =>
+  Boolean(SOURCES[source]) && !String(env.FEED_PRACTICE_OFF ?? '').split(',').map((v) => v.trim()).includes(source)
+
 export const SOURCE_KEYS = Object.keys(SOURCES)
 export const JOB_TYPES = ['full_time', 'part_time', 'contract', 'freelance', 'internship', 'temporary', 'other']
 

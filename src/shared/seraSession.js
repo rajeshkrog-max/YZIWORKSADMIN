@@ -67,6 +67,7 @@ export function createSession(login = {}) {
     email: login.email ?? '',
     phone: login.phone ?? '',
     studentCode: login.route === 'student' ? (login.studentCode ?? null) : null,
+    ...(login.practice ? { practice: login.practice } : {}), // spec 0016: the real job this interview is for
     resume: { objectKey: null, highlight: '', field: '' },
     offers: [],
     chosenOfferId: null,

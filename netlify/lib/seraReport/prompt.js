@@ -134,10 +134,13 @@ export const RESUME_PROMPT_CHARS = 3500
 // routes run the same rounds.)
 export function buildReportPrompt({ transcript, resumeHighlights, resumeText, profile, rounds, chosenOffer }) {
   const offerBlock =
-    chosenOffer
-      ? `The candidate chose a PRACTICE offer: ${chosenOffer.role} at ${chosenOffer.company} (an invented company).
+    chosenOffer?.practice
+      ? `The candidate practised for ONE REAL job listing: ${chosenOffer.role} at ${chosenOffer.company}.
+Job requirements to check, in this order: ${chosenOffer.skills.join('; ')}.`
+      : chosenOffer
+        ? `The candidate chose a PRACTICE offer: ${chosenOffer.role} at ${chosenOffer.company} (an invented company).
 Offer requirements to check, in this order: ${chosenOffer.skills.join('; ')}.`
-      : 'No offer was chosen. Return offerFit as an empty array.'
+        : 'No offer was chosen. Return offerFit as an empty array.'
   const knownLevel = describeLevel(profile ?? {})
   const levelBlock = Object.entries(LEVEL_CALIBRATION).map(([id, text]) => `   - ${id}: ${text}`).join('\n')
 
@@ -161,7 +164,7 @@ ${levelBlock}
    - "not_shown": the interview gave no real chance to show this, so it is unproven, not absent. Say "you did not get to show…", never "you lack…".
    - "more_specific": the answer was relevant but could be more specific. Say exactly what to add (e.g. the issue, what you did, why, the outcome) or how to open (answer the question directly first, then explain).
 5. offerFit: mark a requirement "shown": true ONLY if a word-for-word quote supports it; otherwise "shown": false with quote null.
-6. Company names are practice examples only. Never mention or invent real companies, except employers named in the candidate's own resume.
+6. ${chosenOffer?.practice ? "The company and role of the real job listing above may be named. Never mention or invent any other company, except employers named in the candidate's own resume." : "Company names are practice examples only. Never mention or invent real companies, except employers named in the candidate's own resume."}
 7. Plain, direct, encouraging language, addressed to the candidate as "you" — the tone of a helpful interviewer giving feedback after the interview. Name what went well before what to improve. No praise without evidence, no filler, no flattery. Write "resume", never "résumé".
 8. rewrite: pick ONE candidate answer that could be stronger. "question" = Sera's question copied from the transcript, "youSaid" = the candidate's answer copied word for word, "stronger" = an EXAMPLE of a stronger answer that uses only facts the candidate said in the interview or that are written in their resume (do not invent achievements, numbers or employers).
 9. plan: exactly 3 steps (horizons "30d", "1-3m", "6-12m"), each with 2 skills, tied to the gaps you found and built on the candidate's real background from the resume (their tools, roles and projects), at their level.

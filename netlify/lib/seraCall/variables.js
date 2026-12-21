@@ -7,7 +7,7 @@ import { describeLevel } from '../seraResume/profile.js'
 export const CALL_ROUNDS = ['screening', 'hr', 'final']
 
 // 6, 8 → "₹6–8 LPA"
-export const formatCtcRange = (min, max) => `₹${min}–${max} LPA`
+export const formatCtcRange = (min, max) => (Number.isFinite(min) && Number.isFinite(max) ? `₹${min}–${max} LPA` : 'as stated in the job listing') // a practice job (spec 0016) has no range
 
 // session: src/shared/seraSession.js. round: 'screening' | 'hr' | 'final'.
 // Every value is a string (Retell substitutes them as text).

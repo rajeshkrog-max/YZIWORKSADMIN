@@ -11,6 +11,6 @@ export function resumePoint(session) {
   if (session.status === 'incomplete' || session.status === 'report_failed') return { screen: 'report', incomplete: true }
   // A call exists: it is ending or ended (a page reload leaves the call), so wait for what the server decides.
   if (session.rounds?.screening?.callId || AFTER_CALL.has(session.status)) return { screen: 'wrapup' }
-  if (session.route === 'visitor' && session.offers?.length === 3 && !session.payment?.paymentId) return { screen: 'pay' }
+  if (session.route === 'visitor' && session.offers?.length === (session.practice ? 1 : 3) && !session.payment?.paymentId) return { screen: 'pay' }
   return { screen: 'upload' }
 }

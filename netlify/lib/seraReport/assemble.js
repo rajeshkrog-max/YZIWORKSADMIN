@@ -49,7 +49,7 @@ export function assembleReport({ verified, metrics, scores, route, plannedRounds
     firstName,
     interviewDate,
     interviewMinutes: Math.round(timed.reduce((sum, r) => sum + r.seconds, 0) / 60),
-    chosenOffer: offer ? { company: offer.company, logoLetter: offer.logoLetter, role: offer.role } : null,
+    chosenOffer: offer ? { company: offer.company, logoLetter: offer.logoLetter, role: offer.role, ...(offer.practice ? { practice: true } : {}) } : null,
     overall: { score: scores.overall, band: scores.band, summary: verified.summary ?? null },
     facts: {
       secondsSpoken: metrics.secondsSpoken,
@@ -62,7 +62,7 @@ export function assembleReport({ verified, metrics, scores, route, plannedRounds
     strengths: verified.strengths,
     growth: verified.growth,
     rewrite: verified.rewrite,
-    offerFit: offer ? { company: offer.company, role: offer.role, items: offerFitItems(offer.skills, verified.offerFit) } : null,
+    offerFit: offer ? { company: offer.company, role: offer.role, items: offerFitItems(offer.skills, verified.offerFit), ...(offer.practice ? { practice: true } : {}) } : null,
     speaking:
       metrics.questionsAnswered > 0
         ? {
