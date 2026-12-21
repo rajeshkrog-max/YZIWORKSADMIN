@@ -1,0 +1,61 @@
+{
+ "status": "success",
+ "data": [
+  {
+   "id": 181,
+   "job_code": "85",
+   "title": "Manager Sales / Sales Manager, Tokyo (IT / BFSI Software)",
+   "client_tag": "16-12-2026",
+   "location": "Tokyo, Japan",
+   "job_type": "Full Time",
+   "salary": "",
+   "overview": "A global BFSI software product company with 39 years of focused expertise in banking technology is hiring a Sales Manager for its Japan region. Its platforms power the operations of more than 200 financial institutions across 50+ countries, spanning retail banking, retail lending, corporate banking, cash management, mobile and internet banking, and automotive finance.\n\nThe role is based in Tokyo and owns Japan regional sales execution: identifying key prospects, qualifying opportunities, building executive relationships, and converting them into closed business against agreed sales targets.\n\nInterview process: 2 to 3 rounds (1 round face-to-face, remaining rounds virtual).",
+   "responsibilities": "Assist and provide input to senior management in formulating the Japan sales strategy and decision-making with market insight and data points.\nLead implementation of the sub-region sales strategy, including plans, budgets, territory targets and resource requirements.\nDivide targets by geography across territory sales managers to drive penetration into key sectors and large accounts.\nAnalyse region-specific markets and requirements to grow market share; analyse the current pipeline and build forecasts.\nIdentify new opportunities and client requirements, and work with internal teams to design and implement winning solution strategies.\nMonitor generated leads, qualify them on company background, leadership team and financials, and keep prospect records accurately updated in the CRM.\nOversee the full sales cycle for large enterprise deals and lead client negotiations across all stages of the",
+   "requirements": "Must-haves:\n5-10 years of relevant experience in BFSI sales, business development or account management.\nFluency in Japanese at JLPT N1 or N2 level, with basic working knowledge of English.\nExperience in sales and account management with Japanese banking clients.\nStrong understanding of the Japanese banking and financial services market.\nStrong business development, client relationship management and coordination skills.\nProven experience identifying business opportunities, managing sales pipelines and supporting deal closures.\nExtensive knowledge of SPANCO (sales cycle plus strategic selling).\nIn-depth understanding and experience in BFSI, with active contacts in the sector.\nValid Japan work permit and willingness to work from Tokyo, Japan.\nBachelor's degree in Engineering, Computer Science, Marketing or a related field.\n\nNice to have:\nMBA / PGDBM in Sales or Marketing.\nKnowledge of ban",
+   "status": "open",
+   "created_at": "2026-12-15 20:44:51"
+  },
+  {
+   "id": 180,
+   "job_code": "84",
+   "title": "Senior Sales Manager - Customer & Channel Loyalty (IT / Enterprise SaaS)",
+   "client_tag": "13-12-2026",
+   "location": "United States (Remote)",
+   "job_type": "Full Time",
+   "salary": "111 LPA - 139 LPA (USD 120,000 - 150,000 + 50% variable)",
+   "overview": "Permanent remote role (United States / North America) with a global enterprise SaaS scale-up in the customer and channel loyalty space.\n\nThe Senior Sales Manager - Customer & Channel Loyalty is a quota-carrying new-logo hunter who will lead US growth of a customer and channel loyalty platform: owning the US revenue number, building a self-sourced pipeline, and expanding every enterprise account won across a wider rewards catalogue and API, employee engagement and analytics suite.\n\nTerritory: United States / North America, permanent remote. 1 vacancy, full time.\nCompensation: USD 120,000 to 150,000 base + 50% variable (OTE USD 180,000 to 255,000). Up to USD 170,000 base for enterprise loyalty hunters.\nTravel: 7 to 10 working days a month, and weekly in Feb, May, Jun, Sep and Oct, including booth-less event networking.",
+   "responsibilities": "Revenue ownership: carry and exceed the annual US revenue quota, from territory plan through to billed and collected revenue.\nFull-cycle sales: own the sales cycle end to end, targeting new enterprise logos and expanding within existing accounts.\nPipeline generation: self-source the majority of pipeline (at least 60%) through outbound prospecting, industry networks, events and partners.\nPipeline discipline: maintain 4x rolling coverage against quota, inspect stage velocity and deal aging weekly, and clear stalled deals.\nForecasting and CRM: deliver an accurate weekly and quarterly forecast in HubSpot, with current stage, deal value, close date and clear next step on every open opportunity.\nLoyalty evangelism: act as subject-matter expert on customer and channel loyalty - program design, points and tiering, engagement mechanics, analytics, and integration with CRM, commerce and CDP stacks",
+   "requirements": "Must-haves:\n10 to 12 years of B2B enterprise sales overall, including 8+ years of B2B quota-carrying sales, with recent (2024 or later) selling in the loyalty space at loyalty platforms or vendors, or BFSI roles closing loyalty partner deals.\nVerified new-logo hunter: resume must show closed new-business revenue of approximately USD 800K to 1M per year.\nWork authorization: US Citizen or Green Card holder only. No visa sponsorship.\nHeavy travel: 7 to 10 working days a month, and weekly in Feb, May, Jun, Sep and Oct, including booth-less event networking.\n\nPreferred:\nAt least 5 years selling loyalty, CRM, customer engagement or retention solutions.\nMEDDPICC, Challenger Sale or similar frameworks, HubSpot proficiency, disciplined forecasting.\nExperience selling to CMO, CX, digital and e-commerce leaders; comfort discussing CRM, CDP and commerce platform integrations.\nBackground in loyalty, ",
+   "status": "open",
+   "created_at": "2026-12-13 05:47:45"
+  },
+  {
+   "id": 179,
+   "job_code": "83",
+   "title": "DFT Engineer (Senior / Manager)",
+   "client_tag": "11-12-2026",
+   "location": "Bangalore, Karnataka",
+   "job_type": "Full Time",
+   "salary": "25 LPA - 70 LPA",
+   "overview": "We are hiring DFT (Design for Testability) Engineers at Senior and Manager level for a semiconductor engineering services company in Bangalore. 20 openings, full time, virtual drive. You will own DFT work across the full chip lifecycle on advanced technology nodes, alongside leading silicon vendors and SoC houses.\nExperience: 3 to 15 years (5 to 12 years of core DFT experience required)\nWork mode: Work from office, with hybrid or remote flexibility based on project needs\nNotice period: Immediate to 60 days",
+   "responsibilities": "DFT Architecture and Insertion (SoC and block level):\n- Work across BSCAN (JTAG / IJTAG / Boundary Scan), MBIST, SCAN, ATPG and simulation flows.\n- Execute Scan insertion, MBIST insertion, OCC/OPCG insertion, EDT/compression logic insertion and clock module handling for scan operations.\n- Work with Siemens Tessent, Synopsys and Cadence tool suites.\n\nATPG Pattern Generation and Coverage:\n- Generate, validate and optimize ATPG patterns for Stuck-at, Transition Delay (at-speed) and IDDQ fault models.\n- Improve scan test coverage and diagnose coverage bottlenecks in complex SoC blocks.\n\nGate-Level Simulation and Debug:\n- Run and verify ATPG, MBIST and BSCAN simulations in zero-delay and SDF timing modes.\n- Debug simulation mismatches and timing violations in simulator GUI (Synopsys VCS, Cadence NCSim / Xcelium, QuestaSim / Verdi).\n\nSTA / PD Handshake, Post-Silicon Support and Leadership:\n- D",
+   "requirements": "- 5 to 12 years of relevant core DFT experience (overall experience 3 to 15 years).\n- Hands-on ATPG (Stuck-at, TDF, coverage optimization).\n- Hands-on Gate-Level Simulation (zero-delay and SDF timing simulation, GUI debug).\n- Hands-on experience in at least one of: Scan insertion, JTAG / IJTAG / Boundary Scan, or MBIST.\n- Minimum 2 years of stability in an organisation.\n- Notice period: Immediate to 60 days.\n- Willing to work from the Bangalore office, with hybrid or remote flexibility based on project needs.\n\nGood to have:\n- Siemens Tessent, Synopsys and Cadence flows; VCS / NCSim / Xcelium GUI debug.\n- OCC/OPCG insertion, EDT/compression, test-mode timing constraints for STA/PD, shmoo-plot post-silicon debug.\n- TCL / Perl scripting, cloud environment exposure, AI-assisted EDA tools.",
+   "status": "open",
+   "created_at": "2026-12-10 22:46:56"
+  },
+  {
+   "id": 178,
+   "job_code": "82",
+   "title": "Executive Assistant to Managing Director",
+   "client_tag": "10-12-2026",
+   "location": "Mumbai",
+   "job_type": "Full Time",
+   "salary": "10 LPA (max)",
+   "overview": "We are looking for a detail-oriented, proactive Executive Assistant to support the Managing Director directly. The role balances executive administration, board coordination and stakeholder management, acting as a trusted right hand to the MD.",
+   "responsibilities": "Executive Assistance to the Managing Director:\n- Manage the MD's schedule, prioritise appointments, screen communications and handle sensitive correspondence with complete discretion.\n- Prepare agendas, briefing notes and presentations for internal reviews and external stakeholder meetings; track action items across departments.\n- Coordinate domestic and international travel, visas, accommodation and expense reconciliation.\n- Act as the primary point of contact between the MD and department heads, clients, investors and external advisors.\n\nBoard and Leadership Support:\n- Convene and organise Board, Committee and AGM/EGM meetings; prepare notices, agendas, board packs and minutes.",
+   "requirements": "- Minimum 5+ years of experience as an Executive Assistant supporting C-suite leadership (MD/CEO).\n- Advanced proficiency in MS Office (Word, Excel, PowerPoint) and virtual collaboration tools.\n- High integrity and confidentiality when handling sensitive board, financial and executive matters.\n- Organisational rigour: ability to multitask under tight deadlines without compromising accuracy.\n- Reports to: Managing Director. Location: Mumbai.",
+   "status": "open",
+   "created_at": "2026-12-10 00:16:35"
+  }
+ ]
+}

@@ -1,0 +1,173 @@
+// Jobs read from other job boards (spec 0016): store what a sync gives, expire what a board dropped, and read it back
+// for the Work page with filters and cursor pages. Public data only: nothing here is personal.
+import { CATEGORY_LABELS } from '../../netlify/lib/marketplace/feedJobs/categories.js'
+import { POSTED_WINDOWS } from '../../netlify/lib/marketplace/feedJobs/filters.js'
+import { SOURCES, SOURCE_KEYS } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { notFound } from './errors.js'
+
+const DAY = 24 * 60 * 60 * 1000
+const CHUNK = 200
+const chunks = (list, n = CHUNK) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n))
+
+/** Store a board's jobs: new ones are added, changed ones updated, the rest only marked as seen. → { created, updated, seen } */
+export async function upsertFeedJobs(prisma, source, jobs, now = new Date()) {
+  let created = 0
+  let updated = 0
+  const seen = []
+  for (const batch of chunks(jobs)) {
+    const existing = await prisma.feedJob.findMany({ where: { source, sourceId: { in: batch.map((j) => j.sourceId) } }, select: { id: true, sourceId: true, contentHash: true } })
+    const byId = new Map(existing.map((e) => [e.sourceId, e]))
+    const fresh = batch.filter((j) => !byId.has(j.sourceId))
+    if (fresh.length) {
+      const result = await prisma.feedJob.createMany({ data: fresh.map((j) => ({ ...j, firstSeenAt: now, lastSeenAt: now })), skipDuplicates: true })
+      created += result.count
+    }
+    const unchanged = []
+    for (const job of batch) {
+      const row = byId.get(job.sourceId)
+      if (!row) continue
+      if (row.contentHash === job.contentHash) {
+        unchanged.push(row.id)
+        continue
+      }
+      await prisma.feedJob.update({ where: { id: row.id }, data: { ...job, lastSeenAt: now, missedSyncs: 0, active: true } })
+      updated += 1
+    }
+    if (unchanged.length) await prisma.feedJob.updateMany({ where: { id: { in: unchanged } }, data: { lastSeenAt: now, missedSyncs: 0, active: true } })
+    seen.push(...batch.map((j) => j.sourceId))
+  }
+  return { created, updated, seen: seen.length }
+}
+
+/**
+ * After a sync: a board that gave its whole list (`complete`) loses a job after it is missing twice in a row; a board that
+ * gave only its newest jobs loses a job not seen for `staleAfterMs`. → how many jobs were switched off.
+ */
+export async function expireFeedJobs(prisma, source, seenIds, { complete, staleAfterMs = 14 * DAY, now = new Date() } = {}) {
+  if (complete) {
+    const where = { source, active: true, ...(seenIds.length ? { sourceId: { notIn: seenIds } } : {}) }
+    // An empty list from a board that normally has jobs is treated as a failed read by the caller, never as "all gone".
+    await prisma.feedJob.updateMany({ where, data: { missedSyncs: { increment: 1 } } })
+    const gone = await prisma.feedJob.updateMany({ where: { source, active: true, missedSyncs: { gte: 2 } }, data: { active: false } })
+    return gone.count
+  }
+  const gone = await prisma.feedJob.updateMany({ where: { source, active: true, lastSeenAt: { lt: new Date(now.getTime() - staleAfterMs) } }, data: { active: false } })
+  return gone.count
+}
+
+/** Old switched off jobs are deleted after 60 days so the table stays small. */
+export async function purgeFeedJobs(prisma, now = new Date()) {
+  const r = await prisma.feedJob.deleteMany({ where: { active: false, lastSeenAt: { lt: new Date(now.getTime() - 60 * DAY) } } })
+  return r.count
+}
+
+// ---- reading ----------------------------------------------------------------------------------------------------
+
+const SNIPPET = 280
+
+/** What the browser gets. The list carries a short snippet; the detail the whole plain text. */
+export function feedJobOut(row, { detail = false } = {}) {
+  const src = SOURCES[row.source]
+  const snippet = row.description.length > SNIPPET ? `${row.description.slice(0, SNIPPET).replace(/\s+\S*$/, '')}…` : row.description
+  return {
+    id: row.id,
+    source: row.source,
+    sourceLabel: src?.label ?? row.source,
+    sourceHome: src?.home ?? null,
+    url: row.url,
+    title: row.title,
+    company: row.company,
+    locationText: row.locationText,
+    country: row.country,
+    remote: row.remote,
+    jobType: row.jobType,
+    category: row.category,
+    categoryLabel: CATEGORY_LABELS[row.category] ?? CATEGORY_LABELS.other,
+    tags: row.tags,
+    salaryText: row.salaryText,
+    postedAt: row.postedAt.toISOString(),
+    ...(detail ? { description: row.description } : { snippet }),
+  }
+}
+
+/** The Prisma filter for the checked filters (always active jobs only). */
+export function feedWhere(filters = {}, now = Date.now()) {
+  const and = [{ active: true }]
+  if (filters.source) and.push({ source: { in: filters.source } })
+  if (filters.category) and.push({ category: { in: filters.category } })
+  if (filters.type) and.push({ jobType: { in: filters.type } })
+  if (filters.workplace) and.push({ remote: filters.workplace === 'remote' })
+  if (filters.country) and.push({ country: { equals: filters.country, mode: 'insensitive' } })
+  if (filters.posted) and.push({ postedAt: { gte: new Date(now - POSTED_WINDOWS[filters.posted]) } })
+  for (const word of filters.words ?? []) {
+    and.push({ OR: [{ title: { contains: word, mode: 'insensitive' } }, { company: { contains: word, mode: 'insensitive' } }, { description: { contains: word, mode: 'insensitive' } }] })
+  }
+  return { AND: and }
+}
+
+/** One page, newest first. `total` is counted on the first page only. → { items, nextCursor, total } */
+export async function listFeedJobs(prisma, { filters = {}, limit = 20, cursor = null, now = Date.now() } = {}) {
+  const where = feedWhere(filters, now)
+  // `cursor` is the id of the last job of the page before; the page after it starts right behind that job.
+  const rows = await prisma.feedJob.findMany({
+    where,
+    orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  })
+  const more = rows.length > limit
+  const items = rows.slice(0, limit)
+  return {
+    items: items.map((r) => feedJobOut(r)),
+    nextCursor: more ? items[items.length - 1].id : null,
+    total: cursor ? null : await prisma.feedJob.count({ where }),
+  }
+}
+
+export async function getFeedJob(prisma, id) {
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(id))) throw notFound()
+  const row = await prisma.feedJob.findFirst({ where: { id: String(id), active: true } })
+  if (!row) throw notFound()
+  return feedJobOut(row, { detail: true })
+}
+
+// Counts for the filter lists. Cached for 5 minutes: a filter list does not need to be to the second.
+let facetCache = { at: 0, value: null }
+export async function feedFacets(prisma, { now = Date.now(), ttlMs = 5 * 60 * 1000 } = {}) {
+  if (facetCache.value && now - facetCache.at < ttlMs) return facetCache.value
+  const by = (field) => prisma.feedJob.groupBy({ by: [field], where: { active: true }, _count: { _all: true } })
+  const [source, category, jobType, country, remote] = await Promise.all([by('source'), by('category'), by('jobType'), by('country'), by('remote')])
+  const rows = (list, field) => list.filter((r) => r[field]).map((r) => ({ value: r[field], count: r._count._all })).sort((a, b) => b.count - a.count)
+  const value = {
+    sources: SOURCE_KEYS.map((key) => ({ value: key, label: SOURCES[key].label, count: source.find((r) => r.source === key)?._count._all ?? 0 })),
+    categories: rows(category, 'category').map((r) => ({ ...r, label: CATEGORY_LABELS[r.value] ?? r.value })),
+    types: rows(jobType, 'jobType'),
+    countries: rows(country, 'country').slice(0, 20),
+    workplace: { remote: remote.find((r) => r.remote === true)?._count._all ?? 0, onsite: remote.find((r) => r.remote === false)?._count._all ?? 0 },
+  }
+  facetCache = { at: now, value }
+  return value
+}
+export const resetFeedFacetCache = () => { facetCache = { at: 0, value: null } }
+
+// ---- feed status ------------------------------------------------------------------------------------------------
+
+export async function listFeedSources(prisma) {
+  const rows = await prisma.feedSource.findMany()
+  const counts = await prisma.feedJob.groupBy({ by: ['source'], where: { active: true }, _count: { _all: true } })
+  return SOURCE_KEYS.map((key) => {
+    const r = rows.find((x) => x.source === key)
+    return {
+      source: key,
+      label: SOURCES[key].label,
+      enabled: r?.enabled ?? true,
+      activeJobs: counts.find((c) => c.source === key)?._count._all ?? 0,
+      lastAttemptAt: r?.lastAttemptAt?.toISOString() ?? null,
+      lastSuccessAt: r?.lastSuccessAt?.toISOString() ?? null,
+      lastError: r?.lastError ?? null,
+      consecutiveFailures: r?.consecutiveFailures ?? 0,
+      lastFetched: r?.lastFetched ?? 0,
+      lastNew: r?.lastNew ?? 0,
+    }
+  })
+}

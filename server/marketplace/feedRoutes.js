@@ -1,0 +1,53 @@
+// Jobs from other job boards (spec 0016). Public reads for the Work page; the sync status is for admins.
+// Kept out of search engine data on purpose (Remotive's terms): the answers say noindex and nothing here feeds jobSeo or the sitemap.
+import { feedFacets, getFeedJob, listFeedJobs, listFeedSources } from '../db/feedJobs.js'
+import { MarketplaceError } from '../db/errors.js'
+import { parseFeedFilters } from '../../netlify/lib/marketplace/feedJobs/filters.js'
+import { MINUTE, UUID, adminOnly, limiter } from './guards.js'
+
+const reads = limiter(180, MINUTE)
+const statusReads = limiter(60, MINUTE)
+
+function publicAnswer(ctx, body) {
+  ctx.res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+  ctx.res.setHeader('Cache-Control', 'public, max-age=60')
+  ctx.send(200, body)
+}
+
+export const FEED_ROUTES = [
+  {
+    method: 'GET',
+    path: '/api/marketplace/feed-jobs',
+    async handler(ctx) {
+      reads(ctx.ip)
+      const parsed = parseFeedFilters(ctx.url.searchParams)
+      if (!parsed.ok) throw new MarketplaceError(400, { error: 'invalid', field: parsed.field })
+      publicAnswer(ctx, await listFeedJobs(ctx.prisma, { filters: parsed.filters, limit: parsed.limit, cursor: parsed.cursor }))
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/marketplace/feed-jobs/facets',
+    async handler(ctx) {
+      reads(ctx.ip)
+      publicAnswer(ctx, await feedFacets(ctx.prisma))
+    },
+  },
+  {
+    method: 'GET',
+    pattern: new RegExp(`^/api/marketplace/feed-jobs/${UUID}$`),
+    async handler(ctx) {
+      reads(ctx.ip)
+      publicAnswer(ctx, { job: await getFeedJob(ctx.prisma, ctx.params[0]) })
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/marketplace/hr/feeds',
+    async handler(ctx) {
+      adminOnly(ctx)
+      statusReads(ctx.viewer.userId)
+      ctx.send(200, { items: await listFeedSources(ctx.prisma) })
+    },
+  },
+]

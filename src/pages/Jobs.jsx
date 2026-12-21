@@ -10,6 +10,7 @@ import { errorMessage } from '../services/marketplaceApi'
 import { listPublicTags } from '../services/profileService'
 import { filtersToQuery, hasFilters } from '../../netlify/lib/marketplace/jobFilters.js'
 import TagSearch from '../components/marketplace/TagSearch'
+import FeedJobs from '../components/marketplace/FeedJobs'
 
 const MASK = '********'
 
@@ -132,7 +133,51 @@ function fromParams(params) {
   }
 }
 
+/** The two lists on the Work page: YZI's own businesses, and jobs read from other boards (spec 0016, ?feed=web). */
+function WorkTabs({ web, params, setParams }) {
+  const go = (toWeb) => {
+    const p = new URLSearchParams()
+    if (toWeb) p.set('feed', 'web')
+    else if (params.get('for') === 'me') p.set('for', 'me')
+    setParams(p, { replace: false })
+  }
+  const base = 'rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60'
+  return (
+    <div role="tablist" aria-label="Where the work comes from" className="mt-6 inline-flex rounded-full border border-fg/12 bg-fg/[0.03] p-1">
+      <button type="button" role="tab" aria-selected={!web} onClick={() => go(false)} className={`${base} ${!web ? 'bg-fg/10 text-fg' : 'text-fg/60 hover:text-fg'}`}>On YZI Works</button>
+      <button type="button" role="tab" aria-selected={web} onClick={() => go(true)} className={`${base} ${web ? 'bg-fg/10 text-fg' : 'text-fg/60 hover:text-fg'}`}>Around the web</button>
+    </div>
+  )
+}
+
 export default function Jobs() {
+  const [params, setParams] = useSearchParams()
+  if (params.get('feed') === 'web') return <WebJobs params={params} setParams={setParams} />
+  return <OwnJobs />
+}
+
+function WebJobs({ params, setParams }) {
+  useEffect(() => {
+    document.title = 'Jobs around the web · YZI Works'
+  }, [])
+  return (
+    <MpShell>
+      <section className="relative">
+        <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
+          Jobs from{' '}
+          <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">around the web</span>
+        </h1>
+        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
+          Fresh listings from Remotive, Arbeitnow, Freelancer.com and EMT HR Solutions, updated through the day. You apply on their site.
+        </p>
+        <WorkTabs web params={params} setParams={setParams} />
+      </section>
+      <FeedJobs params={params} setParams={setParams} />
+    </MpShell>
+  )
+}
+
+function OwnJobs() {
   const { me } = useMe()
   const [params, setParams] = useSearchParams()
   const filters = fromParams(params)
@@ -242,6 +287,7 @@ export default function Jobs() {
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
             Every opportunity here comes from a business working with YZI. Browse freely, and sign in from the top of the page when you are ready to apply.
           </p>
+          <WorkTabs web={false} params={params} setParams={setParams} />
 
           <div className={`${CARD} mt-8 p-2 sm:p-2.5`}>
             <label className="relative block">

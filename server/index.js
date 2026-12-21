@@ -113,6 +113,7 @@ import { authorizeUpload, storeUpload, UPLOAD_PATH } from './applicationUploads.
 // Marketplace database (spec 0005). This import loads no database code: pg, Prisma and the generated
 // client are imported on first use, so the database can never stop Sera from starting.
 import { createMarketplaceDb } from './db/client.js'
+import { createFeedSync } from './db/feedSync.js'
 import { MARKETPLACE_PREFIX, createMarketplaceHandler } from './marketplace.js'
 import { checkTypedEmail } from './marketplace/emailCheck.js'
 import { EMAIL_DOMAIN_MESSAGE } from '../netlify/lib/marketplace/emailDomain.js'
@@ -1660,4 +1661,9 @@ const recovery = createRecovery({
 server.listen(PORT, HOST, () => {
   console.log(`YZI Works Sera Backend Server listening on http://${HOST}:${PORT}`)
   recovery.start()
+  // Spec 0016: keep the job feed (other job boards) up to date. Off with FEED_SYNC=off, and off in the test servers
+  // (SERA_SKIP_DOTENV) unless FEED_SYNC=on. It can only touch the marketplace database, never Sera.
+  if (process.env.MARKETPLACE_DATABASE_URL && process.env.FEED_SYNC !== 'off' && (process.env.SERA_SKIP_DOTENV !== '1' || process.env.FEED_SYNC === 'on')) {
+    createFeedSync({ getPrisma: () => marketplaceDb.getClient() }).start()
+  }
 })

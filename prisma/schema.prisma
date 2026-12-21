@@ -754,3 +754,53 @@ model ActivityLog {
   @@index([actorId, createdAt])
   @@map("activity_log")
 }
+
+// Spec 0016: jobs read from other job boards (Remotive, Arbeitnow, EMT HR Solutions, Freelancer.com).
+// Kept apart from `opportunities` on purpose: they are not YZI businesses, never get applications, and are
+// never in search engine data or the sitemap (Remotive's terms). The description is plain text, cut short.
+model FeedJob {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  source         String
+  sourceId       String   @map("source_id")
+  url            String
+  title          String
+  company        String?
+  description    String
+  locationText   String?  @map("location_text")
+  country        String?
+  remote         Boolean  @default(false)
+  jobType        String?  @map("job_type")
+  category       String
+  sourceCategory String?  @map("source_category")
+  tags           String[]
+  salaryText     String?  @map("salary_text")
+  postedAt       DateTime @map("posted_at") @db.Timestamptz(6)
+  firstSeenAt    DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  missedSyncs    Int      @default(0) @map("missed_syncs")
+  active         Boolean  @default(true)
+  contentHash    String   @map("content_hash")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([source, sourceId])
+  @@index([active, postedAt(sort: Desc), id(sort: Desc)])
+  @@index([source, active])
+  @@index([category, active])
+  @@map("feed_jobs")
+}
+
+// One row per source: when it last ran, whether it worked, and how many jobs it gave.
+model FeedSource {
+  source              String    @id
+  enabled             Boolean   @default(true)
+  lastAttemptAt       DateTime? @map("last_attempt_at") @db.Timestamptz(6)
+  lastSuccessAt       DateTime? @map("last_success_at") @db.Timestamptz(6)
+  lastError           String?   @map("last_error")
+  consecutiveFailures Int       @default(0) @map("consecutive_failures")
+  lastFetched         Int       @default(0) @map("last_fetched")
+  lastNew             Int       @default(0) @map("last_new")
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("feed_sources")
+}
