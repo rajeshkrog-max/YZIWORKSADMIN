@@ -4,11 +4,18 @@ import MpShell from '../components/marketplace/MpShell'
 import CityPicker from '../components/marketplace/CityPicker'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Field, INPUT, Notice, PageHeader, SELECT, Spinner, Switch } from '../components/marketplace/ui'
 import { useMe } from '../components/marketplace/useMe'
-import { sendRequirement } from '../services/businessService'
+import { draftRequirementFromJd, sendRequirement } from '../services/businessService'
+import { JD_ACCEPT } from '../../netlify/lib/marketplace/jdDraft.js'
 import { listPublicTags } from '../services/profileService'
 import { errorMessage } from '../services/marketplaceApi'
 
 const FIELD_WORDS = { title: 'the role title', description: 'what the person will do', work_mode: 'where the work is done', engagement_type_tag_id: 'the kind of work', city_tag_id: 'the city', openings: 'how many people you need', pay_min_paise: 'the lowest pay', pay_max_paise: 'the highest pay', start_date: 'the start date' }
+const JD_ERRORS = {
+  unsupported_type: "We can't read that kind of file. Use a PDF, Word, Excel, PowerPoint, text file or a photo of the JD.",
+  too_large: 'That file is too big. The limit is 10 MB (20,000 characters for pasted text).',
+  empty: 'That file is empty.',
+  employer_not_approved: 'Your business needs to be approved before you can send a requirement.',
+}
 const UNITS = [['month', 'a month'], ['day', 'a day'], ['hour', 'an hour'], ['week', 'a week'], ['project', 'per project']]
 
 export default function BusinessRequirement() {
@@ -20,6 +27,11 @@ export default function BusinessRequirement() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [jdBusy, setJdBusy] = useState(false)
+  const [jdError, setJdError] = useState('')
+  const [jdNotes, setJdNotes] = useState([])
+  const [jdText, setJdText] = useState('')
+  const [jdPaste, setJdPaste] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
   useEffect(() => {
@@ -33,6 +45,35 @@ export default function BusinessRequirement() {
     listPublicTags('engagement_type').then((r) => r.ok && setTypes(r.data.items))
     listPublicTags('city', { limit: 500 }).then((r) => r.ok && setCities(r.data.items))
   }, [me])
+
+  // Spec 0014: the JD fills the form, nothing is sent until the person presses Send.
+  async function readJd(payload) {
+    setJdError('')
+    setJdNotes([])
+    setJdBusy(true)
+    const r = await draftRequirementFromJd(payload)
+    setJdBusy(false)
+    if (!r.ok) return setJdError(JD_ERRORS[r.data?.error] ?? errorMessage(r))
+    const { draft, matches, notes, aiOk } = r.data
+    const parts = [draft.description, draft.responsibilities && `What the person will do:\n${draft.responsibilities}`, draft.qualifications && `What they need:\n${draft.qualifications}`, draft.workHours && `Hours: ${draft.workHours}`]
+    const rupees = (p) => (p == null ? '' : String(Math.round(p / 100)))
+    if (aiOk) {
+      setForm((f) => ({
+        ...f,
+        title: draft.title || f.title,
+        description: parts.filter(Boolean).join('\n\n').slice(0, 10000) || f.description,
+        workMode: draft.workMode ?? f.workMode,
+        engagementTypeTagId: matches.typeTagId ?? f.engagementTypeTagId,
+        city: matches.cityTagId || matches.cityNew ? { cityTagId: matches.cityTagId ?? '', newCity: matches.cityNew ?? '' } : f.city,
+        openings: String(draft.openings ?? f.openings),
+        payMin: draft.payMinPaise == null ? f.payMin : rupees(draft.payMinPaise),
+        payMax: draft.payMaxPaise == null ? f.payMax : rupees(draft.payMaxPaise),
+        payUnit: draft.payUnit ?? f.payUnit,
+        startDate: draft.startDate ?? f.startDate,
+      }))
+    }
+    setJdNotes(aiOk ? ['We filled in the form from your JD. Please check every field before you send it.', ...notes] : notes)
+  }
 
   async function submit(e) {
     e.preventDefault()
@@ -76,7 +117,23 @@ export default function BusinessRequirement() {
   return (
     <MpShell>
       <PageHeader title="Send a requirement" subtitle="Tell us who you need. Plain words are fine." actions={<Link to="/business/requirements" className={BTN_GHOST}>Back</Link>} />
-      <form onSubmit={submit} className={`${CARD} mt-8 max-w-2xl space-y-5 p-5 sm:p-6`} noValidate>
+      <section className={`${CARD} mt-8 max-w-2xl space-y-3 p-5 sm:p-6`} aria-label="Fill from a job description">
+        <h2 className="text-base font-semibold">Have a job description?</h2>
+        <p className="text-sm text-fg/60">Upload it and AI fills in the form below for you to check. PDF, Word, Excel, PowerPoint, text or a photo, up to 10 MB.</p>
+        {jdPaste ? (
+          <div className="space-y-2">
+            <textarea aria-label="Job description text" className={`${INPUT} min-h-40`} value={jdText} onChange={(e) => setJdText(e.target.value)} maxLength={20000} placeholder="Paste the job description here" disabled={jdBusy} />
+            <button type="button" className={BTN_PRIMARY} disabled={jdBusy || !jdText.trim()} onClick={() => readJd({ text: jdText })}>{jdBusy ? 'Reading…' : 'Fill the form'}</button>
+          </div>
+        ) : (
+          <input type="file" accept={JD_ACCEPT} aria-label="Job description file" className="block w-full text-sm" disabled={jdBusy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) readJd({ file }) }} />
+        )}
+        <button type="button" className="text-xs text-fg/55 underline underline-offset-4" onClick={() => setJdPaste((v) => !v)}>{jdPaste ? 'Upload a file instead' : 'Paste the text instead'}</button>
+        {jdBusy && <p className="text-sm text-fg/60" aria-live="polite">Reading your JD. This usually takes 10 to 40 seconds.</p>}
+        {jdError && <Notice tone="error">{jdError}</Notice>}
+        {jdNotes.length > 0 && <Notice tone="info"><ul className="list-disc space-y-1 pl-4">{jdNotes.map((n) => <li key={n}>{n}</li>)}</ul></Notice>}
+      </section>
+      <form onSubmit={submit} className={`${CARD} mt-6 max-w-2xl space-y-5 p-5 sm:p-6`} noValidate>
         <Field label="Role title" htmlFor="r-title"><input id="r-title" className={INPUT} value={form.title} onChange={set('title')} maxLength={120} required /></Field>
         <Field label="What will the person do?" htmlFor="r-desc"><textarea id="r-desc" className={`${INPUT} min-h-32`} value={form.description} onChange={set('description')} maxLength={10000} required /></Field>
         <div className="grid gap-5 sm:grid-cols-2">

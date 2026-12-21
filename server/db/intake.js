@@ -43,7 +43,7 @@ export async function draftFromJd(prisma, viewer, upload, options = {}) {
   }
 }
 
-async function readJd(prisma, viewer, upload, { storage, llmCall, today = indiaToday(), log = console.error } = {}) {
+export async function readJd(prisma, viewer, upload, { storage, llmCall, today = indiaToday(), log = console.error } = {}) {
   // 1. Check what came in (AC-1). A paste becomes a .txt file, so both take one path.
   let buffer
   let fileName

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
+import BusinessTeam from '../components/marketplace/BusinessTeam'
 import PhoneVerify from '../components/marketplace/PhoneVerify'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, EmptyState, Field, INPUT, Notice, PageHeader, Spinner } from '../components/marketplace/ui'
 import { useMe } from '../components/marketplace/useMe'
@@ -161,6 +162,7 @@ export default function Business() {
           </>
         )}
         {state !== 'approved' && <div className="max-w-xl"><Details business={business} onSaved={setBusiness} /></div>}
+        <BusinessTeam />
       </div>
     </MpShell>
   )

@@ -127,9 +127,15 @@ test('only admins see the queue and decide; a rejection needs a reason; approval
   const page = await raj.get('/me/assessment?kind=employer')
   assert.equal(page.status, 200)
   assert.deepEqual(page.body.questions, QUESTION_SETS.employer.questions)
-  const done = await raj.post('/me/assessment', { kind: 'employer', answers: page.body.questions.map((_, i) => `A clear answer for question ${i + 1}.`) })
+  // 22 Dec 2026 (spec 0014): eleven choices and one written answer; the browser never gets the points.
+  assert.deepEqual(page.body.items.map((i) => i.type), [...Array(11).fill('choice'), 'text'])
+  assert.ok(page.body.items.every((i) => i.type === 'text' || (i.options.every((o) => typeof o === 'string') && !('tip' in i))))
+  const best = QUESTION_SETS.employer.items.map((item) => (item.type === 'choice' ? item.options.findIndex((o) => o.points === 3) : 'A clear answer about the person.'))
+  assert.equal((await raj.post('/me/assessment', { kind: 'employer', answers: best.map((a) => (typeof a === 'number' ? 99 : a)) })).status, 422, 'an option that does not exist is refused')
+  const done = await raj.post('/me/assessment', { kind: 'employer', answers: best })
   assert.equal(done.status, 200)
-  assert.equal(done.body.attempt.score, 64)
+  assert.equal(done.body.attempt.score, 93, 'all best choices (80) plus the model score 64 at one fifth (12.8)')
+  assert.deepEqual(done.body.attempt.tips, ['Be specific.'].length ? ['Be specific.', 'Name the pay.', 'Say who guides.'] : [])
   const attempt = await app.prisma.assessmentAttempt.findFirst({ where: { userId: raj.id } })
   assert.equal(attempt.employerId, id)
 

@@ -54,7 +54,7 @@ test('guests, people without the profile consent and bad answers are refused wit
   assert.equal((await take(asha, ANSWERS.slice(0, 4))).status, 422)
   const unknown = await asha.post('/me/assessment', { kind: 'nonsense', answers: ANSWERS })
   assert.equal(unknown.status, 422)
-  const asBusiness = await asha.post('/me/assessment', { kind: 'employer', answers: ANSWERS })
+  const asBusiness = await asha.post('/me/assessment', { kind: 'employer', answers: QUESTION_SETS.employer.items.map((item) => (item.type === 'choice' ? 0 : 'A clear answer about the person.')) })
   assert.deepEqual([asBusiness.status, asBusiness.body.error], [422, 'employer_not_approved'])
   assert.equal(calls.length, 0)
 })

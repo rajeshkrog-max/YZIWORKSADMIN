@@ -1,6 +1,6 @@
 // Quick assessments (spec 0006 AC-19, spec 0012). One AI call per attempt. The attempt row is written
 // and counted before the model is asked, so a double click or a retry cannot pass the limit.
-import { QUESTION_SETS, ASSESSMENT_LIMITS, ASSESSMENT_SCHEMA, assessmentPrompt, cleanResult, readAnswers } from '../../netlify/lib/marketplace/assessment.js'
+import { QUESTION_SETS, ASSESSMENT_LIMITS, assessmentPrompt, finalResult, publicItems, readAnswers, schemaFor } from '../../netlify/lib/marketplace/assessment.js'
 import { currentProfileConsent } from '../../netlify/lib/marketplace/profileRules.js'
 import { isAdminViewer, projectAssessment } from '../../netlify/lib/marketplace/projections.js'
 import { SYSTEM_ACTOR, actorOf, logChanges, logCreate, logView } from './activity.js'
@@ -60,6 +60,7 @@ export async function getOwnAssessments(prisma, viewer, kind) {
     title: set.title,
     intro: set.intro,
     questions: set.questions,
+    items: publicItems(kind),
     usage: await usage(prisma, viewer.userId, kind),
     attempts: rows.map((r) => out(r, viewer)),
   }
@@ -120,7 +121,7 @@ export async function takeAssessment(prisma, viewer, { kind, answers }, { llmCal
 
   let result = null
   try {
-    result = cleanResult(await llmCall({ prompt: assessmentPrompt(kind, row.questions, parsed.value), schema: ASSESSMENT_SCHEMA }))
+    result = finalResult(kind, parsed.value, await llmCall({ prompt: assessmentPrompt(kind, row.questions, parsed.value), schema: schemaFor(kind) }))
   } catch (err) {
     log(`[marketplace] assessment scoring failed: ${err?.status ?? err?.name ?? 'error'}`) // never the answers
   }

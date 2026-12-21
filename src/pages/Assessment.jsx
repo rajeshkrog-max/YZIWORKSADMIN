@@ -51,16 +51,18 @@ export default function Assessment({ kind = 'candidate' }) {
     getAssessment(kind).then((r) => {
       if (!r.ok) return setBlocked(r)
       setData(r.data)
-      setAnswers(r.data.questions.map(() => ''))
+      setAnswers(r.data.items.map((i) => (i.type === 'choice' ? null : '')))
     })
   }, [kind, userId])
 
   async function submit(e) {
     e.preventDefault()
     setError('')
-    const short = answers.findIndex((a) => a.trim().length < ANSWER_MIN)
+    const short = data.items.findIndex((item, i) => (item.type === 'choice' ? answers[i] === null : String(answers[i] ?? '').trim().length < ANSWER_MIN))
     setBadField(short)
-    if (short >= 0) return setError(`Answer ${short + 1} needs at least ${ANSWER_MIN} characters.`)
+    if (short >= 0) {
+      return setError(data.items[short].type === 'choice' ? `Pick an answer for question ${short + 1}.` : `Answer ${short + 1} needs at least ${ANSWER_MIN} characters.`)
+    }
     setBusy(true)
     const r = await sendAssessment(kind, answers)
     setBusy(false)
@@ -68,7 +70,7 @@ export default function Assessment({ kind = 'candidate' }) {
     if (!r.ok) return setError(r.data?.error === 'attempt_in_progress' ? 'Your last answers are still being scored. Give it a minute, then reload.' : errorMessage(r))
     setResult(r.data.attempt)
     setData((d) => ({ ...d, usage: r.data.usage, attempts: [r.data.attempt, ...d.attempts] }))
-    setAnswers((a) => a.map(() => ''))
+    setAnswers(data.items.map((i) => (i.type === 'choice' ? null : '')))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -109,12 +111,29 @@ export default function Assessment({ kind = 'candidate' }) {
         ) : (
           <form onSubmit={submit} className={`${CARD} space-y-6 p-5 sm:p-6`} noValidate>
             <Notice tone="info">
-              Your answers are read by AI to give you a score. Do not type phone numbers, ID numbers or anything private.
+              {kind === 'employer' ? 'Your written answer is read by AI; the choices are scored by rule.' : 'Your answers are read by AI to give you a score.'} Do not type phone numbers, ID numbers or anything private.
               You have {data.usage.max} tries every {data.usage.windowDays} days. {data.usage.left} {data.usage.left === 1 ? 'is' : 'are'} remaining.
               {data.usage.returnsAt ? ` You get one back on ${formatDate(data.usage.returnsAt)}.` : ''}
             </Notice>
-            {data.questions.map((q, i) => (
-              <Field key={q} label={`${i + 1}. ${q}`} htmlFor={`answer-${i}`} hint={`${answers[i]?.length ?? 0} / ${ANSWER_MAX}`}>
+            {data.items.map((item, i) => (item.type === 'choice' ? (
+              <fieldset key={item.text} className="space-y-2" aria-invalid={badField === i}>
+                <legend className={`text-sm font-medium ${badField === i ? 'text-red-400' : ''}`}>{`${i + 1}. ${item.text}`}</legend>
+                {item.options.map((option, j) => (
+                  <label key={option} className={`${CARD} flex cursor-pointer items-start gap-3 px-3 py-2 text-sm ${answers[i] === j ? 'border-yzi-orange/60' : ''}`}>
+                    <input
+                      type="radio"
+                      name={`answer-${i}`}
+                      className="mt-1"
+                      checked={answers[i] === j}
+                      disabled={busy}
+                      onChange={() => setAnswers((all) => all.map((a, k) => (k === i ? j : a)))}
+                    />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <Field key={item.text} label={`${i + 1}. ${item.text}`} htmlFor={`answer-${i}`} hint={`${answers[i]?.length ?? 0} / ${ANSWER_MAX}`}>
                 <textarea
                   id={`answer-${i}`}
                   className={`${INPUT} min-h-24 ${badField === i ? 'border-red-500/70' : ''}`}
@@ -125,7 +144,7 @@ export default function Assessment({ kind = 'candidate' }) {
                   onChange={(e) => setAnswers((all) => all.map((a, j) => (j === i ? e.target.value : a)))}
                 />
               </Field>
-            ))}
+            )))}
             {error && <Notice tone="error">{error}</Notice>}
             <button type="submit" className={BTN_PRIMARY} disabled={busy}>{busy ? 'Scoring your answers…' : 'Get my score'}</button>
           </form>

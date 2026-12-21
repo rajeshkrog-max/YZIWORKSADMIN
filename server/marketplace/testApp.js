@@ -69,6 +69,7 @@ export async function startTestApp({ owner = 'owner@app.test', llmCall = null, s
     return {
       id: user.id,
       email,
+      cookie,
       call,
       get: (path) => call('GET', path),
       post: (path, body = {}) => call('POST', path, body),

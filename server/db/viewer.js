@@ -61,7 +61,7 @@ export async function resolveViewer(prisma, { userId, issuedAt, method } = {}, {
       erasedAt: true,
       sessionsRevokedAt: true,
       adminGrants: { where: { revokedAt: null }, select: { id: true, role: true } },
-      memberships: { select: { employerId: true, employer: { select: { approvalStatus: true } } } },
+      memberships: { select: { employerId: true, role: true, employer: { select: { approvalStatus: true } } } },
       candidateProfile: { select: { id: true } },
     },
   })
@@ -76,8 +76,12 @@ export async function resolveViewer(prisma, { userId, issuedAt, method } = {}, {
   const isOwner = ownerAccount && method === 'google'
   const isAdmin = ownerAccount || (emailVerified && user.adminGrants.some((g) => g.role === 'admin'))
   const isHr = !isAdmin && emailVerified && user.adminGrants.some((g) => g.role === 'hr')
-  const employerIds = user.memberships.map((m) => m.employerId)
-  const approvedEmployerIds = user.memberships.filter((m) => m.employer.approvalStatus === 'approved').map((m) => m.employerId)
+  // Spec 0014: an invited team member (role member) counts only once their email is proved (Google), so typing
+  // an invited address on the typed email sign in never opens someone else's business. The owner who signed
+  // the business up keeps working without Google (22 Dec 2026).
+  const memberships = user.memberships.filter((m) => m.role === 'owner' || emailVerified)
+  const employerIds = memberships.map((m) => m.employerId)
+  const approvedEmployerIds = memberships.filter((m) => m.employer.approvalStatus === 'approved').map((m) => m.employerId)
   const primaryKind = isOwner ? 'owner' : isAdmin ? 'admin' : isHr ? 'hr' : employerIds.length ? 'employer' : 'candidate'
 
   return Object.freeze({
