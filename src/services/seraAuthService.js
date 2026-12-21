@@ -70,7 +70,8 @@ export async function checkStudentCode(code) {
 // → { ok: true, login: { route, firstName, email, phone, studentCode } } | { ok: false, error }
 // (the hook turns `login` into the session — src/shared/seraSession.js)
 // Either `google` or `manual` ({ name, email } typed by a candidate without Google) is set.
-export async function completeLogin({ route, google, manual = null, phone, msg91Token, studentCode }) {
+// `practiceJobId` (spec 0016): a Practice interview for one real job from the job feed (New User only).
+export async function completeLogin({ route, google, manual = null, phone, msg91Token, studentCode, practiceJobId = null }) {
   if (import.meta.env.DEV && isMockMode()) {
     await wait(400)
     const code = route === 'student' ? String(studentCode || '').trim().toUpperCase() : null
@@ -88,6 +89,7 @@ export async function completeLogin({ route, google, manual = null, phone, msg91
     phone,
     msg91Token,
     studentCode: route === 'student' ? studentCode : null,
+    ...(practiceJobId ? { practiceJobId } : {}),
   })
   if (!data || typeof data.ok !== 'boolean') return { ok: false, error: data?.error || FRIENDLY_ERROR }
   return data

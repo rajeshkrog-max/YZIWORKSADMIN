@@ -114,7 +114,7 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
         <GlassBlobs />
 
         <div className="relative rounded-[26px] border border-white/10 light:border-white/80 bg-card/55 light:bg-white/55 backdrop-blur-[22px] shadow-[0_24px_60px_rgba(0,0,0,0.45)] light:shadow-[0_24px_60px_rgba(76,29,149,0.14)] p-6 sm:p-8 text-left">
-          <OrderSummary email={session?.email} fileName={fileName} />
+          <OrderSummary email={session?.email} fileName={fileName} practice={session?.practice ?? null} />
           <PriceBreakdown />
 
           <section className="pt-5 border-t border-fg/10 text-center">

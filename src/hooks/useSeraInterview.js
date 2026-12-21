@@ -320,7 +320,10 @@ export function useSeraInterview() {
     vapiRef.current?.setMuted(true)
     setMuted(true)
     enterRound(1)
-    startOfferCountdown()
+    // Practice (spec 0016): there is one job and nothing to pick, so it is chosen at once (the handoff to Vinit follows).
+    const practiceOffer = sessionRef.current?.practice ? sessionRef.current.offers?.[0] : null
+    if (practiceOffer) liveRef.current.chooseOffer?.(practiceOffer)
+    else startOfferCountdown()
   }, [enterRound, startOfferCountdown, updateSession])
 
   // HR → Final: the assistants hand over on their own; this is the page catching up.

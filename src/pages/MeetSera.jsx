@@ -18,6 +18,8 @@ import SeraRestart from '../components/sera/SeraRestart'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
 import { roundsFor } from '../config/seraRounds'
 import { getDevTestSession } from '../services/seraAuthService'
+import { clearSessionId } from '../services/seraRestoreService'
+import { getFeedJob } from '../services/feedJobsService'
 import { isDevMock } from '../services/seraMockCall'
 import SeraDevPanel from '../components/sera/dev/SeraDevPanel'
 import { getChosenOffer } from '../shared/seraSession'
@@ -53,6 +55,7 @@ const SERA_LIGHT_PHONE_SLIDES = [seraPhoneLight1, seraPhoneLight2, seraPhoneLigh
 //   extras: &error=1 (signin/upload error line), &file=1 (upload: file chosen),
 //           &muted=1 (interview), &variant=incomplete|error|gaps (report states;
 //           gaps = a skill with no evidence + a cut-short round), &route=visitor
+//           &practice=1 (a Practice for one job)
 //           interview: &round=screening|offer|hr|final, &turn=sera-speaking|your-turn|wrapping-up,
 //                      &connecting=1 (HR → Final hand-over)
 // import.meta.env.DEV is replaced with `false` in production builds, so this
@@ -70,6 +73,17 @@ const noop = () => {}
 const SIGN_OUT_HIDDEN_ON = ['preparing', 'interview', 'wrapup']
 
 function MeetSera() {
+  // Practice (spec 0016): /meet-sera?practice=<job id> opens the sign in for ONE real job from the job feed. The saved session of
+  // this tab is dropped BEFORE the hook looks for it, and the address is cleaned so a refresh does not start over.
+  const [practiceId] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const id = new URLSearchParams(window.location.search).get('practice')
+    if (!id) return null
+    clearSessionId()
+    window.history.replaceState(null, '', window.location.pathname)
+    return id
+  })
+  const [practice, setPractice] = useState(practiceId ? { jobId: practiceId, loading: true } : null)
   const sera = useSeraInterview()
   const location = useLocation()
   // Which login tab the landing opened: the campus-code line opens Student.
@@ -87,6 +101,19 @@ function MeetSera() {
     const session = getDevTestSession(testLogin)
     if (session) completeLogin(session)
   }, [testLogin, completeLogin])
+
+  useEffect(() => {
+    if (!practiceId) return
+    goToSignIn()
+    let alive = true
+    getFeedJob(practiceId).then((r) => {
+      if (!alive) return
+      setPractice(r.ok ? { jobId: practiceId, title: r.data.job.title, company: r.data.job.company ?? r.data.job.sourceLabel } : { jobId: practiceId, gone: r.status === 404, unavailable: r.status !== 404 })
+    })
+    return () => {
+      alive = false
+    }
+  }, [practiceId, goToSignIn])
 
   // Rejoin after a dropped call: /meet-sera?rejoin=TOKEN (visitor link from
   // WhatsApp) opens the login with a "Continue your interview" banner.
@@ -112,10 +139,14 @@ function MeetSera() {
         ...sera,
         screen: previewScreen,
         // DEV ONLY — sample session + report built by the real pipeline (seraMockPreview).
-        session: previewModule.previewSession({
-          route: params.get('route') === 'visitor' ? 'visitor' : 'student',
-          variant: params.get('variant'),
-        }),
+        session: {
+          ...previewModule.previewSession({
+            route: params.get('route') === 'visitor' ? 'visitor' : 'student',
+            variant: params.get('variant'),
+          }),
+          // &practice=1: a Practice for one job (spec 0016)
+          ...(params.has('practice') ? { practice: { jobId: 'preview', title: 'Senior React Developer', company: 'Acme Labs' } } : {}),
+        },
         resumeFile: params.has('file') ? PREVIEW.resumeFile : null,
         incomplete: params.get('variant') === 'incomplete',
         error: params.has('error') || params.get('variant') === 'error'
@@ -208,8 +239,8 @@ function MeetSera() {
             altLabel="Meet Sera slide"
           />
           <SeraLanding
-            onStart={() => { setLoginTab('visitor'); view.goToSignIn() }}
-            onStudent={() => { setLoginTab('student'); view.goToSignIn() }}
+            onStart={() => { setPractice(null); setLoginTab('visitor'); view.goToSignIn() }}
+            onStudent={() => { setPractice(null); setLoginTab('student'); view.goToSignIn() }}
           />
         </main>
         <Footer />
@@ -228,8 +259,18 @@ function MeetSera() {
       {import.meta.env.DEV && isDevMock() && <SeraDevPanel />}
 
       <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-28">
-        {view.screen === 'signin' && (
+        {view.screen === 'signin' && practice?.gone && (
+          <div className="w-full max-w-[420px] rounded-[26px] border border-white/10 light:border-white/80 bg-card/55 light:bg-white/55 backdrop-blur-[22px] p-8 text-center">
+            <h2 className="text-2xl font-bold text-fg">This job is no longer listed</h2>
+            <p className="mt-2 text-sm text-fg/60">It may have been filled or closed. Pick another job to practise for.</p>
+            <Link to="/work?feed=web" className="mt-6 inline-flex h-[46px] items-center justify-center rounded-full bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple px-6 text-sm font-semibold text-white hover:brightness-110">
+              Back to the job list
+            </Link>
+          </div>
+        )}
+        {view.screen === 'signin' && !practice?.gone && !practice?.loading && (
           <SeraLogin
+            practice={practice}
             key={rejoinToken ?? devRejoinCode ?? 'login'}
             onDone={view.completeLogin}
             onRejoin={view.resumeSession}
@@ -265,7 +306,8 @@ function MeetSera() {
 
         {view.screen === 'interview' && (
           <InterviewRoom
-            rounds={view.rounds}
+            rounds={view.session?.practice ? view.rounds.map((r) => (r.id === 'offer' ? { ...r, label: 'Next round' } : r)) : view.rounds}
+            practice={Boolean(view.session?.practice)}
             roundIndex={view.roundIndex}
             roundSecondsLeft={view.roundSecondsLeft}
             turnState={view.turnState}

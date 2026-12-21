@@ -37,11 +37,12 @@ function InterviewRoom({
   onToggleMute,
   onEndCall,
   connectingTo = null,
+  practice = false, // spec 0016: one real job instead of three offers, so no offer cards
 }) {
   const [confirmEnd, setConfirmEnd] = useState(false)
   const keepGoing = useCallback(() => setConfirmEnd(false), []) // stable: the room re-renders every second
   const round = rounds[roundIndex] ?? rounds[0]
-  const choosingOffer = round.id === 'offer'
+  const choosingOffer = round.id === 'offer' && !practice
   const status = choosingOffer ? 'paused' : connectingTo ? 'thinking' : (STATUS_FOR_TURN[turnState] ?? 'thinking')
   const interviewer = round.interviewer?.name ?? 'Sera'
 

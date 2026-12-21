@@ -1,9 +1,11 @@
 // "Around the web" on the Work page (spec 0016): jobs read from other boards, with filters kept in the address and
 // page by page navigation. Every job names its board and links back to it; none of this is YZI's own listing.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BTN_GHOST, CARD, Chip, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
 import Icon from './icons'
 import { postedLabel } from './format'
+import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
 import { getFeedFacets, getFeedJob, listFeedJobs } from '../../services/feedJobsService'
 
@@ -124,7 +126,17 @@ function FeedDetail({ id, onClose }) {
               <a href={job.url} target="_blank" rel={REL} className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
                 Apply on {job.sourceLabel} <Icon name="arrowRight" className="h-4 w-4" />
               </a>
+              {job.practice && (
+                <Link to={`/meet-sera?practice=${encodeURIComponent(job.id)}`} className={BTN_GHOST}>
+                  <Icon name="sparkles" className="h-4 w-4" /> Practice
+                </Link>
+              )}
             </div>
+            {job.practice && (
+              <p className="mt-2 text-xs text-fg/50">
+                Practice: a live AI interview with Sera for this job and a report on how you fit it. {formatRupees(SERA_VISITOR_PLAN.pricePaise)} each time.
+              </p>
+            )}
             <div className="mt-8 whitespace-pre-line text-[15px] leading-relaxed text-fg/80">{job.description}</div>
             {job.tags?.length > 0 && (
               <div className="mt-6 flex flex-wrap gap-2">

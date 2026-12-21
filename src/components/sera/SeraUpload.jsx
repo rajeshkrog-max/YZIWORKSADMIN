@@ -53,8 +53,9 @@ function SeraUpload({ session, resumeFile, onSelectFile, onBegin, busy, error })
       <GlassCard>
         <h2 className="text-2xl font-bold text-fg">Good to have you, {firstName}.</h2>
         <p className="mt-1.5 mb-6 text-sm text-fg/60 leading-relaxed">
-          Now, your resume — Sera reads it in seconds and already knows your background when the
-          call starts.
+          {session?.practice
+            ? `Now, your resume. Sera reads it in seconds, then interviews you for ${session.practice.title}${session.practice.company ? ` at ${session.practice.company}` : ''}.`
+            : 'Now, your resume — Sera reads it in seconds and already knows your background when the call starts.'}
         </p>
 
         <input

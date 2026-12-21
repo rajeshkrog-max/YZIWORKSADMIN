@@ -38,8 +38,9 @@ const REJOIN_LINK_ERRORS = {
 // Either way onRejoin({ session, round }) resumes the interview (no upload, no pay).
 // initialCode (DEV ONLY) pre-fills the Student tab with a code.
 // Sign in tab: WhatsApp OTP only (same MSG91 widget); the server reopens that number's interview.
-function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, initialTab = 'visitor' }) {
-  const [tab, setTab] = useState(initialCode ? 'student' : initialTab)
+// `practice` ({ jobId, title, company } | { jobId, gone: true }): a Practice interview for one real job (spec 0016). New User only: no tabs, no demo.
+function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, initialTab = 'visitor', practice = null }) {
+  const [tab, setTab] = useState(practice ? 'visitor' : initialCode ? 'student' : initialTab)
   const [google, setGoogle] = useState(null) // { name, email, picture, accessToken }
   const [useTyped, setUseTyped] = useState(false) // no Google: name and email typed in
   const [typed, setTyped] = useState({ name: '', email: '' })
@@ -52,13 +53,13 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
   const timerRef = useRef(null)
   const checkIdRef = useRef(0)
 
-  const isStudent = !rejoinToken && tab === 'student'
+  const isStudent = !rejoinToken && !practice && tab === 'student'
   // Sign in: the WhatsApp number + OTP alone reopen the interview that number has.
-  const isSignIn = !rejoinToken && tab === 'signin'
+  const isSignIn = !rejoinToken && !practice && tab === 'signin'
   const codeOk = codeStatus.state === 'valid' || codeStatus.state === 'rejoin'
   const manual = useTyped ? typedIdentityOrNull(typed) : null
   const identity = useTyped ? manual : google
-  const canContinue = Boolean((isSignIn || identity) && phone && (!isStudent || codeOk)) && !submitting
+  const canContinue = Boolean((isSignIn || identity) && phone && (!isStudent || codeOk)) && !(practice?.gone) && !submitting
 
   // Debounced server check; state updates happen only in the timer callback.
   const scheduleCheck = (next) => {
@@ -152,6 +153,7 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
       phone: phone.number,
       msg91Token: phone.token,
       studentCode: isStudent ? code.trim() : null,
+      practiceJobId: practice?.jobId ?? null,
     })
     setSubmitting(false)
     if (result.ok) onDone(result.login, { resumed: result.resumed === true })
@@ -174,12 +176,22 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
               Continue your interview
             </p>
           )}
-          <h2 className="text-2xl font-bold text-fg">Meet Sera</h2>
+          {practice && (
+            <p className="mb-4 -mt-1 inline-flex max-w-full items-center gap-2 px-3 py-1.5 rounded-full border border-yzi-orange/40 bg-yzi-orange/10 text-xs font-semibold text-accent-orange-fg">
+              <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-yzi-orange" aria-hidden="true" />
+              <span className="truncate">{practice.title ? `Practice for ${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : 'Practice'}</span>
+            </p>
+          )}
+          <h2 className="text-2xl font-bold text-fg">{practice ? 'Practice with Sera' : 'Meet Sera'}</h2>
           <p className="mt-1.5 mb-6 text-sm text-fg/60">
-            {rejoinToken ? 'Sign in with the same Google account and WhatsApp number as before.' : SUBTITLES[tab]}
+            {practice?.gone
+              ? 'This job is no longer listed, so it cannot be practised. Pick another one from the job list.'
+              : practice
+                ? 'Sera interviews you for this job, then gives you a report on how you fit it. A paid session.'
+                : rejoinToken ? 'Sign in with the same Google account and WhatsApp number as before.' : SUBTITLES[tab]}
           </p>
 
-          {!rejoinToken && <LoginTabs value={tab} onChange={(next) => { setTab(next); setSubmitError(null) }} />}
+          {!rejoinToken && !practice && <LoginTabs value={tab} onChange={(next) => { setTab(next); setSubmitError(null) }} />}
 
           <div className={`${rejoinToken ? '' : 'mt-5 '}flex flex-col gap-3`}>
             {isSignIn ? null : useTyped ? (
@@ -187,7 +199,7 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
             ) : (
               <GoogleStep google={google} onSignedIn={signedIn} onChange={() => setGoogle(null)} />
             )}
-            {!rejoinToken && !isSignIn && (
+            {!rejoinToken && !isSignIn && !practice?.gone && (
               <button
                 type="button"
                 onClick={() => { setUseTyped(!useTyped); setSubmitError(null) }}
@@ -223,7 +235,7 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
         </div>
       </div>
 
-      {!rejoinToken && <DemoAccess onDone={onDone} />}
+      {!rejoinToken && !practice && <DemoAccess onDone={onDone} />}
     </div>
   )
 }

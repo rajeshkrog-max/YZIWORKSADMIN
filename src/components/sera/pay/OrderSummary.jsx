@@ -5,6 +5,12 @@ const INCLUDES = [
   'Your strengths and areas to work on',
   'A 3-step roadmap for your next role',
 ]
+// Practice (spec 0016): an interview for one real job.
+const PRACTICE_INCLUDES = [
+  'Questions about this job and your resume',
+  'How you fit the job, requirement by requirement',
+  'A 3-step roadmap to get ready for it',
+]
 
 const Tick = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-emerald-500">
@@ -28,7 +34,7 @@ function Row({ label, children }) {
 }
 
 // Pay card sections 1 (what you get) and 2 (account + resume).
-function OrderSummary({ email, fileName }) {
+function OrderSummary({ email, fileName, practice = null }) {
   return (
     <>
       <section className="pb-5">
@@ -38,12 +44,14 @@ function OrderSummary({ email, fileName }) {
             <SoundBars />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-fg leading-tight">Sera AI Interview</h2>
-            <p className="text-xs text-fg/55 mt-0.5">3-round live interview · {INTERVIEW_LENGTH_LABEL} · 1 session</p>
+            <h2 className="text-lg font-bold text-fg leading-tight">{practice ? 'Practice interview' : 'Sera AI Interview'}</h2>
+            <p className="text-xs text-fg/55 mt-0.5">
+              {practice ? `${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : `3-round live interview · ${INTERVIEW_LENGTH_LABEL} · 1 session`}
+            </p>
           </div>
         </div>
         <ul className="mt-4 flex flex-col gap-2">
-          {INCLUDES.map((line) => (
+          {(practice ? PRACTICE_INCLUDES : INCLUDES).map((line) => (
             <li key={line} className="flex items-center gap-2.5 text-sm text-fg/80">
               <Tick />
               {line}
