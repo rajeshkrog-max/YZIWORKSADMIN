@@ -357,8 +357,15 @@ model Tag {
   // Spec 0013: a skill is offered to everyone in the pickers once approved. A skill a job seeker types stays
   // private to them until it is on a public job or approved. Null for the other kinds.
   approvedAt DateTime? @map("approved_at") @db.Timestamptz(6)
+  // Spec 0013 (HR Lists screen): old names of a renamed or merged skill, in nameKey form, so typing one still finds it.
+  // A merged tag is switched off for good and points at the tag it was merged into (check tags_merge_rules).
+  searchAliases String[] @default([]) @map("search_aliases")
+  mergedIntoId  String?  @map("merged_into_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mergedInto Tag?  @relation("TagMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom Tag[] @relation("TagMerge")
 
   profilesInCity      CandidateProfile[] @relation("ProfileCity")
   employersInIndustry Employer[]         @relation("EmployerIndustry")
@@ -369,6 +376,7 @@ model Tag {
   profileTags         ProfileTag[]
 
   @@unique([kind, slug])
+  @@index([mergedIntoId])
   @@map("tags")
 }
 

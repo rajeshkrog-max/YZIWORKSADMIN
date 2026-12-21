@@ -35,7 +35,7 @@ echo "2/6 backing up and uploading the server files"
 npm run db:generate --silent >/dev/null
 # Everything the server imports at run time (tests excluded), so the host never runs a mix of old and new files.
 # prisma/ and prisma.config.ts are for `prisma migrate deploy` (spec 0005).
-RUNTIME="server/index.js server/db server/marketplace.js server/marketplace vendor prisma prisma.config.ts server/store.js server/shutdown.js server/recovery.js server/formEndpoints.js server/applicationUploads.js server/alert.js server/push.js netlify/lib src/config src/shared src/assets/logo.png src/assets/fonts netlify/functions/send-otp.js netlify/functions/verify-otp.js netlify/functions/send-contact.js scripts/mark-legacy-sera-users.mjs package.json package-lock.json"
+RUNTIME="server/index.js server/db server/marketplace.js server/marketplace vendor prisma prisma.config.ts server/store.js server/shutdown.js server/recovery.js server/formEndpoints.js server/formPhones.js server/applicationUploads.js server/alert.js server/push.js netlify/lib src/config src/shared src/assets/logo.png src/assets/fonts netlify/functions/send-otp.js netlify/functions/verify-otp.js netlify/functions/send-contact.js scripts/mark-legacy-sera-users.mjs package.json package-lock.json"
 OLD_LOCK=$(ssh "$HOST" "sha256sum $APP/package-lock.json 2>/dev/null | cut -d' ' -f1" || true)
 # shellcheck disable=SC2086
 tar --force-local --exclude='*.test.js' -czf - $RUNTIME | ssh "$HOST" "sudo -u yzi bash -c 'cd $APP && tar czf /home/yzi/backups/yzi-backend-$STAMP.tgz --ignore-failed-read server src netlify prisma prisma.config.ts package.json package-lock.json .env && rm -rf prisma && mkdir -p netlify/functions && tar xzf - && echo $BUILD > BUILD' && echo uploaded"
@@ -47,7 +47,7 @@ if [ "$OLD_LOCK" != "$NEW_LOCK" ]; then
 fi
 
 echo "3/6 loading the new code on the server before touching the running one"
-ssh "$HOST" "sudo -u yzi bash -lc 'cd $APP && node --check server/index.js && node --input-type=module -e \"await import(\\\"./server/formEndpoints.js\\\"); await import(\\\"./server/applicationUploads.js\\\"); await import(\\\"./server/shutdown.js\\\"); await import(\\\"./server/recovery.js\\\"); await import(\\\"./server/alert.js\\\"); await import(\\\"./server/db/client.js\\\"); await import(\\\"./server/marketplace.js\\\"); await import(\\\"./server/marketplace/routes.js\\\"); await import(\\\"./netlify/lib/seraReport/pdfAssets.node.js\\\"); await import(\\\"./netlify/lib/seraVapi/index.js\\\"); await import(\\\"./netlify/lib/seraPayment/index.js\\\"); console.log(\\\"  all modules load\\\")\"'"
+ssh "$HOST" "sudo -u yzi bash -lc 'cd $APP && node --check server/index.js && node --input-type=module -e \"await import(\\\"./server/formEndpoints.js\\\"); await import(\\\"./server/formPhones.js\\\"); await import(\\\"./server/applicationUploads.js\\\"); await import(\\\"./server/shutdown.js\\\"); await import(\\\"./server/recovery.js\\\"); await import(\\\"./server/alert.js\\\"); await import(\\\"./server/db/client.js\\\"); await import(\\\"./server/marketplace.js\\\"); await import(\\\"./server/marketplace/routes.js\\\"); await import(\\\"./netlify/lib/seraReport/pdfAssets.node.js\\\"); await import(\\\"./netlify/lib/seraVapi/index.js\\\"); await import(\\\"./netlify/lib/seraPayment/index.js\\\"); console.log(\\\"  all modules load\\\")\"'"
 
 echo "4/6 restarting the backend"
 # Never cut off work in progress (FORCE=1 overrides): a live call, a report being built, or a call that ended and has no

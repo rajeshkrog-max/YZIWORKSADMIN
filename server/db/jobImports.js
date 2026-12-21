@@ -64,10 +64,15 @@ async function loadLookups(tx) {
       engagementTypes.set(looseKey(t.label), entry)
     } else {
       const map = t.kind === 'city' ? cities : skills
+      bySlug[t.kind].set(t.slug, entry)
+      if (t.mergedIntoId) continue // a merged skill is only a pointer; its name is an alias of the skill it joined
       if (!map.has(nameKey(t.label))) map.set(nameKey(t.label), entry)
       if (!map.has(nameKey(t.slug))) map.set(nameKey(t.slug), entry)
-      bySlug[t.kind].set(t.slug, entry)
     }
+  }
+  // Old names of renamed or merged skills lead to the skill that carries them now (after the labels, so a label wins).
+  for (const t of tags) {
+    if (t.kind === 'skill' && !t.mergedIntoId) for (const a of t.searchAliases ?? []) if (!skills.has(a)) skills.set(a, { id: t.id, active: t.active, label: t.label })
   }
   const employerRows = await tx.employer.findMany({ select: { id: true, name: true, approvalStatus: true } })
   const employers = new Map(employerRows.map((e) => [nameKey(e.name), { id: e.id, name: e.name, approvalStatus: e.approvalStatus }]))

@@ -124,3 +124,21 @@ export function getAttention() {
 export function adminMoveApplication(applicationId, body) {
   return mpFetch(`/api/marketplace/hr/applications/${encodeURIComponent(applicationId)}/status`, { method: 'POST', json: body })
 }
+
+// The HR Lists screen (spec 0011, skills). `view` is all, not_approved or off.
+export function listSkillEntries({ q, view, cursor } = {}) {
+  const p = new URLSearchParams({ kind: 'skill' })
+  if (q) p.set('q', q)
+  if (view && view !== 'all') p.set('view', view)
+  if (cursor) p.set('cursor', cursor)
+  return mpFetch(`/api/marketplace/hr/lists?${p}`)
+}
+
+/** One change at a time: { label } or { active } or { approved: true }. */
+export function changeSkillEntry(id, change) {
+  return mpFetch(`/api/marketplace/hr/lists/${encodeURIComponent(id)}`, { method: 'PATCH', json: change })
+}
+
+export function mergeSkillEntry(id, intoId) {
+  return mpFetch(`/api/marketplace/hr/lists/${encodeURIComponent(id)}/merge`, { method: 'POST', json: { intoId } })
+}

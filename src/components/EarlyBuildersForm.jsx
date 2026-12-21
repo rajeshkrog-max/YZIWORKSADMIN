@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { useOtpLaunchGuard } from '../hooks/useOtpLaunchGuard'
 import { loadMsg91Script, openMsg91OTP } from '../utils/msg91'
+import { phoneAlreadyApplied } from '../services/formPhoneService'
 import { uploadFilesToR2 } from '../utils/r2Upload'
 import youthImage from '../assets/youth.png'
 import youthImageLight from '../assets/slides-light/youth.png'
@@ -218,10 +219,19 @@ function EarlyBuildersForm({ isOpen, onClose }) {
     return Object.keys(newErrors).length === 0
   }
 
+  // Asks the server whether this number has already applied, as soon as the field is left (QA 13 Dec, item 18).
+  const checkPhone = async () => {
+    if (!/^[6-9]\d{9}$/.test(formData.phone)) return false
+    const taken = await phoneAlreadyApplied('builder', formData.phone)
+    if (taken) setErrors(prev => ({ ...prev, phone: taken }))
+    return Boolean(taken)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
 
     if (!validate()) return
+    if (await checkPhone()) return
 
     const releaseOtpLaunch = acquireLock()
 
@@ -255,6 +265,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 formType: 'builder',
+                msg91Token: data?.message ?? data?.reqId ?? undefined,
                 formData: {
                   ...formData,
                   consentText: PRIVACY_CONSENT_TEXT,
@@ -606,6 +617,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
+                    onBlur={checkPhone}
                     placeholder="10-digit number"
                     maxLength="10"
                     className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"

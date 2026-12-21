@@ -9,6 +9,8 @@ import { handler as verifyOtp } from '../netlify/functions/verify-otp.js'
 import { handler as sendContact } from '../netlify/functions/send-contact.js'
 import { prepareUploads } from './applicationUploads.js'
 import { createRateLimiter } from '../netlify/lib/seraLogin/index.js'
+import { otpVerified } from './marketplace/otp.js'
+import { PHONE_TAKEN_MESSAGE, createPhoneStore, tenDigits } from './formPhones.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -26,12 +28,56 @@ async function r2CreateUpload(event) {
   return json(out.status, out.body)
 }
 
+// QA 13 Dec item 18: one application per phone number and form. The store keeps only keyed hashes. A number is
+// remembered only when MSG91 confirms the code for exactly that number (the token the form now sends), so
+// nobody can lock out a number they do not hold. Old pages send no token: their application still goes
+// through, but nothing is remembered.
+let phoneStore = null
+export const phones = () => (phoneStore ??= createPhoneStore())
+export const resetPhoneStore = (store = null) => { phoneStore = store }
+
+const json = (statusCode, body) => ({ statusCode, body: JSON.stringify(body) })
+
+async function checkPhone(event) {
+  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
+  let request
+  try {
+    request = JSON.parse(event.body || '{}')
+  } catch {
+    return json(400, { error: 'Invalid request' })
+  }
+  const phone = tenDigits(request.phone)
+  if (!phone) return json(400, { error: 'Invalid phone number' })
+  const taken = await phones().has(request.formType, phone)
+  return json(200, taken ? { taken: true, message: PHONE_TAKEN_MESSAGE } : { taken: false })
+}
+
+export const guardApplication = (inner) => async function guardedVerifyOtp(event) {
+  let request = null
+  try {
+    request = JSON.parse(event.body || '{}')
+  } catch {
+    // the real handler answers a bad body
+  }
+  const phone = tenDigits(request?.formData?.phone)
+  const formType = request?.formType
+  const trackable = Boolean(phone) && ['builder', 'partner'].includes(formType)
+  if (trackable && (await phones().has(formType, phone))) return json(409, { error: PHONE_TAKEN_MESSAGE, code: 'phone_already_applied' })
+  const out = await inner(event)
+  if (trackable && out?.statusCode === 200 && request.msg91Token) {
+    const proven = await otpVerified(process.env, { phone, msg91Token: String(request.msg91Token) }).catch(() => false)
+    if (proven) await phones().add(formType, phone)
+  }
+  return out
+}
+
 // `requires` are the env names the handler needs; a missing one answers 503 instead of
 // calling a provider with an empty key. Limits are per client IP: send-otp costs an SMS,
 // send-contact and verify-otp send an email, r2-create-upload hands out upload URLs.
 export const FORM_ROUTES = {
   'send-otp': { handler: sendOtp, requires: ['MSG91_AUTH_KEY', 'MSG91_WIDGET_ID'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
-  'verify-otp': { handler: verifyOtp, requires: ['RESEND_API_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
+  'verify-otp': { handler: guardApplication(verifyOtp), requires: ['RESEND_API_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
+  'check-phone': { handler: checkPhone, requires: [], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 40 }) },
   'send-contact': { handler: sendContact, requires: ['RESEND_API_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
   'r2-create-upload': { handler: r2CreateUpload, requires: ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 30 }) },
 }

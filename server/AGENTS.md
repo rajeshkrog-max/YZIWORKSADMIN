@@ -12,6 +12,7 @@
 | server/marketplace.js, server/marketplace/ | Entry point and routes for `/api/marketplace/*` (session cookie, Origin check, HR gate, résumé storage) |
 | server/db/ | Marketplace repositories on Prisma. See [db/AGENTS.md](db/AGENTS.md) |
 | server/formEndpoints.js | Runs the four website form handlers (send-otp, verify-otp and send-contact from `netlify/functions/`, r2-create-upload written in `applicationUploads.js`) with per IP rate limits and a 503 when their keys are missing |
+| server/formPhones.js | Phone numbers that already applied on the Early Builder or Partner form (keyed hashes in `server/data/form_phones.json`, fails open). Used by `check-phone` and `verify-otp` in `formEndpoints.js`; a number is remembered only when MSG91 proves the code for it |
 | server/applicationUploads.js | Signed upload links for the application forms (HMAC with the R2 secret, 15 minute lifetime, size and type fixed in the link) and the check that a PUT matches its link |
 | server/alert.js | Owner alert emails through the local Postfix (`sendmail -t`), off unless `SERA_ALERT_EMAIL` is set. Used when a report fails twice |
 | server/store.js | File store in `server/data/` (sessions, orders, reservations, student codes). Set `SERA_DATA_DIR` to relocate it |

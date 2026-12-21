@@ -25,6 +25,7 @@ import { apply, hasApplied } from '../db/applications.js'
 import { createJob, getJobForHr, listApplicantsForHr, listJobsForHr, updateJob } from '../db/jobs.js'
 import { getImport, importErrorsCsv, importJobs, listImports } from '../db/jobImports.js'
 import { listTags } from '../db/tags.js'
+import { approveSkill, listSkillEntries, mergeSkills, renameSkill, setSkillActive } from '../db/tagLists.js'
 import { grantRole, listAdmins, revokeAdmin } from '../db/admins.js'
 import { OWN_USER_INCLUDE, readinessOf } from '../db/candidateProfile.js'
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
@@ -387,6 +388,40 @@ const hrRoutes = [
       const q = String(ctx.url.searchParams.get('q') ?? '').trim().toLowerCase()
       const tags = await listTags(ctx.prisma, { kind })
       ctx.send(200, { items: q ? tags.filter((t) => t.label.toLowerCase().includes(q)) : tags })
+    },
+  },
+  // The HR Lists screen (spec 0011, skills only for now: cities wait for the PIN and State data).
+  {
+    method: 'GET',
+    path: '/api/marketplace/hr/lists',
+    async handler(ctx) {
+      const p = ctx.url.searchParams
+      if (p.get('kind') !== 'skill') throw new MarketplaceError(422, { error: 'invalid', field: 'kind' })
+      ctx.send(200, await listSkillEntries(ctx.prisma, ctx.viewer, { q: p.get('q') ?? '', view: p.get('view') ?? 'all', cursor: p.get('cursor') ?? undefined }))
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/api\/marketplace\/hr\/lists\/([0-9a-fA-F-]{36})$/,
+    async handler(ctx) {
+      const body = await readJson(ctx.req)
+      const id = ctx.params[0]
+      const changes = ['label', 'active', 'approved'].filter((k) => body[k] !== undefined)
+      if (changes.length !== 1) throw new MarketplaceError(422, { error: 'invalid' })
+      if (body.approved !== undefined && body.approved !== true) throw new MarketplaceError(422, { error: 'invalid', field: 'approved' })
+      const entry =
+        changes[0] === 'label' ? await renameSkill(ctx.prisma, ctx.viewer, { id, label: body.label })
+        : changes[0] === 'active' ? await setSkillActive(ctx.prisma, ctx.viewer, { id, active: body.active })
+        : await approveSkill(ctx.prisma, ctx.viewer, { id })
+      ctx.send(200, { entry })
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/marketplace\/hr\/lists\/([0-9a-fA-F-]{36})\/merge$/,
+    async handler(ctx) {
+      const body = await readJson(ctx.req)
+      ctx.send(200, await mergeSkills(ctx.prisma, ctx.viewer, { fromId: ctx.params[0], intoId: body.intoId }))
     },
   },
   {

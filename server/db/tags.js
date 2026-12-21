@@ -3,7 +3,7 @@
 // expects, which the repositories check here (rules across tables are not database checks, call 2).
 import { isAdminViewer } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
-import { conflict, forbidden, invalid, isUniqueViolation, notFound } from './errors.js'
+import { conflict, conflictNamed, forbidden, invalid, isUniqueViolation, notFound } from './errors.js'
 import { inTransaction, textOrNull } from './shared.js'
 import { randomBytes } from 'node:crypto'
 import { nameKey, tagSlug } from '../../netlify/lib/marketplace/names.js'
@@ -71,6 +71,7 @@ export async function setTagActive(prisma, viewer, { id, active }) {
   return inTransaction(prisma, async (tx) => {
     const before = await tx.tag.findUnique({ where: { id: String(id) } })
     if (!before) throw notFound()
+    if (before.mergedIntoId) throw conflictNamed('merged') // a merged tag is off for good (spec 0011)
     const after = await tx.tag.update({ where: { id: before.id }, data: { active } })
     await logChanges(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: before.id, before, after })
     return tagOut(after)
@@ -83,7 +84,9 @@ export async function setTagActive(prisma, viewer, { id, active }) {
  * save, or a switched off tag). Matches the way tagsFromNames does, so an offered name always saves.
  */
 export function sortSkillNames(names, skillTags) {
-  const byKey = new Map(skillTags.map((t) => [nameKey(t.label), t]))
+  // Old names of a renamed or merged skill (HR Lists screen) lead to the skill that now carries them.
+  const live = skillTags.filter((t) => !t.mergedIntoId)
+  const byKey = new Map([...live.flatMap((t) => (t.searchAliases ?? []).map((a) => [a, t])), ...live.map((t) => [nameKey(t.label), t])])
   const bySlug = new Map(skillTags.map((t) => [t.slug, t]))
   const ids = new Set()
   const fresh = new Map()
@@ -106,12 +109,21 @@ export async function tagsFromNames(tx, viewer, kind, names, reason = 'intake') 
   const out = []
   if (!names.length) return out
   const existing = await tx.tag.findMany({ where: { kind } })
-  const byKey = new Map(existing.map((t) => [nameKey(t.label), t]))
+  const byId = new Map(existing.map((t) => [t.id, t]))
+  // A merged tag is only a pointer: its name leads to the tag it was merged into (spec 0011). Old names of a
+  // renamed or merged skill are aliases on the tag that carries them now.
+  const live = existing.filter((t) => !t.mergedIntoId)
+  const byKey = new Map([...live.flatMap((t) => (t.searchAliases ?? []).map((a) => [a, t])), ...live.map((t) => [nameKey(t.label), t])])
   const bySlug = new Map(existing.map((t) => [t.slug, t]))
+  const resolve = (tag) => {
+    let t = tag
+    for (let hops = 0; t?.mergedIntoId && hops < 5; hops += 1) t = byId.get(t.mergedIntoId) ?? t
+    return t
+  }
   for (const name of names) {
     const label = cleanNewTagLabel(name)
     if (!label) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
-    const found = byKey.get(nameKey(label)) ?? bySlug.get(tagSlug(label))
+    const found = resolve(byKey.get(nameKey(label)) ?? bySlug.get(tagSlug(label)))
     if (found) {
       if (!found.active) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
       out.push(found)

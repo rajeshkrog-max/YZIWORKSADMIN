@@ -14,6 +14,7 @@ Repositories for the work marketplace on PostgreSQL through Prisma. `server/mark
 | jobs.js, jobImports.js, intake.js, hrManage.js, hrApplications.js | HR work: jobs, file import, AI draft from a job description, status moves and history, applicants |
 | candidateProfile.js, resumes.js, applications.js, consents.js | Candidate profile, résumé (file in R2), applications, consents |
 | status.js, versioned.js, activity.js, tags.js, errors.js | The shared rules below |
+| tagLists.js | The HR Lists screen for skills: list with use counts, rename (old name kept as an alias), switch off and on, approve, merge. Cities wait for spec 0011's PIN and State data |
 | testDb.js | One in process PGlite per test file |
 | generated/ | Prisma client, not in git (`npm run db:generate`) |
 

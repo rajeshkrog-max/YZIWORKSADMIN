@@ -19,6 +19,7 @@ const HrJobEdit = lazy(() => import('./pages/HrJobEdit'))
 const HrJobImport = lazy(() => import('./pages/HrJobImport'))
 const HrImportRun = lazy(() => import('./pages/HrImportRun'))
 const HrTeam = lazy(() => import('./pages/HrTeam'))
+const HrLists = lazy(() => import('./pages/HrLists'))
 const HrIntake = lazy(() => import('./pages/HrIntake'))
 const HrApplications = lazy(() => import('./pages/HrApplications'))
 const HrPayments = lazy(() => import('./pages/HrPayments'))
@@ -74,6 +75,7 @@ function App() {
           <Route path="/hr/import" element={<HrJobImport />} />
           <Route path="/hr/imports/:id" element={<HrImportRun />} />
           <Route path="/hr/team" element={<HrTeam />} />
+          <Route path="/hr/lists" element={<HrLists />} />
           <Route path="/hr/intake" element={<HrIntake />} />
           <Route path="/hr/applications" element={<HrApplications />} />
           <Route path="/hr/payments" element={<HrPayments />} />
