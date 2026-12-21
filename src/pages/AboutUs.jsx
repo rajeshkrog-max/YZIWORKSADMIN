@@ -1,10 +1,8 @@
-import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import OurVerticals from '../components/OurVerticals'
 import PhotoWall from '../components/PhotoWall'
-import EarlyBuildersForm from '../components/EarlyBuildersForm'
-import EarlyPartnersForm from '../components/EarlyPartnersForm'
 import aboutHero from '../assets/aboutus/aboutushero.webp'
 import onceImage from '../assets/aboutus/once.webp'
 
@@ -37,9 +35,6 @@ const testimonials = [
 ]
 
 function AboutUs() {
-  const [isBuildersOpen, setIsBuildersOpen] = useState(false)
-  const [isPartnersOpen, setIsPartnersOpen] = useState(false)
-
   return (
     <div className="min-h-screen bg-surface text-fg">
       {/* Spec 0008 AC-1: the same navigation bar as every other page (owner, 4 Dec 2026). */}
@@ -66,11 +61,11 @@ function AboutUs() {
           </h1>
 
           <p className="text-white/80 text-lg md:text-2xl max-w-3xl mx-auto leading-relaxed mb-4">
-            Empowering the youth of India through creativity, culture, education & opportunity
+            Empowering the youth of India through work, creativity, culture, education and entertainment
           </p>
 
           <p className="text-white/50 text-sm md:text-base max-w-2xl mx-auto">
-            A Startup India certified social impact company building platforms and experiences for the next generation.
+            A Startup India-recognised company building India’s youth opportunity ecosystem and experiences for the next generation.
           </p>
         </div>
       </section>
@@ -316,7 +311,7 @@ function AboutUs() {
               </p>
 
               <p>
-                Our Early Builders and Early Partners are helping us understand what
+                Our first talent and employer partners are helping us understand what
                 actually works in the real world.
               </p>
 
@@ -545,33 +540,23 @@ function AboutUs() {
           Now you know who we are.
         </h2>
         <p className="text-fg/50 text-lg max-w-xl mx-auto mb-10">
-          Here's how to become part of the movement.
+          Here’s how to become part of the platform.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button
-            onClick={() => setIsBuildersOpen(true)}
+          <Link
+            to="/signin?new=1&next=%2Fprofile"
             className="px-8 py-3.5 rounded-full font-semibold text-white bg-gradient-to-r from-orange-500 via-pink-500 to-purple-500 hover:opacity-90 transition"
           >
-            Join as Early Builder
-          </button>
-          <button
-            onClick={() => setIsPartnersOpen(true)}
+            Join as Talent
+          </Link>
+          <Link
+            to="/business"
             className="px-8 py-3.5 rounded-full font-semibold text-fg border border-fg/20 hover:bg-fg/10 transition"
           >
-            Join as Early Partner
-          </button>
+            Join as Employer
+          </Link>
         </div>
       </section>
-
-      <EarlyBuildersForm
-        isOpen={isBuildersOpen}
-        onClose={() => setIsBuildersOpen(false)}
-      />
-
-      <EarlyPartnersForm
-        isOpen={isPartnersOpen}
-        onClose={() => setIsPartnersOpen(false)}
-      />
 
       <Footer />
     </div>

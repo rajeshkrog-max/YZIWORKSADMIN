@@ -55,7 +55,7 @@ function Team() {
 
   return (
     <>
-      <PageHeader title="Team" subtitle="HR can import, edit and switch jobs and see who applied. Admin can do everything. You can add someone before they sign in. The role starts working the first time they sign in with Google using that exact email." />
+      <PageHeader title="Team" subtitle="Recruitment can import, edit and switch requirements and see who applied. Admin can do everything. You can add someone before they have an account: they open yziworks.com/signin, sign in with Google using that exact email, and the role starts working at once." />
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <section>
           <h2 className="mb-3 text-sm font-medium text-fg/60">People with a role</h2>
@@ -70,7 +70,7 @@ function Team() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{g.name || g.email}</span>
-                      <Badge tone={g.role === 'hr' ? 'info' : 'brand'}>{g.role === 'hr' ? 'HR' : 'Admin'}</Badge>
+                      <Badge tone={g.role === 'hr' ? 'info' : 'brand'}>{g.role === 'hr' ? 'Recruitment' : 'Admin'}</Badge>
                       {!g.emailVerified && <Badge tone="warn">Waiting for first Google sign in</Badge>}
                     </div>
                     <div className="mt-0.5 truncate text-sm text-fg/55">{g.email} · since {formatDate(g.grantedAt)}</div>
@@ -94,7 +94,7 @@ function Team() {
           </Field>
           <Field label="Role" htmlFor="team-role">
             <select id="team-role" className={SELECT} value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="hr">HR</option>
+              <option value="hr">Recruitment</option>
               <option value="admin">Admin</option>
             </select>
           </Field>

@@ -8,6 +8,7 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, CompanyAvatar, EmptyState, Notice,
 import Icon from '../components/marketplace/icons'
 import { formatDate, formatPay, jobPath, workModeLabel } from '../components/marketplace/format'
 import { useMe } from '../components/marketplace/useMe'
+import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { listMyApplications, listMyMatches } from '../services/myWorkService'
 import { errorMessage } from '../services/marketplaceApi'
 import { MISSING_LABELS } from '../../netlify/lib/marketplace/profileRules.js'
@@ -19,13 +20,13 @@ function ProfileCard({ me }) {
     <section className={`${CARD} p-5 sm:p-6`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Your profile</h2>
-        {me.profileReady ? <Badge tone="ok" icon="checkCircle">Ready</Badge> : <Badge tone="warn" icon="alert">Not ready</Badge>}
+        {me.profileReady ? <Badge tone="ok" icon="checkCircle">Ready</Badge> : <Badge tone="warn" icon="alert">Incomplete</Badge>}
       </div>
       {me.profileReady ? (
-        <p className="mt-2 text-sm text-fg/60">You can apply to any open job in one step.</p>
+        <p className="mt-2 text-sm text-fg/60">You can apply to any open opportunity in one step.</p>
       ) : (
         <>
-          <p className="mt-2 text-sm text-fg/60">Finish these to apply and to see jobs that fit:</p>
+          <p className="mt-2 text-sm text-fg/60">Complete these to apply and to see opportunities that fit:</p>
           <ul className="mt-2 space-y-1 text-sm text-fg/75">
             {(me.missing ?? []).map((m) => (
               <li key={m} className="flex items-center gap-2"><Icon name="alert" className="h-3.5 w-3.5 text-amber-400 light:text-amber-600" />{MISSING_LABELS[m] ?? m}</li>
@@ -33,7 +34,7 @@ function ProfileCard({ me }) {
           </ul>
         </>
       )}
-      <Link to="/profile" className={`${me.profileReady ? BTN_GHOST : BTN_PRIMARY} mt-4`}>{me.profileReady ? 'Edit profile' : 'Finish my profile'}</Link>
+      <Link to="/profile" className={`${me.profileReady ? BTN_GHOST : BTN_PRIMARY} mt-4`}>{me.profileReady ? 'Edit profile' : 'Complete my profile'}</Link>
     </section>
   )
 }
@@ -44,8 +45,8 @@ function SeraCard() {
       <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gradient-to-br from-yzi-cyan/25 to-yzi-purple/25 blur-2xl" />
       <div className="relative">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yzi-cyan/25 to-yzi-purple/25 text-sky-300 light:text-sky-700"><Icon name="sparkles" className="h-5 w-5" /></span>
-        <h2 className="mt-3 text-base font-semibold">Practise with Ai Sera</h2>
-        <p className="mt-1 text-sm text-fg/60">A realistic interview with an AI interviewer, and a report on how you did.</p>
+        <h2 className="mt-3 text-base font-semibold">Get Better with AI SERA</h2>
+        <p className="mt-1 text-sm text-fg/60">Resume review, matching offers and a quick interview session, with a detailed report you can keep.</p>
         <Link to="/meet-sera" className={`${BTN_GHOST} mt-4`}>Meet Ai Sera <Icon name="arrowRight" /></Link>
       </div>
     </section>
@@ -61,8 +62,8 @@ function Matches() {
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Jobs for you</h2>
-        {data?.state === 'ok' && data.items.length > 0 && <Link to="/jobs?for=me" className="text-sm font-medium text-accent-orange-fg hover:underline underline-offset-4">See all matches</Link>}
+        <h2 className="text-lg font-semibold">Opportunities for you</h2>
+        {data?.state === 'ok' && data.items.length > 0 && <Link to="/work?for=me" className="text-sm font-medium text-accent-orange-fg hover:underline underline-offset-4">See all matches</Link>}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {!data && !error && (
@@ -71,8 +72,8 @@ function Matches() {
         </div>
       )}
       {data?.state === 'incomplete' && (
-        <EmptyState icon="layers" title="Finish your profile to see matches" action={<Link to="/profile" className={BTN_PRIMARY}>Finish my profile</Link>}>
-          We match jobs to the kinds of work you want, your city and your skills.
+        <EmptyState icon3d="matches" title="Complete your profile to see matches" action={<Link to="/profile" className={BTN_PRIMARY}>Complete my profile</Link>}>
+          We match opportunities to the kinds of work you want, your city and your skills.
         </EmptyState>
       )}
       {data?.state === 'consent_withdrawn' && (
@@ -81,8 +82,8 @@ function Matches() {
         </EmptyState>
       )}
       {data?.state === 'ok' && data.items.length === 0 && (
-        <EmptyState icon="search" title="No matches yet" action={<div className="flex flex-wrap justify-center gap-3"><Link to="/profile" className={BTN_GHOST}>Edit preferences</Link><Link to="/jobs" className={BTN_PRIMARY}>Browse all jobs</Link></div>}>
-          New jobs arrive often. Widening the kinds of work you want helps too.
+        <EmptyState icon3d="matches" title="No matches yet" action={<div className="flex flex-wrap justify-center gap-3"><Link to="/profile" className={BTN_GHOST}>Edit preferences</Link><Link to="/work" className={BTN_PRIMARY}>Browse all opportunities</Link></div>}>
+          New opportunities arrive often. Widening the kinds of work you want helps too.
         </EmptyState>
       )}
       {data?.state === 'ok' && data.items.length > 0 && (
@@ -134,8 +135,8 @@ function Applications() {
       {error && <Notice tone="error">{error}</Notice>}
       {!items && !error && <Spinner label="Loading your applications" />}
       {items && items.length === 0 && (
-        <EmptyState icon="briefcase" title="No applications yet" action={<Link to="/jobs" className={BTN_PRIMARY}>Find work</Link>}>
-          When you apply to a job, you can follow it here.
+        <EmptyState icon3d="applications" title="No applications yet" action={<Link to="/work" className={BTN_PRIMARY}>Find work</Link>}>
+          When you apply to an opportunity, you can follow it here.
         </EmptyState>
       )}
       {items && items.length > 0 && (
@@ -147,7 +148,7 @@ function Applications() {
                 {a.job?.listed ? (
                   <Link to={jobPath(a.job)} className="font-medium hover:text-accent-orange-fg">{a.job.title}</Link>
                 ) : (
-                  <span className="font-medium text-fg/70">{a.job?.title ?? 'A job'}</span>
+                  <span className="font-medium text-fg/70">{a.job?.title ?? 'An opportunity'}</span>
                 )}
                 <p className="truncate text-xs text-fg/50">
                   {a.job?.company}
@@ -173,15 +174,17 @@ export default function MyWork() {
   const { me, loading } = useMe()
   const navigate = useNavigate()
   useEffect(() => {
-    document.title = 'My Work · YZI Works'
+    document.title = 'Dashboard · YZI Works'
   }, [])
   useEffect(() => {
-    if (!loading && !me) navigate('/signin?next=%2Fmy-work', { replace: true })
+    if (!loading && !me) navigate('/signin?next=%2Fdashboard', { replace: true })
+    // A business account has no worker dashboard: its home is My Requirements.
+    else if (isBusinessOnly(me)) navigate('/business/requirements', { replace: true })
   }, [loading, me, navigate])
-  if (!me) return <MpShell><Spinner /></MpShell>
+  if (!me || isBusinessOnly(me)) return <MpShell><Spinner /></MpShell>
   return (
     <MpShell>
-      <PageHeader eyebrow="My Work" title={`Hi ${(me.name || 'there').split(' ')[0]}`} subtitle="Your profile, jobs that fit you, and where each application stands." />
+      <PageHeader eyebrow="Dashboard" title={`Hi ${(me.name || 'there').split(' ')[0]}`} subtitle="Your profile, opportunities that fit you, and where each application stands." />
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <ProfileCard me={me} />
         <AvailabilityCard />

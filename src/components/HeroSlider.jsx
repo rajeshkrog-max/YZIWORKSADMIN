@@ -26,7 +26,7 @@ const HOME_LIGHT_SLIDES = [slideLight1, slideLight2, slideLight3, slideLight4]
 const HOME_DARK_PHONE_SLIDES = [phoneDark1, phoneDark2, phoneDark3, phoneDark4]
 const HOME_LIGHT_PHONE_SLIDES = [phoneLight1, phoneLight2, phoneLight3, phoneLight4]
 const SWIPE_THRESHOLD = 45 // px — how far a touch must move to count as a swipe, not a tap
-const AUTOPLAY_MS = 3500   // desktop-only autoplay speed
+const AUTOPLAY_MS = 10000  // desktop-only autoplay speed (10 s, 22 Dec 2026 request; the dots and swipe still work by hand)
 
 // Home and Meet Sera share this slider (same frame, height, dots, autoplay,
 // swipe and full-screen viewer); only the slide sets differ.

@@ -31,7 +31,7 @@ function ResultMessage({ result }) {
               </li>
             ))}
           </ul>
-          <Link to={`/hr/imports/${runId}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent-orange-fg hover:underline underline-offset-4">
+          <Link to={`/recruitment/imports/${runId}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent-orange-fg hover:underline underline-offset-4">
             See every failed row <Icon name="arrowRight" className="h-4 w-4" />
           </Link>
         </>
@@ -39,7 +39,7 @@ function ResultMessage({ result }) {
       {warnings?.map((w) => <p key={w} className="mt-2 text-sm text-fg/60">{w}</p>)}
       {imported > 0 && (
         <p className="mt-3 text-sm text-fg/60">
-          New jobs start hidden. Switch Visible on in <Link to="/hr/jobs" className="underline underline-offset-4">Jobs</Link> when they are ready.
+          New jobs start hidden. Switch Visible on in <Link to="/recruitment/jobs" className="underline underline-offset-4">Jobs</Link> when they are ready.
         </p>
       )}
     </div>
@@ -199,7 +199,7 @@ function Importer() {
           <ul className={`${CARD} mt-4 divide-y divide-fg/[0.07]`}>
             {runs.map((run) => (
               <li key={run.id}>
-                <Link to={`/hr/imports/${run.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 text-sm transition hover:bg-fg/[0.025]">
+                <Link to={`/recruitment/imports/${run.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 text-sm transition hover:bg-fg/[0.025]">
                   <Icon name="file" className="h-4 w-4 text-fg/40" />
                   <span className="min-w-0 flex-1 truncate font-medium">{run.fileName}</span>
                   <Badge tone="ok">{run.imported} imported</Badge>

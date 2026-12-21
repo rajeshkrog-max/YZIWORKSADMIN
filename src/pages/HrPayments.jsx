@@ -39,7 +39,7 @@ function Payments() {
 
   return (
     <>
-      <PageHeader title="Payments" subtitle="Meet Sera interview payments, newest first. Refunds are made in the Razorpay dashboard." />
+      <PageHeader title="Payments" subtitle="All payments, newest first. Refunds are made in the Razorpay dashboard." />
       {error && <Notice tone="error" className="mt-6">{error}</Notice>}
       {!data && !error && <Spinner label="Loading payments" />}
       {data && (
@@ -68,10 +68,15 @@ function Payments() {
                 {items.map((p) => (
                   <li key={p.orderId} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
                     <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-                      <div className="break-all font-medium">{p.email ?? 'No email'}</div>
+                      <div className="font-bold">{p.name ?? p.email ?? 'No name'}</div>
+                      {p.name && <div className="mt-0.5 break-all text-xs text-fg/70">{p.email ?? 'No email'}</div>}
                       <div className="mt-0.5 text-xs text-fg/55">{[p.phone, when(p.createdAt)].filter(Boolean).join(' · ')}</div>
                       <div className="mt-1 break-all text-xs text-fg/45">{p.paymentId ?? p.orderId}</div>
                       {p.extraPaymentIds.length > 0 && <div className="mt-1 break-all text-xs text-accent-orange-fg">Also charged: {p.extraPaymentIds.join(', ')}</div>}
+                    </div>
+                    <div className="w-full text-xs sm:w-44">
+                      <div className="text-[10px] uppercase tracking-wide text-fg/40">Product</div>
+                      <div className="mt-0.5 text-fg/80">{p.product ?? 'Meet Ai Sera interview'}</div>
                     </div>
                     <div className={`w-full text-xs text-fg/60 sm:w-56 ${interviewLine(p) ? '' : 'hidden sm:block'}`}>
                       <div>{interviewLine(p)}</div>

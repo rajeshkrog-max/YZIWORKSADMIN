@@ -156,7 +156,7 @@ function Lists() {
     <>
       <PageHeader
         title="Lists"
-        subtitle="Skills people typed or HR added. Approve a skill so everyone is offered it, fix a spelling, or merge a duplicate into the one it should be. You see how many profiles and jobs use a skill, never who. Cities are managed here once the location files are in."
+        subtitle="Skills people typed or the recruitment team added. Approve a skill so everyone is offered it, fix a spelling, or merge a duplicate into the one it should be. You see how many profiles and jobs use a skill, never who. Cities are managed here once the location files are in."
       />
       <div className="mt-6 flex flex-wrap items-center gap-3">
         {VIEWS.map(([id, label]) => (

@@ -56,8 +56,8 @@ function Intake() {
   return (
     <>
       <PageHeader
-        title="Add a job from a JD"
-        subtitle="Drop in the job description the client sent, in any common format. AI fills in the job form; you check it and save a draft."
+        title="Add a requirement from a JD"
+        subtitle="Drop in the job description the client sent, in any common format. AI fills in the requirement form; you check it and save a draft."
       />
       <div className="mt-6 inline-flex rounded-full border border-fg/10 bg-fg/[0.03] p-1 text-sm">
         {[['file', 'Upload a file'], ['text', 'Paste the text']].map(([k, label]) => (
@@ -101,7 +101,7 @@ function Intake() {
           </div>
         )}
         {error && <Notice tone="error" className="mt-4">{error}</Notice>}
-        <p className="mt-4 text-xs text-fg/45">The JD is stored with the job and read by AI (OpenAI, not kept by them). Nothing reaches candidates until you publish and switch Visible on.</p>
+        <p className="mt-4 text-xs text-fg/45">The JD is stored with the requirement and read by AI. It is not kept by the AI provider. Nothing reaches candidates until you publish and switch Visible on.</p>
       </div>
     </>
   )
@@ -109,7 +109,7 @@ function Intake() {
 
 export default function HrIntake() {
   useEffect(() => {
-    document.title = 'Add a job from a JD · YZI Works'
+    document.title = 'Add a requirement from a JD · YZI Works'
   }, [])
   return (
     <MpShell>

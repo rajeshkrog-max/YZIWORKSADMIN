@@ -8,7 +8,7 @@ import { sendRequirement } from '../services/businessService'
 import { listPublicTags } from '../services/profileService'
 import { errorMessage } from '../services/marketplaceApi'
 
-const FIELD_WORDS = { title: 'the job title', description: 'what the person will do', work_mode: 'where the work is done', engagement_type_tag_id: 'the kind of work', city_tag_id: 'the city', openings: 'how many people you need', pay_min_paise: 'the lowest pay', pay_max_paise: 'the highest pay', start_date: 'the start date' }
+const FIELD_WORDS = { title: 'the role title', description: 'what the person will do', work_mode: 'where the work is done', engagement_type_tag_id: 'the kind of work', city_tag_id: 'the city', openings: 'how many people you need', pay_min_paise: 'the lowest pay', pay_max_paise: 'the highest pay', start_date: 'the start date' }
 const UNITS = [['month', 'a month'], ['day', 'a day'], ['hour', 'an hour'], ['week', 'a week'], ['project', 'per project']]
 
 export default function BusinessRequirement() {
@@ -68,16 +68,16 @@ export default function BusinessRequirement() {
   if (done) {
     return (
       <MpShell>
-        <PageHeader eyebrow="For Businesses" title="Requirement sent" subtitle="Our team will read it, call you if anything is unclear, and publish it as a job." />
-        <div className="mt-8 flex gap-3"><Link to="/business" className={BTN_PRIMARY}>Back to my business</Link></div>
+        <PageHeader title="Requirement sent" subtitle="Our team will read it, call you if anything is unclear, and publish it as an opportunity." />
+        <div className="mt-8 flex gap-3"><Link to="/business/requirements" className={BTN_PRIMARY}>Back to My Requirements</Link></div>
       </MpShell>
     )
   }
   return (
     <MpShell>
-      <PageHeader eyebrow="For Businesses" title="Send a requirement" subtitle="Tell us who you need. Plain words are fine." actions={<Link to="/business" className={BTN_GHOST}>Back</Link>} />
+      <PageHeader title="Send a requirement" subtitle="Tell us who you need. Plain words are fine." actions={<Link to="/business/requirements" className={BTN_GHOST}>Back</Link>} />
       <form onSubmit={submit} className={`${CARD} mt-8 max-w-2xl space-y-5 p-5 sm:p-6`} noValidate>
-        <Field label="Job title" htmlFor="r-title"><input id="r-title" className={INPUT} value={form.title} onChange={set('title')} maxLength={120} required /></Field>
+        <Field label="Role title" htmlFor="r-title"><input id="r-title" className={INPUT} value={form.title} onChange={set('title')} maxLength={120} required /></Field>
         <Field label="What will the person do?" htmlFor="r-desc"><textarea id="r-desc" className={`${INPUT} min-h-32`} value={form.description} onChange={set('description')} maxLength={10000} required /></Field>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Kind of work" htmlFor="r-type">

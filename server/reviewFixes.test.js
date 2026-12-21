@@ -7,7 +7,7 @@ import { safeNext } from '../src/components/marketplace/safeNext.js'
 test('safeNext only ever returns a path on this site', () => {
   assert.equal(safeNext('/jobs/1001-cashier?x=1#top'), '/jobs/1001-cashier?x=1#top')
   for (const bad of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/jobs\r', 'https://evil.example', '', null]) {
-    assert.equal(safeNext(bad), '/my-work', JSON.stringify(bad))
+    assert.equal(safeNext(bad), '/dashboard', JSON.stringify(bad))
   }
 })
 

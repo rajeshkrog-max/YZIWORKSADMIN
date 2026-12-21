@@ -45,7 +45,7 @@ export default function ApplicantCard({ applicant, onChange }) {
     let reason
     if (FINAL_MOVES.includes(status)) {
       if (!window.confirm(`Mark ${a.name || 'this person'} as ${HR_STATUS_LABELS[status]}? This cannot be undone.`)) return
-      if (status === 'rejected') reason = window.prompt('A short reason, for HR only (optional):') ?? undefined
+      if (status === 'rejected') reason = window.prompt('A short reason, for the recruitment team only (optional):') ?? undefined
     }
     setError('')
     setBusy(true)
@@ -117,7 +117,7 @@ export default function ApplicantCard({ applicant, onChange }) {
         )}
         {admin && a.status === 'selected' && (
           placement ? (
-            <Link to="/hr/engagements" className={BTN_GHOST}>Open placement</Link>
+            <Link to="/recruitment/engagements" className={BTN_GHOST}>Open placement</Link>
           ) : (
             <button type="button" className={BTN_GHOST} disabled={busy} onClick={startPlacement}>Start placement</button>
           )

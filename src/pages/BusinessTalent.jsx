@@ -92,7 +92,7 @@ export default function BusinessTalent() {
   if (loading || !me) return <MpShell><Spinner /></MpShell>
   return (
     <MpShell>
-      <PageHeader eyebrow="For Businesses" title="Find people" subtitle="People who chose to share their profile. You see their skills and availability, never their name. Ask us and we introduce you." actions={<Link to="/business" className={BTN_GHOST}>Back</Link>} />
+      <PageHeader title="Find people" subtitle="People who chose to share their profile. You see their skills and availability, never their name. Ask us and we introduce you." actions={<Link to="/business" className={BTN_GHOST}>Back</Link>} />
       <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
         <Chip on={availability === ''} onClick={() => { setItems(null); setAvailability('') }}>Anyone</Chip>
         {AVAILABILITY_OPTIONS.map(([v, l]) => <Chip key={v} on={availability === v} onClick={() => { setItems(null); setAvailability(v) }}>{l}</Chip>)}

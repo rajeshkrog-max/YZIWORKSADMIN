@@ -43,9 +43,9 @@ export default function ResumeBlock({ hasProfile, resume, onChange }) {
   }
 
   return (
-    <Section title="Résumé" description="Optional. One PDF up to 5 MB. HR sees it only for jobs you apply to.">
+    <Section title="Resume" description="Optional. One PDF, up to 5 MB. Recruiters see it only for opportunities you apply to.">
       {!hasProfile ? (
-        <p className="text-sm text-fg/55">Save your profile first, then add your résumé here.</p>
+        <p className="text-sm text-fg/55">Save your profile above to unlock resume upload.</p>
       ) : resume ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-fg/[0.06] text-fg/60"><Icon name="file" className="h-5 w-5" /></span>

@@ -19,7 +19,7 @@ export default function NotFound() {
           <Link to="/" className="rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink px-6 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">
             Go to the home page
           </Link>
-          <Link to="/jobs" className="rounded-full border border-fg/15 px-6 py-2.5 text-sm text-fg/85 transition hover:border-fg/35">
+          <Link to="/work" className="rounded-full border border-fg/15 px-6 py-2.5 text-sm text-fg/85 transition hover:border-fg/35">
             Find work
           </Link>
         </div>

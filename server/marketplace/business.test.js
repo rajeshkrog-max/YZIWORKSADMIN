@@ -72,11 +72,14 @@ test('spec 0013 AC-6: /me tells the menus whether the account has a job seeker p
   assert.deepEqual([me.hasProfile, me.employer.name], [false, 'Zed Works'])
 })
 
-test('a typed email without Google proof cannot sign a business up', async () => {
+test('22 Dec 2026: Google is not required to sign a business up; the confirmed WhatsApp number is the proof', async () => {
   const user = await app.signIn('typed@biz.test')
+  const business = await signUpBusiness(app.prisma, { userId: user.id, emailVerified: false, employerIds: [] }, { name: 'Typed Traders', contactPhone: '9876543211' })
+  assert.equal(business.approvalStatus, 'pending')
+  // A second business for the same person is still refused.
   await assert.rejects(
-    signUpBusiness(app.prisma, { userId: user.id, emailVerified: false, employerIds: [] }, SHOP),
-    (e) => e.body?.error === 'google_sign_in_required',
+    signUpBusiness(app.prisma, { userId: user.id, emailVerified: false, employerIds: [business.id] }, { ...SHOP, name: 'Another Shop' }),
+    (e) => e.body?.error === 'already_has_business',
   )
 })
 

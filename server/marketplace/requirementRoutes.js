@@ -24,7 +24,7 @@ export const REQUIREMENT_ROUTES = [
       signedIn(ctx)
       submits(ctx.viewer.userId)
       const requirement = await submitRequirement(ctx.prisma, ctx.viewer, await readJson(ctx.req))
-      void sendPush({ title: 'New hiring requirement', body: String(requirement?.title ?? '').slice(0, 80), url: '/hr/jobs', tag: 'requirement' })
+      void sendPush({ title: 'New hiring requirement', body: String(requirement?.title ?? '').slice(0, 80), url: '/recruitment/jobs', tag: 'requirement' })
       ctx.send(201, { requirement })
     },
   },

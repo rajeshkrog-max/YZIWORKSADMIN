@@ -25,7 +25,7 @@ export function formatDate(iso) {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-export const jobPath = (job) => `/jobs/${job.ref}-${job.slug}`
+export const jobPath = (job) => `/work/${job.ref}-${job.slug}`
 
 const DAY = 86400000
 const todayUtc = () => {

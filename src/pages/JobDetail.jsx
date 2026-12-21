@@ -174,13 +174,13 @@ export default function JobDetail() {
 
   return (
     <MpShell>
-      <Link to="/jobs" className={BTN_TEXT}>
+      <Link to="/work" className={BTN_TEXT}>
         <Icon name="arrowLeft" className="h-4 w-4" /> All jobs
       </Link>
       {state === 'loading' && <DetailSkeleton />}
       {state === 'missing' && (
         <div className="mt-8">
-          <EmptyState icon="search" title="Job not found" action={<Link to="/jobs" className={BTN_PRIMARY}>See open jobs</Link>}>
+          <EmptyState icon="search" title="Job not found" action={<Link to="/work" className={BTN_PRIMARY}>See open jobs</Link>}>
             This job may have been taken down. Have a look at the other jobs.
           </EmptyState>
         </div>

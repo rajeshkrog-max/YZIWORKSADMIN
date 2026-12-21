@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import productionsLogo from '../assets/aboutus/verticals/yzi-productions.png'
 import eventsLogo from '../assets/aboutus/verticals/yzi-events.png'
 import studiosLogo from '../assets/aboutus/verticals/yzi-studios.png'
@@ -9,6 +10,7 @@ const wings = [
     key: 'skillzone',
     logo: skillzoneLogo,
     name: 'SkillZone',
+    href: 'https://skillzone.youngzoneindia.com',
     tagline: 'AI-Powered Skilling Portal',
     // Standalone wordmark, not the shared YZI glyph — needs different sizing.
     logoClass: 'h-8 md:h-9'
@@ -17,13 +19,15 @@ const wings = [
     key: 'works',
     logo: worksLogo,
     name: 'YZI Works',
-    tagline: 'The Community Platform',
+    href: '/',
+    tagline: 'The Work Marketplace',
     logoClass: 'h-11 md:h-13'
   },
   {
     key: 'events',
     logo: eventsLogo,
     name: 'YZI Events',
+    href: 'https://www.youngzoneindia.com/events',
     tagline: 'Experiences & Live Entertainment',
     logoClass: 'h-11 md:h-13'
   },
@@ -31,6 +35,7 @@ const wings = [
     key: 'studios',
     logo: studiosLogo,
     name: 'YZI Studios',
+    href: 'https://www.youngzoneindia.com/studios',
     tagline: 'Film, Content & Production',
     logoClass: 'h-11 md:h-13'
   }
@@ -151,13 +156,10 @@ function OurVerticals() {
 
       <div className="relative max-w-5xl mx-auto px-6">
         <div className="text-center mb-16 md:mb-20">
-          <p className="text-accent-cyan-fg text-xs md:text-sm tracking-[0.3em] uppercase mb-4 font-medium">
-            Our Ecosystem
-          </p>
           <h2 className="text-3xl md:text-5xl font-bold mb-4">
-            One Parent.{' '}
+            Our{' '}
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">
-              Four Verticals.
+              Ecosystem
             </span>
           </h2>
           <p className="text-yzi-muted text-base md:text-lg max-w-xl mx-auto leading-relaxed">
@@ -196,9 +198,13 @@ function OurVerticals() {
 
         {/* ===== Wings: SkillZone / YZI Works / Events / Studios ===== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-          {wings.map((wing) => (
+          {wings.map((wing) => {
+            const external = /^https?:/.test(wing.href)
+            const Tag = external ? 'a' : Link
+            const linkProps = external ? { href: wing.href, target: '_blank', rel: 'noreferrer' } : { to: wing.href }
+            return (
             <HoloCard key={wing.key}>
-              <div className="flex flex-col items-center text-center px-4 py-8 md:px-6 md:py-10 h-full">
+              <Tag {...linkProps} aria-label={wing.name} className="flex flex-col items-center text-center px-4 py-8 md:px-6 md:py-10 h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60">
                 <div className="flex-1 flex items-center justify-center mb-4 md:mb-5">
                   <img
                     src={wing.logo}
@@ -213,9 +219,10 @@ function OurVerticals() {
                 <p className="text-yzi-muted text-[11px] md:text-xs mt-1 leading-snug">
                   {wing.tagline}
                 </p>
-              </div>
+              </Tag>
             </HoloCard>
-          ))}
+            )
+          })}
         </div>
       </div>
 

@@ -16,10 +16,13 @@ export async function getOwnBusiness(prisma, viewer) {
   return business ? { ...business, role: member?.role ?? 'member' } : null
 }
 
-/** Google sign in only (the email is proven), one business per person, never linked to an existing name. */
+/**
+ * Any signed in person (Google or WhatsApp), one business per person, never linked to an existing name.
+ * Google is not required (22 Dec 2026): the business phone is confirmed by a WhatsApp code (spec 0013 AC-4)
+ * and our team approves every business before it can send a requirement.
+ */
 export async function signUpBusiness(prisma, viewer, input) {
   if (!viewer?.userId) throw forbidden()
-  if (!viewer.emailVerified) throw new MarketplaceError(422, { error: 'google_sign_in_required', message: 'Please sign in with Google to add your business.' })
   if (viewer.employerIds?.length) throw new MarketplaceError(409, { error: 'already_has_business', message: 'You already have a business on YZI Works.' })
   try {
     await createEmployer(prisma, viewer, input)

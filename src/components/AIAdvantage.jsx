@@ -8,12 +8,11 @@ function AIAdvantage() {
         
         {/* Title */}
         <div className="text-center mb-16">
-          <p className="text-accent-cyan-fg text-sm tracking-widest uppercase mb-3">The Real Power</p>
           <h2 className="text-3xl md:text-5xl font-bold mb-4">
             Powered by AI 
           </h2>
           <p className="text-yzi-muted text-lg max-w-2xl mx-auto">
-            YZI Works is not just a community. It is an intelligent system that organizes, matches, tracks and records everything — so both individuals and organizations can work with complete clarity.
+            YZI Works is not just a work marketplace. It is an intelligent system that organizes, matches, tracks and records everything — so both talent and employers can work with complete clarity.
           </p>
         </div>
 
@@ -33,7 +32,7 @@ function AIAdvantage() {
               </div>
               <h3 className="text-xl font-semibold mb-3">Smart Matching</h3>
               <p className="text-yzi-muted text-sm leading-relaxed">
-                AI matches the right talent with the right opportunity based on skills, availability and performance history.
+                AI reads your profile and résumé, then matches you with opportunities that fit your skills, city and availability. Employers get matched talent the same way.
               </p>
             </div>
 
@@ -42,9 +41,9 @@ function AIAdvantage() {
               <div className="w-11 h-11 rounded-xl bg-yzi-pink/10 flex items-center justify-center mb-5">
                 <span className="text-yzi-pink light:text-pink-600 text-xl font-medium">02</span>
               </div>
-              <h3 className="text-xl font-semibold mb-3">Work & Payment Tracking</h3>
+              <h3 className="text-xl font-semibold mb-3">Applications & Placement Tracking</h3>
               <p className="text-yzi-muted text-sm leading-relaxed">
-                Every task, milestone and payment is tracked automatically. No confusion. Full transparency for both sides.
+                Every application and every requirement shows where it stands, from applied to selected and placed. No guessing. Clear status for both sides.
               </p>
             </div>
 
@@ -55,7 +54,7 @@ function AIAdvantage() {
               </div>
               <h3 className="text-xl font-semibold mb-3">Complete Record Keeping</h3>
               <p className="text-yzi-muted text-sm leading-relaxed">
-                Your entire work history, ratings, completed projects and earnings stay organized in one intelligent dashboard.
+                Your profile, résumé, applications and AI Sera reports stay organized in one dashboard. Employers keep every requirement and placement in one place.
               </p>
             </div>
 

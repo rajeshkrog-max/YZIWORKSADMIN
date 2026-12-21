@@ -348,7 +348,7 @@ export function Editor({ jobRef, intake = null }) {
         return setError(
           <>
             This job already exists, maybe as a draft.{' '}
-            <Link to={`/hr/jobs/${r.data.ref}`} className="font-medium underline underline-offset-4">Open job #{r.data.ref}</Link>
+            <Link to={`/recruitment/jobs/${r.data.ref}`} className="font-medium underline underline-offset-4">Open job #{r.data.ref}</Link>
           </>,
         )
       }
@@ -358,7 +358,7 @@ export function Editor({ jobRef, intake = null }) {
     if (isNew) {
       const reused = r.data.job.employerReused
       const notice = reused ? `Saved. "${reused}" was already on file, so it was used and its contact details were not changed.` : ''
-      return navigate(`/hr/jobs/${r.data.job.ref}`, { replace: true, state: notice ? { notice } : null })
+      return navigate(`/recruitment/jobs/${r.data.job.ref}`, { replace: true, state: notice ? { notice } : null })
     }
     setJob(r.data.job)
     setForm(fromJob(r.data.job))
@@ -377,7 +377,7 @@ export function Editor({ jobRef, intake = null }) {
 
   return (
     <>
-      <Link to="/hr/jobs" className={BTN_TEXT}>
+      <Link to="/recruitment/jobs" className={BTN_TEXT}>
         <Icon name="arrowLeft" className="h-4 w-4" /> All jobs
       </Link>
       <div className="mt-4">
@@ -386,7 +386,7 @@ export function Editor({ jobRef, intake = null }) {
           actions={
             !isNew &&
             job.visible && (
-              <Link to={`/jobs/${job.ref}-${job.slug}`} className={BTN_GHOST}>
+              <Link to={`/work/${job.ref}-${job.slug}`} className={BTN_GHOST}>
                 <Icon name="eye" /> See it on the board
               </Link>
             )
@@ -552,7 +552,7 @@ export function Editor({ jobRef, intake = null }) {
               {[
                 ['active', 'Active', 'Off shows the job greyed out as expired.'],
                 // Spec 0009 AC-7: a draft is saved hidden; Visible can be switched on after Publish.
-                ['visible', 'Visible', intake ? 'Drafts stay hidden. Switch this on after you publish.' : 'Off hides the job from everyone but HR.', Boolean(intake)],
+                ['visible', 'Visible', intake ? 'Drafts stay hidden. Switch this on after you publish.' : 'Off hides it from everyone but the recruitment team.', Boolean(intake)],
                 ['masked', 'Masked', 'On shows the company as ******** to visitors who are not signed in.'],
               ].map(([k, label, hint, locked]) => (
                 <div key={k} className="flex items-start justify-between gap-4">
@@ -569,7 +569,7 @@ export function Editor({ jobRef, intake = null }) {
           {saved && <Notice tone="ok">{saved}</Notice>}
           <div className="flex gap-3">
             <button type="submit" className={`${BTN_PRIMARY} flex-1 py-3`} disabled={busy}>{busy ? 'Saving…' : intake ? 'Save draft' : isNew ? 'Add job' : 'Save changes'}</button>
-            <Link to="/hr/jobs" className={`${BTN_GHOST} py-3`}>Cancel</Link>
+            <Link to="/recruitment/jobs" className={`${BTN_GHOST} py-3`}>Cancel</Link>
           </div>
         </aside>
       </form>
@@ -582,7 +582,7 @@ export function Editor({ jobRef, intake = null }) {
 export default function HrJobEdit() {
   const { ref } = useParams()
   useEffect(() => {
-    document.title = 'HR job · YZI Works'
+    document.title = 'Requirement · Recruitment · YZI Works'
   }, [])
   return (
     <MpShell>

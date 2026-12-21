@@ -5,8 +5,11 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
  * add, remove or rename files in that folder and this list updates itself,
  * no import list to maintain by hand.
  */
+// 22 Dec 2026: photos with the founders and team in them are left out (the negative pattern keeps them out of
+// the build as well). The files stay in the folder, so putting one back is deleting its name from this list:
+// 2.jpeg and 4.jpeg (team photos) and 11.jpeg and 12.jpeg (the two posters with the team as host).
 const photoModules = import.meta.glob(
-  '../assets/aboutus/photos/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}',
+  ['../assets/aboutus/photos/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}', '!../assets/aboutus/photos/{2,4,11,12}.jpeg'],
   { eager: true, import: 'default' }
 )
 

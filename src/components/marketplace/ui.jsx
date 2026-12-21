@@ -1,6 +1,7 @@
 // Building blocks for the marketplace pages, in the site's look (tokens from src/index.css).
 // One place for buttons, fields, cards, badges, avatars and empty states, so every page reads the same.
 import Icon from './icons'
+import Icon3d from './Icon3d'
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface'
 
@@ -157,12 +158,16 @@ export function PageHeader({ eyebrow, title, subtitle, actions, children }) {
 }
 
 /** A calm "nothing here" block with an icon, a line, and an optional action. */
-export function EmptyState({ icon = 'briefcase', title, children, action }) {
+export function EmptyState({ icon = 'briefcase', icon3d, title, children, action }) {
   return (
     <div className={`${CARD} flex flex-col items-center px-6 py-14 text-center`}>
-      <span className="grid h-14 w-14 place-items-center rounded-2xl border border-fg/10 bg-gradient-to-br from-yzi-orange/15 to-yzi-pink/10 text-accent-orange-fg">
-        <Icon name={icon} className="h-6 w-6" />
-      </span>
+      {icon3d ? (
+        <Icon3d name={icon3d} className="h-20 w-20 drop-shadow-[0_10px_18px_rgba(255,61,110,0.25)]" />
+      ) : (
+        <span className="grid h-14 w-14 place-items-center rounded-2xl border border-fg/10 bg-gradient-to-br from-yzi-orange/15 to-yzi-pink/10 text-accent-orange-fg">
+          <Icon name={icon} className="h-6 w-6" />
+        </span>
+      )}
       <h2 className="mt-5 text-lg font-semibold">{title}</h2>
       {children && <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-fg/60">{children}</p>}
       {action && <div className="mt-6">{action}</div>}

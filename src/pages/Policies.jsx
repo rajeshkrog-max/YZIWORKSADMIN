@@ -3,11 +3,12 @@ import Footer from '../components/Footer'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
 import BackLink from '../components/BackLink'
 
-const UPDATED = '26 October 2026'
+const UPDATED = '22 December 2026'
 const CONTACT_EMAIL = 'support@yziworks.com'
+const DATA_EMAIL = 'data@yziworks.com'
 
-// The Terms and the Refund Policy that the Meet Sera pay screen links to. They describe
-// what the backend actually does (one interview per email, one free restart, report retry).
+// The Terms and the Refund Policy cover the whole platform (talent, businesses and Meet AI Sera, 22 Dec 2026).
+// The Sera parts describe what the backend actually does (one interview per email, one free restart, report retry).
 const PAGES = {
   terms: {
     title: 'Terms of Use',
@@ -15,56 +16,70 @@ const PAGES = {
       {
         heading: 'Who we are',
         body: [
-          'yziworks.com is run by YZI Productions Private Limited (Young Zone India). These terms cover the website and Meet Ai Sera, our AI mock interview at /meet-sera. By using them you agree to these terms.',
+          'yziworks.com (YZI Works) is run by YZI Productions Private Limited (Young Zone India). These terms apply to everyone who uses the website and the platform: people looking for work, businesses looking for people, our recruitment team, and Meet AI Sera, our AI interview and matching tool. By using YZI Works you agree to these terms.',
         ],
       },
       {
-        heading: 'What Meet Ai Sera is',
+        heading: 'What YZI Works offers',
         body: [
-          'Meet Ai Sera is a practice interview with AI voice interviewers. You upload one PDF resume, pick one of three offers built from it, and take a screening, HR and final round. At the end you get an on-screen report and a PDF.',
-          'It is practice and feedback only. It is not a job offer, an assessment for any employer, or a guarantee of any result. The report is written by AI from what you said and can contain mistakes.',
+          'YZI Works is a work marketplace. People can browse opportunities, create a profile, apply and follow their applications. Businesses can send requirements and find people, and our team checks, shortlists and coordinates on their behalf.',
+          'We do not promise any job, hire or number of applicants. Opportunities are posted by or on behalf of businesses, and the hiring decision is always theirs.',
+        ],
+      },
+      {
+        heading: 'What Meet AI Sera is',
+        body: [
+          'Meet AI Sera is an AI-led resume review, matching offers and a quick interview session with AI voice interviewers. You upload one PDF resume, pick one of three offers built from it, and take three short voice rounds. At the end you get an on-screen report and a PDF.',
+          'It is guidance, not a job offer or a guarantee of any result. The report is written by AI from what you said and can contain mistakes. If an employer assigns an interview session to you, whether you take it is your decision.',
         ],
       },
       {
         heading: 'Your account',
         body: [
-          'You sign in with Google, or with your WhatsApp number and an email you type in. Each email gets one interview. Use an email you own and details that are true. A paid interview or a student seat is for the person who signed in and cannot be transferred.',
+          'You sign in with Google, or with your WhatsApp number and an email you type in. Use an email you own and details that are true. Each email gets one Meet AI Sera interview. A paid interview or a student seat is for the person who signed in and cannot be transferred.',
+        ],
+      },
+      {
+        heading: 'For businesses',
+        body: [
+          'Our team checks every business before it can send requirements. Give true details about your business and about the people you need, and use what we share about candidates only for the hiring it was shared for. We may pause or remove a business that breaks these terms.',
         ],
       },
       {
         heading: 'Price and payment',
         body: [
-          'A New User interview costs ₹249 (inclusive of taxes, if any), paid once through Razorpay before the interview starts. Student interviews use a code from your campus and are not charged. We never see or store your card or UPI details.',
+          'A New User Meet AI Sera interview costs ₹249 (inclusive of taxes, if any), paid once through Razorpay before the interview starts. Student interviews use a code from your campus and are not charged. We never see or store your card or UPI details.',
         ],
       },
       {
         heading: 'Your data',
         body: [
-          'We keep your name, email, phone number, resume, the transcript of your interview and your report so we can run the interview and show you the report. Your resume and answers are processed by our service providers (OpenAI for analysis, Vapi for the voice call, Cloudflare for storage, Razorpay for payment). We do not sell your data. To have your data deleted, write to us at the address below.',
+          'We keep your name, email, phone number, resume, the transcript of your interview and your report so we can run the interview and show you the report. Your resume and answers are processed by our service providers (AI services for analysis, Vapi for the voice call, Cloudflare for storage, Razorpay for payment). We do not sell your data.',
+          `To have your data deleted, write to ${DATA_EMAIL}.`,
         ],
       },
       {
-        // Spec 0008 AC-9: matches the consent texts and PROFILE_CONSENT_VERSION in consentText.js.
-        // Draft for owner approval (Anurag or Shivam) before it ships.
+        // Spec 0008 AC-9: matches the consent texts and PROFILE_CONSENT_VERSION in consentText.js. The consent
+        // wording itself is unchanged on 22 Dec 2026; only this explanation says "recruitment team" instead of "HR team".
         heading: 'Your profile on YZI Works (version 2026-11-30)',
         body: [
           'To apply for work on YZI Works you create a profile: your name, date of birth, city, the kinds of work you want, how you want to work, your availability, your skills, and if you choose, expected pay, a short description and a PDF resume.',
-          'When you tick "YZI may use my profile to match me with work", we use your profile to show you jobs that fit, to send your applications to our HR team, and to let our team match you with work. Our HR team sees your profile and resume only for jobs you apply to, and every time they open your resume it is recorded.',
+          'When you tick "YZI may use my profile to match me with work", we use your profile to show you opportunities that fit, to send your applications to our recruitment team, and to let our team match you with work. Our recruitment team sees your profile and resume only for opportunities you apply to, and every time they open your resume it is recorded.',
           'When you tick "YZI may share my profile with employers it matches me with", we may share your profile (not your email, phone number or date of birth) with an employer we match you with. This is optional.',
-          'You can turn either off at any time in My profile, under Privacy. Turning off the first one takes you out of job matching straight away and stops our HR team seeing your profile and resume; your past applications stay on record. To have your data deleted, write to us at the address below.',
+          `You can turn either off at any time in My profile, under Privacy. Turning off the first one takes you out of matching straight away and stops our recruitment team seeing your profile and resume; your past applications stay on record. To have your data deleted, write to ${DATA_EMAIL}.`,
           'You must be 18 or over to create a profile.',
         ],
       },
       {
         heading: 'Fair use',
         body: [
-          "Don't try to get around the one-interview-per-email rule, the payment or the seat limits, upload someone else's resume, or interfere with the service. We may refuse or end an interview that breaks these terms.",
+          "Please don't try to get around the one-interview-per-email rule, the payment or the seat limits, upload someone else's resume, post false requirements, or interfere with the service. We may refuse or end a session, or remove an account, that breaks these terms.",
         ],
       },
       {
         heading: 'Liability',
         body: [
-          'We work to keep the service available but cannot promise it will never fail. If an interview fails because of us, our Refund Policy applies. Beyond that, to the extent the law allows, our liability is limited to the amount you paid for the interview.',
+          'We work to keep the service available but cannot promise it will never fail. If an interview fails because of us, our Refund Policy applies. Beyond that, to the extent the law allows, our liability is limited to the amount you paid us for the service concerned.',
         ],
       },
       {
@@ -81,15 +96,15 @@ const PAGES = {
       {
         heading: 'If something goes wrong on our side',
         body: [
-          'Paid twice, or paid and the interview never started: we refund the extra or unused payment in full. If you paid but the page did not confirm it, sign in again with the same email: the payment is found and you are not asked to pay again.',
-          'The call dropped before the offers appeared: you get one free restart, without paying again. If the restart also fails because of us, we refund in full.',
-          'The interview finished but no report was produced (we retry once automatically): we refund in full, or we offer you a new interview, whichever you prefer.',
+          'Paid twice, or paid and your session never started: we refund the extra or unused payment in full. If you paid but the page did not confirm it, sign in again with the same email. We will find your payment, and you will not be asked to pay again.',
+          'The call dropped before your offers appeared: you get one free restart, without paying again. If the restart also fails because of us, we refund in full.',
+          'Your session finished but no report was produced (we retry once automatically): we refund in full, or we offer you a new session, whichever you prefer.',
         ],
       },
       {
         heading: 'When we do not refund',
         body: [
-          'Once an interview has taken place and the report has been produced, the fee is not refundable, including when you ended the call early yourself or did not answer the questions. A student interview is not paid, so there is nothing to refund.',
+          'Once a session has taken place and the report has been produced, the fee is not refundable, including when you ended the call early yourself or did not answer the questions. Student sessions are free, so there is nothing to refund.',
         ],
       },
       {
@@ -130,6 +145,11 @@ function Policies({ page }) {
         <p className="mt-10 text-[15px] text-fg/75">
           Questions: <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2 hover:text-fg">{CONTACT_EMAIL}</a>
         </p>
+        {page === 'terms' && (
+          <p className="mt-2 text-[15px] text-fg/75">
+            Data deletion requests: <a href={`mailto:${DATA_EMAIL}`} className="underline underline-offset-2 hover:text-fg">{DATA_EMAIL}</a>
+          </p>
+        )}
       </main>
       <Footer />
       <FloatingThemeToggle />

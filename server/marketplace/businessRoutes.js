@@ -50,13 +50,12 @@ export const BUSINESS_ROUTES = [
       signedIn(ctx)
       signups(ctx.viewer.userId)
       const { msg91Token, ...input } = await readJson(ctx.req)
-      // signUpBusiness refuses first when the person has no Google proof or already has a business, so those
-      // answers do not cost a code check.
-      if (ctx.viewer.emailVerified && !ctx.viewer.employerIds?.length) {
+      // signUpBusiness refuses first when the person already has a business, so that answer does not cost a code check.
+      if (!ctx.viewer.employerIds?.length) {
         input.contactPhone = await provenBusinessPhone(ctx, { phone: input.contactPhone, msg91Token })
       }
       const business = await signUpBusiness(ctx.prisma, ctx.viewer, input)
-      void sendPush({ title: 'New business to approve', body: String(business?.name ?? '').slice(0, 80), url: '/hr/employers', tag: 'business' })
+      void sendPush({ title: 'New business to approve', body: String(business?.name ?? '').slice(0, 80), url: '/recruitment/employers', tag: 'business' })
       ctx.send(201, { business })
     },
   },

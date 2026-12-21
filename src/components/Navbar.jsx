@@ -2,12 +2,10 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import Logo from './Logo'
 import ChoiceModal from './ChoiceModal'
-import EarlyBuildersForm from './EarlyBuildersForm'
-import EarlyPartnersForm from './EarlyPartnersForm'
 import ThemeToggle from '../theme/ThemeToggle'
 import { useMe } from './marketplace/useMe'
 import AccountMenu from './marketplace/AccountMenu'
-import { isBusinessOnly } from './marketplace/menuRules'
+import { mainLinks } from './marketplace/menuRules'
 import { signOut } from '../services/marketplaceAuthService'
 
 // Desktop nav links: on hover/focus a thin orange→blue underline grows from the
@@ -29,11 +27,9 @@ const mobileLink = ({ isActive }) => `block py-2 ${isActive ? 'font-medium text-
 
 function Navbar() {
   const [isChoiceOpen, setIsChoiceOpen] = useState(false)
-  const [isBuildersOpen, setIsBuildersOpen] = useState(false)
-  const [isPartnersOpen, setIsPartnersOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { me } = useMe()
-  const workMenus = !isBusinessOnly(me)
+  const links = mainLinks(me)
 
   return (
     <>
@@ -50,35 +46,25 @@ function Navbar() {
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
             {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
-            {workMenus && <NavLink to="/jobs" className={navLink}>Find Work</NavLink>}
-            <NavLink to="/business" className={navLink}>For Businesses</NavLink>
-            <NavLink to="/meet-sera" className={navLink}>
-              Meet Ai Sera
-            </NavLink>
-            <NavLink to="/about" className={navLink}>About Us</NavLink>
-            {me && workMenus && (
-              <NavLink to="/my-work" className={navLink}>My Work</NavLink>
-            )}
-            {me?.roles?.hr && (
-              <NavLink to="/hr/jobs" className={navLink}>HR workspace</NavLink>
-            )}
+            {links.map(([to, label]) => (
+              <NavLink key={to} to={to} end={to === '/business'} className={navLink}>{label}</NavLink>
+            ))}
           </div>
 
-          {/* Desktop account and CTA (spec 0008 AC-1): Sign in for guests; the account menu (My profile, HR
-              workspace, Sign out) for signed in people. */}
+          {/* Desktop account and CTA (spec 0008 AC-1): Sign in and Sign up for guests; the account menu for
+              signed in people. */}
           <div className="hidden md:flex items-center gap-4">
           {me ? (
             <AccountMenu me={me} onSignOut={() => signOut()} />
           ) : (
             <Link to="/signin" className={`${NAV_LINK_CLASS} ${IDLE} text-sm text-fg/80`}>Sign in</Link>
           )}
-          {/* The program forms are for people who have not joined yet; About Us still has them for everyone. */}
           {!me && (
             <button
               onClick={() => setIsChoiceOpen(true)}
               className="px-5 py-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium hover:scale-105 transition-transform"
             >
-              Apply Now
+              Sign up
             </button>
           )}
           </div>
@@ -110,40 +96,17 @@ function Navbar() {
           <div className="md:hidden bg-pure/95 border-t border-fg/10 px-5 py-6 space-y-4">
             {/* Same items and order as the desktop row (spec 0008 AC-1); My profile and Sign out live in the
                 account menu beside the hamburger. */}
-            {workMenus && (
+            {links.map(([to, label]) => (
               <NavLink
-                to="/jobs"
+                key={to}
+                to={to}
+                end={to === '/business'}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={mobileLink}
               >
-                Find Work
+                {label}
               </NavLink>
-            )}
-            <NavLink
-              to="/business"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={mobileLink}
-            >
-              For Businesses
-            </NavLink>
-            <NavLink
-              to="/meet-sera"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={mobileLink}
-            >
-              Meet Ai Sera
-            </NavLink>
-            <NavLink
-              to="/about"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={mobileLink}
-            >
-              About Us
-            </NavLink>
-            {me && workMenus && <NavLink to="/my-work" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>My Work</NavLink>}
-            {me?.roles?.hr && (
-              <NavLink to="/hr/jobs" onClick={() => setIsMobileMenuOpen(false)} className={mobileLink}>HR workspace</NavLink>
-            )}
+            ))}
             {!me && <Link to="/signin" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">Sign in</Link>}
             <div className="flex items-center justify-between py-2">
               <span className="text-fg/90">Theme</span>
@@ -157,28 +120,14 @@ function Navbar() {
                 }}
                 className="w-full mt-2 py-3 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium"
               >
-                Join Now
+                Sign up
               </button>
             )}
           </div>
         )}
       </nav>
 
-      <ChoiceModal
-        isOpen={isChoiceOpen}
-        onClose={() => setIsChoiceOpen(false)}
-        onSelectBuilder={() => {
-          setIsChoiceOpen(false)
-          setIsBuildersOpen(true)
-        }}
-        onSelectPartner={() => {
-          setIsChoiceOpen(false)
-          setIsPartnersOpen(true)
-        }}
-      />
-
-      <EarlyBuildersForm isOpen={isBuildersOpen} onClose={() => setIsBuildersOpen(false)} />
-      <EarlyPartnersForm isOpen={isPartnersOpen} onClose={() => setIsPartnersOpen(false)} />
+      <ChoiceModal isOpen={isChoiceOpen} onClose={() => setIsChoiceOpen(false)} />
     </>
   )
 }

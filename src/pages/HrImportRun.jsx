@@ -18,7 +18,7 @@ function Run({ id }) {
   if (!run) return <Spinner />
   return (
     <>
-      <Link to="/hr/import" className={BTN_TEXT}>
+      <Link to="/recruitment/import" className={BTN_TEXT}>
         <Icon name="arrowLeft" className="h-4 w-4" /> Import
       </Link>
       <div className="mt-4">

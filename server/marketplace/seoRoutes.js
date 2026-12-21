@@ -8,7 +8,7 @@ import { limiter, MINUTE } from './guards.js'
 const reads = limiter(30, MINUTE)
 // The first SITE_ORIGINS entry, like marketplace.js (not imported from there: that file imports this one).
 const originOf = (env) => String(env.SITE_ORIGINS || 'https://yziworks.com').split(',')[0].trim().replace(/\/+$/, '')
-const STATIC = ['/', '/jobs', '/about', '/application-process', '/meet-sera', '/business']
+const STATIC = ['/', '/work', '/about', '/application-process', '/meet-sera', '/business']
 
 export const SEO_ROUTES = [
   {
@@ -25,7 +25,7 @@ export const SEO_ROUTES = [
         ORDER BY pj."published_at" DESC NULLS LAST LIMIT 5000`
       const pages = [
         ...STATIC.map((path) => ({ path })),
-        ...rows.map((r) => ({ path: `/jobs/${Number(r.ref)}-${opportunitySlug(r.title, r.city_label)}`, lastmod: r.published_at ? new Date(r.published_at).toISOString().slice(0, 10) : undefined })),
+        ...rows.map((r) => ({ path: `/work/${Number(r.ref)}-${opportunitySlug(r.title, r.city_label)}`, lastmod: r.published_at ? new Date(r.published_at).toISOString().slice(0, 10) : undefined })),
       ]
       ctx.res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=900', 'X-Content-Type-Options': 'nosniff' })
       ctx.res.end(sitemapXml(origin, pages))

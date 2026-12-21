@@ -26,12 +26,19 @@ const HrPayments = lazy(() => import('./pages/HrPayments'))
 const Assessment = lazy(() => import('./pages/Assessment'))
 const Business = lazy(() => import('./pages/Business'))
 const BusinessRequirement = lazy(() => import('./pages/BusinessRequirement'))
+const BusinessRequirements = lazy(() => import('./pages/BusinessRequirements'))
 const HrEmployers = lazy(() => import('./pages/HrEmployers'))
 const BusinessTalent = lazy(() => import('./pages/BusinessTalent'))
 const HrEngagements = lazy(() => import('./pages/HrEngagements'))
 const HrMatching = lazy(() => import('./pages/HrMatching'))
 const HrUsage = lazy(() => import('./pages/HrUsage'))
 const HrAlerts = lazy(() => import('./pages/HrAlerts'))
+
+/** Old addresses keep working (links already sent by WhatsApp and email): /jobs, /my-work and /hr moved on 22 Dec 2026. */
+function MovedTo({ from, to }) {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={`${to}${pathname.slice(from.length)}${search}${hash}`} replace />
+}
 
 /** A new page starts at the top. Back, forward and #links keep their own position. */
 function ScrollToTop() {
@@ -57,33 +64,39 @@ function App() {
           <Route path="/meet-sera" element={<MeetSera />} />
           <Route path="/terms" element={<Policies page="terms" />} />
           <Route path="/refund-policy" element={<Policies page="refund" />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/jobs/:refSlug" element={<JobDetail />} />
+          <Route path="/jobs" element={<MovedTo from="/jobs" to="/work" />} />
+          <Route path="/jobs/*" element={<MovedTo from="/jobs" to="/work" />} />
+          <Route path="/my-work" element={<MovedTo from="/my-work" to="/dashboard" />} />
+          <Route path="/hr/*" element={<MovedTo from="/hr" to="/recruitment" />} />
+          <Route path="/work" element={<Jobs />} />
+          <Route path="/work/:refSlug" element={<JobDetail />} />
           <Route path="/signin" element={<SignIn />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/my-work" element={<MyWork />} />
+          <Route path="/dashboard" element={<MyWork />} />
           <Route path="/assessment" element={<Assessment />} />
           <Route path="/business" element={<Business />} />
           <Route path="/business/assessment" element={<Assessment kind="employer" />} />
           <Route path="/business/talent" element={<BusinessTalent />} />
+          <Route path="/business/requirements" element={<BusinessRequirements />} />
           <Route path="/business/requirements/new" element={<BusinessRequirement />} />
-          <Route path="/hr" element={<Navigate to="/hr/jobs" replace />} />
-          <Route path="/hr/jobs" element={<HrJobs />} />
-          <Route path="/hr/jobs/new" element={<HrJobEdit />} />
-          <Route path="/hr/jobs/import" element={<Navigate to="/hr/import" replace />} />
-          <Route path="/hr/jobs/:ref" element={<HrJobEdit />} />
-          <Route path="/hr/import" element={<HrJobImport />} />
-          <Route path="/hr/imports/:id" element={<HrImportRun />} />
-          <Route path="/hr/team" element={<HrTeam />} />
-          <Route path="/hr/lists" element={<HrLists />} />
-          <Route path="/hr/intake" element={<HrIntake />} />
-          <Route path="/hr/applications" element={<HrApplications />} />
-          <Route path="/hr/payments" element={<HrPayments />} />
-          <Route path="/hr/employers" element={<HrEmployers />} />
-          <Route path="/hr/engagements" element={<HrEngagements />} />
-          <Route path="/hr/matching" element={<HrMatching />} />
-          <Route path="/hr/usage" element={<HrUsage />} />
-          <Route path="/hr/alerts" element={<HrAlerts />} />
+          <Route path="/hr" element={<Navigate to="/recruitment/jobs" replace />} />
+          <Route path="/recruitment" element={<Navigate to="/recruitment/jobs" replace />} />
+          <Route path="/recruitment/jobs" element={<HrJobs />} />
+          <Route path="/recruitment/jobs/new" element={<HrJobEdit />} />
+          <Route path="/recruitment/jobs/import" element={<Navigate to="/recruitment/import" replace />} />
+          <Route path="/recruitment/jobs/:ref" element={<HrJobEdit />} />
+          <Route path="/recruitment/import" element={<HrJobImport />} />
+          <Route path="/recruitment/imports/:id" element={<HrImportRun />} />
+          <Route path="/recruitment/team" element={<HrTeam />} />
+          <Route path="/recruitment/lists" element={<HrLists />} />
+          <Route path="/recruitment/intake" element={<HrIntake />} />
+          <Route path="/recruitment/applications" element={<HrApplications />} />
+          <Route path="/recruitment/payments" element={<HrPayments />} />
+          <Route path="/recruitment/employers" element={<HrEmployers />} />
+          <Route path="/recruitment/engagements" element={<HrEngagements />} />
+          <Route path="/recruitment/matching" element={<HrMatching />} />
+          <Route path="/recruitment/usage" element={<HrUsage />} />
+          <Route path="/recruitment/alerts" element={<HrAlerts />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { SERA_VISITOR_PLAN, formatRupees } from '../config/seraPricing'
-import { SERA_ROUNDS, INTERVIEW_LENGTH_LABEL } from '../config/seraRounds'
+import { SERA_ROUNDS } from '../config/seraRounds'
 
 // Home page teaser for Meet Sera: copy, price and one link to /meet-sera on the
 // left, the interview journey on the right. Prices and rounds come from the
@@ -55,9 +55,8 @@ const JOURNEY = [
     icon: ICONS[r.id] ?? ICONS.screening,
     tint: AVATAR_TINTS[i % AVATAR_TINTS.length],
     title: r.label,
-    detail: `with ${r.interviewer.name} · ${Math.round(r.seconds / 60)} min`,
   })),
-  { key: 'report', icon: ICONS.report, tint: 'from-emerald-400 to-yzi-cyan', title: 'Detailed PDF report', detail: 'Ready right after the interview' },
+  { key: 'report', icon: ICONS.report, tint: 'from-emerald-400 to-yzi-cyan', title: 'Detailed PDF report' },
 ]
 
 function SeraPromo() {
@@ -70,23 +69,15 @@ function SeraPromo() {
 
         {/* Copy, price, the one action */}
         <div className="text-center lg:text-left">
-          <p className="inline-flex items-center gap-2 text-sm text-accent-cyan-fg tracking-widest uppercase mb-5 font-medium">
-            <span className="relative flex w-2 h-2">
-              <span className="absolute inset-0 rounded-full bg-yzi-cyan opacity-75 animate-ping"></span>
-              <span className="relative w-2 h-2 rounded-full bg-yzi-cyan"></span>
-            </span>
-            SERA Interview by YZI Works
-          </p>
-
           <h2 className="text-4xl md:text-5xl font-bold leading-[1.1] tracking-tight mb-5 text-balance">
-            Practice before the{' '}
+            Get better work opportunities through{' '}
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">
-              real interview.
+              AI Sera.
             </span>
           </h2>
 
           <p className="text-base md:text-lg text-yzi-muted max-w-lg mx-auto lg:mx-0 mb-10 leading-relaxed">
-            AI Interview Practice + Detailed PDF Report
+            Resume Review + Matching Offers + Quick Interview Session + Detailed PDF Report
           </p>
 
           <div className="flex flex-col sm:flex-row items-center lg:items-end justify-center lg:justify-start gap-6 sm:gap-8">
@@ -104,7 +95,7 @@ function SeraPromo() {
               to="/meet-sera"
               className="group inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white font-semibold shadow-lg shadow-yzi-pink/25 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-yzi-pink transition-transform duration-300"
             >
-              Meet Ai Sera
+              Learn More
               <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">→</span>
             </Link>
           </div>
@@ -116,9 +107,8 @@ function SeraPromo() {
         <div className="relative w-full max-w-md mx-auto lg:mr-0">
           <div className="absolute -inset-px rounded-3xl bg-gradient-to-br from-yzi-cyan/40 via-yzi-pink/30 to-yzi-orange/40"></div>
           <div className="relative rounded-3xl bg-yzi-card p-6 sm:p-8">
-            <div className="flex items-center justify-between mb-6">
-              <p className="text-xs font-semibold tracking-widest uppercase text-fg/55">Your interview</p>
-              <p className="text-xs text-fg/45">{INTERVIEW_LENGTH_LABEL}</p>
+            <div className="mb-6">
+              <p className="text-xs font-semibold tracking-widest uppercase text-fg/55">Interview Rounds</p>
             </div>
 
             <ol className="relative space-y-5">
@@ -128,10 +118,7 @@ function SeraPromo() {
                   <span className={`shrink-0 w-10 h-10 rounded-full bg-gradient-to-br ${step.tint} flex items-center justify-center text-white ring-4 ring-yzi-card`}>
                     <StepIcon paths={step.icon} />
                   </span>
-                  <div className="text-left">
-                    <p className="font-semibold leading-tight">{step.title}</p>
-                    <p className="text-sm text-yzi-muted">{step.detail}</p>
-                  </div>
+                  <p className="text-left font-semibold leading-tight">{step.title}</p>
                 </li>
               ))}
             </ol>

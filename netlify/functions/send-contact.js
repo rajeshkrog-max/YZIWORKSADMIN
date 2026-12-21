@@ -1,4 +1,4 @@
-import { sendInternalEmail } from '../lib/internalEmail.js'
+import { CONTACT_RECIPIENT, sendInternalEmail } from '../lib/internalEmail.js'
 
 function escapeHtml(value) {
   if (value === null || value === undefined) {
@@ -219,6 +219,7 @@ export async function handler(event) {
       subject: `Contact Form: ${cleanSubject}`,
       heading: 'New contact form message',
       html,
+      to: process.env.CONTACT_EMAIL_TO || CONTACT_RECIPIENT,
       replyTo: cleanEmail,
       env: process.env
     })

@@ -10,7 +10,7 @@ import { switchError } from '../components/marketplace/hrErrors'
 
 /** Quick views over the three switches (the server filters). */
 const VIEWS = [
-  ['all', 'All jobs', {}],
+  ['all', 'All requirements', {}],
   ['board', 'On the board', { visible: true, active: true }],
   ['hidden', 'Hidden', { visible: false }],
   ['inactive', 'Inactive', { active: false }],
@@ -25,8 +25,8 @@ const HIDDEN_VIEWS = [
 ]
 const ALL_VIEWS = [...VIEWS, ...HIDDEN_VIEWS]
 const SWITCHES = [
-  ['active', 'Active', 'Off shows the job greyed out as expired'],
-  ['visible', 'Visible', 'Off hides the job from everyone but HR'],
+  ['active', 'Active', 'Off shows it greyed out as expired'],
+  ['visible', 'Visible', 'Off hides it from everyone but the recruitment team'],
   ['masked', 'Masked', 'On hides the company from visitors who are not signed in'],
 ]
 
@@ -99,7 +99,7 @@ function JobsTable({ initialView = 'all' }) {
           ))}
         </div>
         <label className="relative block lg:w-80">
-          <span className="sr-only">Search jobs</span>
+          <span className="sr-only">Search requirements</span>
           <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
           <input type="search" className={`${INPUT} pl-10`} placeholder="Search title or company" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
@@ -109,16 +109,16 @@ function JobsTable({ initialView = 'all' }) {
         <div className="mt-6">
           <EmptyState
             icon={searching ? 'search' : 'briefcase'}
-            title={searching ? 'No jobs match' : 'No jobs yet'}
+            title={searching ? 'No requirements match' : 'No requirements yet'}
             action={
               searching ? (
-                <button type="button" className={BTN_GHOST} onClick={() => { setQ(''); setView('all') }}>Show all jobs</button>
+                <button type="button" className={BTN_GHOST} onClick={() => { setQ(''); setView('all') }}>Show all requirements</button>
               ) : (
-                <Link to="/hr/import" className={BTN_PRIMARY}><Icon name="upload" /> Import a file</Link>
+                <Link to="/recruitment/import" className={BTN_PRIMARY}><Icon name="upload" /> Import a file</Link>
               )
             }
           >
-            {searching ? 'Try another word or view.' : 'Import a CSV or Excel file, or add a job by hand.'}
+            {searching ? 'Try another word or view.' : 'Import a CSV or Excel file, or add a requirement by hand.'}
           </EmptyState>
         </div>
       ) : (
@@ -126,7 +126,7 @@ function JobsTable({ initialView = 'all' }) {
           <table className="w-full min-w-[760px] text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-fg/45">
               <tr className="border-b border-fg/10">
-                <th scope="col" className="px-5 py-3 font-medium">Job</th>
+                <th scope="col" className="px-5 py-3 font-medium">Requirement</th>
                 <th scope="col" className="px-4 py-3 font-medium">Status</th>
                 <th scope="col" className="px-4 py-3 font-medium">Applied</th>
                 {SWITCHES.map(([k, label, hint]) => (
@@ -143,7 +143,7 @@ function JobsTable({ initialView = 'all' }) {
                       <div className="flex items-center gap-3">
                         <CompanyAvatar name={job.companyName} size="sm" />
                         <div className="min-w-0">
-                          <Link to={`/hr/jobs/${job.ref}`} className="font-medium text-fg hover:text-accent-orange-fg focus-visible:outline-none focus-visible:underline">
+                          <Link to={`/recruitment/jobs/${job.ref}`} className="font-medium text-fg hover:text-accent-orange-fg focus-visible:outline-none focus-visible:underline">
                             {job.title}
                           </Link>
                           <div className="mt-0.5 truncate text-xs text-fg/50">
@@ -192,10 +192,10 @@ function Attention() {
   }, [])
   if (!counts || counts.staleApplied + counts.oldDrafts + counts.pastApplyBy + (counts.fromBusinesses ?? 0) === 0) return null
   const items = [
-    [counts.fromBusinesses, 'Requirements from businesses', '/hr/jobs?view=from_businesses', 'file'],
-    [counts.staleApplied, 'Applications waiting 3+ days', '/hr/applications?stale=1', 'users'],
-    [counts.oldDrafts, 'Drafts untouched for 7+ days', '/hr/jobs?status=draft&staleDrafts=1', 'file'],
-    [counts.pastApplyBy, 'Open jobs past their apply-by date', '/hr/jobs?status=open&pastApplyBy=1', 'clock'],
+    [counts.fromBusinesses, 'Requirements from businesses', '/recruitment/jobs?view=from_businesses', 'file'],
+    [counts.staleApplied, 'Applications waiting 3+ days', '/recruitment/applications?stale=1', 'users'],
+    [counts.oldDrafts, 'Drafts untouched for 7+ days', '/recruitment/jobs?status=draft&staleDrafts=1', 'file'],
+    [counts.pastApplyBy, 'Open requirements past their apply-by date', '/recruitment/jobs?status=open&pastApplyBy=1', 'clock'],
   ].filter(([n]) => n > 0)
   return (
     <section className="mb-8">
@@ -228,7 +228,7 @@ export default function HrJobs() {
   const [params] = useSearchParams()
   const view = viewFromParams(params)
   useEffect(() => {
-    document.title = 'HR jobs · YZI Works'
+    document.title = 'Requirements · Recruitment · YZI Works'
   }, [])
   return (
     <MpShell>
@@ -237,12 +237,12 @@ export default function HrJobs() {
           <>
             <HrTabs />
             <PageHeader
-              title="Jobs"
-              subtitle="New jobs start hidden. Switch Visible on when a job is ready for candidates."
+              title="Requirements"
+              subtitle="New requirements start hidden. Switch Visible on when a requirement is ready for candidates."
               actions={
                 <>
-                  <Link to="/hr/import" className={BTN_GHOST}><Icon name="upload" /> Import file</Link>
-                  <Link to="/hr/jobs/new" className={BTN_PRIMARY}><Icon name="plus" /> Add a job</Link>
+                  <Link to="/recruitment/import" className={BTN_GHOST}><Icon name="upload" /> Import file</Link>
+                  <Link to="/recruitment/jobs/new" className={BTN_PRIMARY}><Icon name="plus" /> Add a requirement</Link>
                 </>
               }
             />

@@ -26,8 +26,11 @@ function PoweredBy() {
   const tileRefs = useRef([])
   const xRef = useRef(0)
   const rafRef = useRef(null)
-  const [isPaused, setIsPaused] = useState(false)
-  const isPausedRef = useRef(false)
+  // Visitors can drag (mouse or finger) or use a trackpad's sideways scroll to move the logos themselves.
+  // The strip keeps drifting on its own and only stops while a hand is on it.
+  const isDraggingRef = useRef(false)
+  const dragRef = useRef({ x: 0, start: 0 })
+  const [isDragging, setIsDragging] = useState(false)
 
   const TILE_WIDTH = 176      // px, matches w-44 below
   const GAP = 40               // px, matches gap-10 below
@@ -37,10 +40,6 @@ function PoweredBy() {
   const RADIUS = STEP * 0.75   // how wide the "spotlight" zone is (tighter = punchier)
 
   useEffect(() => {
-    isPausedRef.current = isPaused
-  }, [isPaused])
-
-  useEffect(() => {
     const singleSetWidth = STEP * partners.length
     let lastTime = performance.now()
 
@@ -48,13 +47,9 @@ function PoweredBy() {
       const dt = (now - lastTime) / 1000
       lastTime = now
 
-      if (!isPausedRef.current) {
-        xRef.current += SPEED * dt
-        // Loop seamlessly once we've scrolled one full set of partners
-        if (xRef.current >= singleSetWidth) {
-          xRef.current -= singleSetWidth
-        }
-      }
+      if (!isDraggingRef.current) xRef.current += SPEED * dt
+      // Loop seamlessly in both directions once we've moved one full set of partners
+      xRef.current = ((xRef.current % singleSetWidth) + singleSetWidth) % singleSetWidth
 
       if (trackRef.current) {
         trackRef.current.style.transform = `translateX(${-xRef.current}px)`
@@ -85,23 +80,48 @@ function PoweredBy() {
 
     rafRef.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the constants above never change
   }, [])
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    isDraggingRef.current = true
+    setIsDragging(true)
+    dragRef.current = { x: e.clientX, start: xRef.current }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const onPointerMove = (e) => {
+    if (!isDraggingRef.current) return
+    xRef.current = dragRef.current.start - (e.clientX - dragRef.current.x)
+  }
+  const endDrag = () => {
+    isDraggingRef.current = false
+    setIsDragging(false)
+  }
+  // A trackpad's sideways swipe moves the logos; the page's own up and down scroll is left alone.
+  const onWheel = (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) xRef.current += e.deltaX
+  }
 
   return (
     <section className="py-24 bg-surface border-t border-fg/5 overflow-hidden">
       <div className="max-w-7xl mx-auto px-6">
         <div className="text-center mb-20">
           <h2 className="text-4xl md:text-5xl font-bold text-fg mb-4">
-            Powered By
+            Supported By
           </h2>
           <div className="w-24 h-1.5 bg-gradient-to-r from-orange-500 via-pink-500 to-purple-500 mx-auto rounded-full"></div>
         </div>
 
         <div
           ref={containerRef}
-          className="relative py-6"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
+          className={`relative py-6 select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{ touchAction: 'pan-y' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onWheel={onWheel}
         >
           <div
             ref={trackRef}

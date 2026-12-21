@@ -19,7 +19,23 @@ export const PAYMENT_ROUTES = [
       }
       if (!ctx.payments) throw new MarketplaceError(503, { error: 'payments_unavailable', message: 'Payment records are not available right now.' })
       const orders = await ctx.payments.listOrders()
-      ctx.send(200, await paymentRecords(orders, async (id) => (await ctx.payments.getSession(id))?.status ?? null))
+      // Full names come from the marketplace account for that email; otherwise the first name on the Sera session.
+      // A lookup that fails only leaves the name out: the payments list still loads.
+      const names = new Map()
+      try {
+        const emails = [...new Set(orders.map((o) => String(o.email ?? '').toLowerCase()).filter(Boolean))]
+        const users = emails.length ? await ctx.prisma.user.findMany({ where: { email: { in: emails } }, select: { email: true, name: true } }) : []
+        for (const u of users) if (u.name) names.set(String(u.email).toLowerCase(), u.name)
+      } catch {
+        /* names are optional */
+      }
+      const nameOf = async (o) => {
+        const known = names.get(String(o.email ?? '').toLowerCase())
+        if (known) return known
+        const sessionId = o.usedBySessionId ?? o.sessionId
+        return sessionId ? ((await ctx.payments.getSession(sessionId))?.firstName ?? null) : null
+      }
+      ctx.send(200, await paymentRecords(orders, async (id) => (await ctx.payments.getSession(id))?.status ?? null, { nameOf }))
     },
   },
 ]

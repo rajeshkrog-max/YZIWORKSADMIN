@@ -28,7 +28,7 @@ before(async () => {
     sendJson: () => assert.fail('real responses only'),
     env: ENV,
     log: () => {},
-    payments: { listOrders: async () => orders, getSession: async (id) => (id === 's1' ? { status: 'completed', rejoinToken: 'never-send-me' } : null) },
+    payments: { listOrders: async () => orders, getSession: async (id) => (id === 's1' ? { status: 'completed', rejoinToken: 'never-send-me', firstName: 'Asha' } : null) },
   })
   server = http.createServer((req, res) => handle(req, res, new URL(req.url, 'http://x').pathname))
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -39,11 +39,11 @@ after(async () => {
   await t?.close()
 })
 
-async function signIn(email) {
+async function signIn(email, name = 'Person') {
   const res = await fetch(`${base}/api/marketplace/auth/google`, {
     method: 'POST',
     headers: { origin: ORIGIN, 'x-yzi-client': 'web', 'content-type': 'application/json' },
-    body: JSON.stringify({ accessToken: MOCK_GOOGLE_TOKEN, mockEmail: email, mockName: 'Person' }),
+    body: JSON.stringify({ accessToken: MOCK_GOOGLE_TOKEN, mockEmail: email, mockName: name }),
   })
   assert.equal(res.status, 200)
   return res.headers.get('set-cookie').split(';')[0]
@@ -77,4 +77,17 @@ test('an owner sees every order with its state, newest first, and nothing privat
   assert.equal(failed.failureReason, 'payment_failed')
   assert.deepEqual([old.interviewUsed, old.interviewStatus, old.confirmedBy], [true, 'completed', 'webhook'])
   assert.doesNotMatch(JSON.stringify(data), /secret\.pdf|never-send-me|objectKey|sessionId/)
+})
+
+test('22 Dec 2026: each row carries the payer name and the product; a full name from the account beats the Sera first name', async () => {
+  const owner = await signIn(OWNER)
+  let data = await (await payments(owner)).json()
+  const nameOf = (id) => data.items.find((i) => i.orderId === id).name
+  assert.deepEqual(data.items.map((i) => i.product), Array(4).fill('Meet Ai Sera interview'))
+  // No account for a@x.test yet: the first name on the Sera session is all we know. Nobody else has one.
+  assert.equal(nameOf('order_old'), 'Asha')
+  assert.equal(nameOf('order_twice'), null)
+  await signIn('a@x.test', 'Asha Verma')
+  data = await (await payments(owner)).json()
+  assert.equal(nameOf('order_old'), 'Asha Verma')
 })

@@ -1,11 +1,20 @@
-import { useState } from 'react'
-import EarlyBuildersForm from './EarlyBuildersForm'
-import EarlyPartnersForm from './EarlyPartnersForm'
+import { Link } from 'react-router-dom'
+
+// What the platform does today, for the two kinds of visitor. Each card ends in the real sign up.
+const TALENT = [
+  'Find real opportunities from verified businesses',
+  'Get matched by skills, city and availability',
+  'Apply in one step and follow every application',
+  'Meet AI Sera: résumé review, matching offers and a quick interview session',
+]
+const EMPLOYERS = [
+  'Send a requirement and we shortlist for you',
+  'Find people matched to what you need',
+  'Track every requirement and placement in one place',
+  'Check how ready your hiring is with a quick AI check',
+]
 
 function Programs() {
-  const [isBuildersOpen, setIsBuildersOpen] = useState(false)
-  const [isPartnersOpen, setIsPartnersOpen] = useState(false)
-
   return (
     <section className="py-24 bg-yzi-black relative">
       <div className="max-w-6xl mx-auto px-6">
@@ -13,110 +22,80 @@ function Programs() {
         {/* Section Title */}
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-5xl font-bold mb-4">
-            Two Ways to Join the Movement
+            One Platform. Two Ways to Use It.
           </h2>
           <p className="text-yzi-muted text-lg max-w-2xl mx-auto">
-            Whether you are building your career or building a better workplace — there is a place for you.
+            Whether you are looking for opportunities or looking for people, YZI Works is built for you.
           </p>
         </div>
 
         {/* Two Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-          {/* Early Builders Card */}
-          <div className="bg-yzi-card border border-fg/10 rounded-3xl p-8 hover:border-yzi-orange/50 transition-all duration-300">
-            <div className="inline-block px-4 py-1.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium mb-6">
-              For Individuals
+          {/* Talent Card */}
+          <div className="bg-yzi-card border border-fg/10 rounded-3xl p-8 hover:border-yzi-orange/50 transition-all duration-300 flex flex-col">
+            <div className="inline-block self-start px-4 py-1.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-sm font-medium mb-6">
+              For Talent
             </div>
 
             <h3 className="text-2xl md:text-3xl font-bold mb-3">
-              Early Builders Program
+              Find better opportunities
             </h3>
 
             <p className="text-yzi-muted mb-8 leading-relaxed">
-              For the next generation of doers, creators and change makers who want to build their work identity and future.
+              Students, freshers, interns, professionals, freelancers, gig and contract workers: one profile gets you matched.
             </p>
 
             <ul className="space-y-3 mb-8 text-sm">
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-orange"></span>
-                Students
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-orange"></span>
-                Freelancers & Creators
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-orange"></span>
-                Gig & Part-time Workers
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-orange"></span>
-                Young Professionals
-              </li>
+              {TALENT.map((t) => (
+                <li key={t} className="flex items-start gap-3">
+                  <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-yzi-orange"></span>
+                  {t}
+                </li>
+              ))}
             </ul>
 
-            <button
-              onClick={() => setIsBuildersOpen(true)}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white font-semibold hover:scale-[1.02] transition-transform"
+            <Link
+              to="/signin?new=1&next=%2Fprofile"
+              className="mt-auto block w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink text-white text-center font-semibold hover:scale-[1.02] transition-transform"
             >
-              Build your work identity
-            </button>
+              Create your profile
+            </Link>
           </div>
 
-          {/* Early Partners Card */}
-          <div className="bg-yzi-card border border-fg/10 rounded-3xl p-8 hover:border-yzi-purple/50 transition-all duration-300">
-            <div className="inline-block px-4 py-1.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white text-sm font-medium mb-6">
-              For Organizations
+          {/* Employer Card */}
+          <div className="bg-yzi-card border border-fg/10 rounded-3xl p-8 hover:border-yzi-purple/50 transition-all duration-300 flex flex-col">
+            <div className="inline-block self-start px-4 py-1.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white text-sm font-medium mb-6">
+              For Employers
             </div>
 
             <h3 className="text-2xl md:text-3xl font-bold mb-3">
-              Early Partners Program
+              Find the right people
             </h3>
 
             <p className="text-yzi-muted mb-8 leading-relaxed">
-              For businesses and service providers who want to build better workplaces and access verified talent.
+              Businesses, startups, MSMEs, service providers and vendors: tell us who you need and we find, check and send you good candidates.
             </p>
 
             <ul className="space-y-3 mb-8 text-sm">
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-purple"></span>
-                Businesses & Startups
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-purple"></span>
-                MSMEs
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-purple"></span>
-                Service Providers
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-yzi-purple"></span>
-                Vendors
-              </li>
+              {EMPLOYERS.map((t) => (
+                <li key={t} className="flex items-start gap-3">
+                  <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-yzi-purple"></span>
+                  {t}
+                </li>
+              ))}
             </ul>
 
-            <button
-              onClick={() => setIsPartnersOpen(true)}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white font-semibold hover:scale-[1.02] transition-transform"
+            <Link
+              to="/business"
+              className="mt-auto block w-full py-3.5 rounded-full bg-gradient-to-r from-yzi-purple to-yzi-blue text-white text-center font-semibold hover:scale-[1.02] transition-transform"
             >
-              Collaborate. Innovate. Build together.
-            </button>
+              Add your business
+            </Link>
           </div>
 
         </div>
       </div>
-
-      <EarlyBuildersForm
-        isOpen={isBuildersOpen}
-        onClose={() => setIsBuildersOpen(false)}
-      />
-
-      <EarlyPartnersForm
-        isOpen={isPartnersOpen}
-        onClose={() => setIsPartnersOpen(false)}
-      />
     </section>
   )
 }

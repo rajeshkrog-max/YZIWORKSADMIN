@@ -43,7 +43,7 @@ const socials = [
   {
     icon: InstagramIcon,
     label: 'Instagram',
-    href: 'https://www.instagram.com/youngzoneindia'
+    href: 'https://www.instagram.com/yziworks'
   },
   {
     icon: WhatsAppIcon,
@@ -53,7 +53,7 @@ const socials = [
   {
     icon: LinkedInIcon,
     label: 'LinkedIn',
-    href: 'https://in.linkedin.com/company/youngzoneindia'
+    href: 'https://www.linkedin.com/in/yziworks'
   }
 ]
 
@@ -205,7 +205,7 @@ function Footer() {
                   <div className="p-8 md:p-10">
                     <h3 className="text-2xl font-bold mb-1">Contact Us</h3>
                     <p className="text-fg/50 text-sm mb-8">
-                      We usually reply within 24 hours.
+                      We'll get back to you as soon as possible.
                     </p>
 
                     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -352,8 +352,10 @@ function Footer() {
             {/* h-28 + my-2 = the old h-32 img with py-2: same 112px logo, same 128px footprint */}
             <Logo className="h-28 my-2" />
 
-            <p className="text-fg/50 text-sm max-w-sm leading-relaxed">
-              An AI-powered work and career platform by Young Zone India, connecting people, businesses and opportunities. With SERA, our intelligent AI layer, we help turn ideas into action, improve career readiness and simplify the journey from finding the right opportunity to getting work done.
+            <p className="text-fg/50 text-sm max-w-xl leading-relaxed">
+              An AI-Powered Flexible &amp; Hyperlocal Workforce Platform by{' '}
+              <a href="https://www.youngzoneindia.com" target="_blank" rel="noreferrer" className="font-semibold text-sky-500 underline underline-offset-2 hover:text-sky-400">Young Zone India</a>.
+              We connect people seeking work with businesses requiring people across full-time, part-time, temporary, project-based, task-based and location-specific workforce requirements. Our platform combines recruitment support, candidate screening, document verification, requirement-based matching, human-supported coordination and SERA, our AI-powered workforce intelligence layer. We also support company-focused Hiring Intelligence &amp; institutional Career Intelligence discussions.
             </p>
           </div>
 

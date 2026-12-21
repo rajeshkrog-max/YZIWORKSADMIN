@@ -26,7 +26,7 @@ export default function HrGate({ children, owner = false, admin = false }) {
     return (
       <div className="mx-auto max-w-lg">
         <EmptyState icon="shield" title="You don't have access to this page">
-          {owner ? 'Only owners signed in with Google can manage the team.' : admin ? 'Only admins and owners can see this page.' : 'Ask an owner to give your account the HR role.'}
+          {owner ? 'Only owners signed in with Google can manage the team.' : admin ? 'Only admins and owners can see this page.' : 'Ask an owner to give your account the Recruitment role.'}
         </EmptyState>
       </div>
     )
@@ -34,24 +34,24 @@ export default function HrGate({ children, owner = false, admin = false }) {
   return children(me)
 }
 
-/** The HR workspace's section switcher, a segmented control under the page header. */
+/** The recruitment workspace's section switcher, a segmented control under the page header. */
 export function HrTabs() {
   const { me } = useMe()
   const { pathname } = useLocation()
   const tabs = [
-    ['/hr/jobs', 'Jobs', 'briefcase'],
-    ['/hr/intake', 'Add from JD', 'sparkles'],
-    ['/hr/applications', 'Applications', 'users'],
-    ['/hr/import', 'Import', 'upload'],
-    ['/hr/lists', 'Lists', 'layers'],
-    ...(me?.roles?.admin || me?.roles?.owner ? [['/hr/employers', 'Businesses', 'building'], ['/hr/matching', 'Matching', 'sparkles'], ['/hr/engagements', 'Placements', 'users'], ['/hr/payments', 'Payments', 'rupee'], ['/hr/usage', 'Usage', 'layers'], ['/hr/alerts', 'Alerts', 'bell']] : []),
-    ...(me?.roles?.owner ? [['/hr/team', 'Team', 'shield']] : []),
+    ['/recruitment/jobs', 'Requirements', 'briefcase'],
+    ['/recruitment/intake', 'Add from JD', 'sparkles'],
+    ['/recruitment/applications', 'Applications', 'users'],
+    ['/recruitment/import', 'Import', 'upload'],
+    ['/recruitment/lists', 'Lists', 'layers'],
+    ...(me?.roles?.admin || me?.roles?.owner ? [['/recruitment/employers', 'Businesses', 'building'], ['/recruitment/matching', 'Matching', 'sparkles'], ['/recruitment/engagements', 'Placements', 'users'], ['/recruitment/payments', 'Payments', 'rupee'], ['/recruitment/usage', 'Usage', 'layers'], ['/recruitment/alerts', 'Alerts', 'bell']] : []),
+    ...(me?.roles?.owner ? [['/recruitment/team', 'Team', 'shield']] : []),
   ]
-  const current = (to) => pathname.startsWith(to) || (to === '/hr/import' && pathname.startsWith('/hr/imports'))
+  const current = (to) => pathname.startsWith(to) || (to === '/recruitment/import' && pathname.startsWith('/recruitment/imports'))
   return (
     <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">HR workspace</p>
-      <nav aria-label="HR" className="inline-flex max-w-full flex-wrap rounded-3xl border border-fg/10 bg-fg/[0.03] p-1">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">Recruitment workspace</p>
+      <nav aria-label="Recruitment" className="inline-flex max-w-full flex-wrap rounded-3xl border border-fg/10 bg-fg/[0.03] p-1">
         {tabs.map(([to, label, icon]) => (
           <Link
             key={to}

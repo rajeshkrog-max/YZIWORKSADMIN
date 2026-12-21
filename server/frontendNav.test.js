@@ -17,24 +17,59 @@ const between = (text, from, to) => {
   return text.slice(a, b)
 }
 const paths = (block, pattern = /to="(\/[^"]*)"/g) => [...block.matchAll(pattern)].map((m) => m[1])
-const NAV = ['/jobs', '/business', '/meet-sera', '/about', '/my-work', '/hr/jobs']
+// Spec 0008 AC-1 as changed on 22 Dec 2026: the menu comes from one pure function (menuRules.js mainLinks), so the Navbar,
+// its phone menu and the marketplace header cannot drift. The renames: /jobs → /work, /my-work → /dashboard, /hr → /recruitment.
+const { mainLinks, isBusinessOnly, showWorkerMenus } = await import('../src/components/marketplace/menuRules.js')
+const labelsOf = (me) => mainLinks(me).map(([, label]) => label)
+const pathsOf = (me) => mainLinks(me).map(([to]) => to)
 
-test('spec 0008 AC-1: the main Navbar, its phone menu and the marketplace header list the same links in the same order', () => {
+test('22 Dec 2026: the menu follows the account (guest, talent, business, recruitment)', () => {
+  assert.deepEqual(labelsOf(null), ['Find Work', 'Find People', 'Meet Ai Sera', 'About Us'])
+  const talent = { roles: {}, hasProfile: true }
+  assert.deepEqual(labelsOf(talent), ['Find Work', 'Find People', 'Meet Ai Sera', 'About Us', 'Dashboard'])
+  // A business account never sees the worker pages.
+  const business = { roles: {}, employer: { name: 'Acme' }, hasProfile: true }
+  assert.equal(isBusinessOnly(business), true)
+  assert.equal(showWorkerMenus(business), false)
+  assert.deepEqual(pathsOf(business), ['/business', '/business/requirements', '/about'])
+  // Recruitment staff with no worker profile see Recruitment, not Dashboard.
+  const hr = { roles: { hr: true }, hasProfile: false }
+  assert.equal(showWorkerMenus(hr), false)
+  assert.deepEqual(pathsOf(hr), ['/work', '/business', '/meet-sera', '/about', '/recruitment/jobs'])
+  assert.deepEqual(labelsOf({ roles: { hr: true, admin: true }, hasProfile: true }).slice(-2), ['Dashboard', 'Recruitment'])
+})
+
+test('22 Dec 2026: Navbar, its phone menu and the marketplace header all use mainLinks', () => {
   const navbar = read('src/components/Navbar.jsx')
-  assert.deepEqual(paths(between(navbar, '{/* Desktop Menu */}', '{/* Desktop account')), NAV)
-  assert.deepEqual(paths(between(navbar, '{/* Mobile Menu', 'Theme</span>')).filter((p) => p !== '/signin'), NAV)
-  const shell = between(read('src/components/marketplace/MpShell.jsx'), 'function useLinks', '\n}\n')
-  assert.deepEqual(paths(shell, /\['(\/[^']*)'/g), NAV)
-  for (const [file, text] of [['Navbar', navbar], ['MpShell', shell]]) {
-    assert.match(text, /HR workspace/, `${file} names the HR link "HR workspace"`)
-    assert.doesNotMatch(text, />\s*HR\s*</, `${file} has no bare "HR" link`)
+  assert.equal(navbar.match(/links\.map\(/g)?.length, 2, 'desktop and phone menus both come from the shared list')
+  assert.match(navbar, /import \{ mainLinks \}/)
+  assert.match(read('src/components/marketplace/MpShell.jsx'), /mainLinks\(me\)/)
+  for (const file of ['src/components/Navbar.jsx', 'src/components/marketplace/MpShell.jsx', 'src/components/marketplace/AccountMenu.jsx', 'src/components/marketplace/HrGate.jsx']) {
+    const text = read(file)
+    assert.doesNotMatch(text, />\s*HR( workspace)?\s*</, `${file} has no "HR" label`)
+    assert.doesNotMatch(text, /HR workspace/, `${file} says Recruitment workspace`)
   }
 })
 
-test('spec 0008 AC-1: both headers use the shared account menu, with My profile, HR workspace for HR, and Sign out', () => {
+test('22 Dec 2026: old addresses (/jobs, /my-work, /hr) redirect to the new ones and no page links to an old one', () => {
+  const app = read('src/App.jsx')
+  for (const [from, to] of [['/jobs', '/work'], ['/my-work', '/dashboard'], ['/hr', '/recruitment']]) {
+    assert.ok(app.includes(`<MovedTo from="${from}" to="${to}" />`), `${from} moves to ${to}`)
+  }
+  for (const file of ['src/pages', 'src/components']) {
+    const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
+    for (const f of walk(file).filter((x) => /\.jsx?$/.test(x))) {
+      assert.doesNotMatch(read(f), /(['"`])\/(jobs|my-work|hr)[/'"`?]/, `${f} links to an old address`)
+    }
+  }
+})
+
+test('spec 0008 AC-1: both headers use the shared account menu, with Dashboard, My profile, Recruitment workspace for staff, and Sign out', () => {
   const menu = read('src/components/marketplace/AccountMenu.jsx')
   assert.match(menu, /My profile/)
-  assert.match(menu, /me\.roles\?\.hr && \([\s\S]*?HR workspace/, 'HR workspace shows for HR only')
+  assert.match(menu, /Dashboard/)
+  assert.match(menu, /me\.roles\?\.hr && \([\s\S]*?Recruitment workspace/, 'Recruitment workspace shows for recruitment staff only')
+  assert.match(menu, /showWorkerMenus\(me\)/, 'Dashboard and My profile follow menuRules')
   assert.match(menu, /onSignOut\(\)[\s\S]*?Sign out/)
   const navbar = read('src/components/Navbar.jsx')
   assert.match(navbar, /import AccountMenu from '\.\/marketplace\/AccountMenu'/)
@@ -63,9 +98,9 @@ test('spec 0009 AC-11: History has a label for every job field HR can change, ke
   assert.deepEqual(missing, [], 'History would show these raw column names')
 })
 
-test('spec 0009 AC-13: Needs attention opens the filtered lists the spec names, and HR Jobs reads those addresses', () => {
+test('spec 0009 AC-13: Needs attention opens the filtered lists the spec names, and the Recruitment Requirements list reads those addresses', () => {
   const jobs = read('src/pages/HrJobs.jsx')
-  for (const href of ['/hr/applications?stale=1', '/hr/jobs?status=draft&staleDrafts=1', '/hr/jobs?status=open&pastApplyBy=1']) {
+  for (const href of ['/recruitment/applications?stale=1', '/recruitment/jobs?status=draft&staleDrafts=1', '/recruitment/jobs?status=open&pastApplyBy=1']) {
     assert.ok(jobs.includes(`'${href}'`), `links to ${href}`)
   }
   const views = between(jobs, 'function viewFromParams', '\n}\n')

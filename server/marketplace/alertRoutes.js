@@ -48,7 +48,7 @@ export const ALERT_ROUTES = [
     async handler(ctx) {
       adminOnly(ctx)
       tests(ctx.viewer.userId)
-      const result = await sendPush({ title: 'YZI Works test', body: 'Alerts are working on this device.', url: '/hr/alerts', tag: 'test' }, { userId: ctx.viewer.userId })
+      const result = await sendPush({ title: 'YZI Works test', body: 'Alerts are working on this device.', url: '/recruitment/alerts', tag: 'test' }, { userId: ctx.viewer.userId })
       ctx.send(200, result)
     },
   },

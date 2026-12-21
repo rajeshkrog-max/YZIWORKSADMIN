@@ -30,7 +30,7 @@ export function jobPostingJsonLd(job, { origin }) {
     employmentType: toGoogleEmploymentType(job.engagementType?.slug),
     hiringOrganization: { '@type': 'Organization', name: masked ? 'Confidential employer' : job.company },
     directApply: true,
-    url: `${origin}/jobs/${job.ref}-${job.slug}`,
+    url: `${origin}/work/${job.ref}-${job.slug}`,
   }
   if (job.workMode === 'remote') {
     ld.jobLocationType = 'TELECOMMUTE'

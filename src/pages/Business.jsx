@@ -3,23 +3,12 @@ import { Link } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
 import PhoneVerify from '../components/marketplace/PhoneVerify'
-import EngagementsCard from '../components/marketplace/EngagementsCard'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, EmptyState, Field, INPUT, Notice, PageHeader, Spinner } from '../components/marketplace/ui'
-import { formatDate } from '../components/marketplace/format'
 import { useMe } from '../components/marketplace/useMe'
-import { getMyBusiness, listMyRequirements, saveMyBusiness, signUpBusiness } from '../services/businessService'
+import { isBusinessOnly } from '../components/marketplace/menuRules'
+import { getMyBusiness, saveMyBusiness, signUpBusiness } from '../services/businessService'
 import { getMe } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
-
-const STATUS = {
-  submitted: ['warn', 'With our team'],
-  draft: ['info', 'Accepted, being prepared'],
-  open: ['ok', 'On the job board'],
-  paused: ['warn', 'Paused'],
-  filled: ['brand', 'Filled'],
-  closed: ['muted', 'Closed'],
-  rejected: ['muted', 'Not taken'],
-}
 
 const digitsOf = (v) => String(v ?? '').replace(/\D/g, '').slice(-10)
 
@@ -62,56 +51,23 @@ function SignUpForm({ onDone }) {
   )
 }
 
-function Requirements() {
-  const [items, setItems] = useState(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    listMyRequirements().then((r) => (r.ok ? setItems(r.data.items) : setError(errorMessage(r))))
-  }, [])
-  return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Your requirements</h2>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/business/talent" className={BTN_GHOST}>Find people</Link>
-          <Link to="/business/requirements/new" className={BTN_PRIMARY}>Send a requirement</Link>
-        </div>
-      </div>
-      {error && <Notice tone="error">{error}</Notice>}
-      {!items && !error && <Spinner />}
-      {items?.length === 0 && (
-        <EmptyState icon="briefcase" title="No requirements yet" action={<Link to="/business/requirements/new" className={BTN_PRIMARY}>Send a requirement</Link>}>
-          Tell us who you need. Our team reviews it and publishes it as a job.
-        </EmptyState>
-      )}
-      {items?.length > 0 && (
-        <ul className={`${CARD} divide-y divide-fg/[0.07]`}>
-          {items.map((r) => {
-            const [tone, label] = STATUS[r.status] ?? ['neutral', r.status]
-            return (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{r.title}</p>
-                  <p className="text-xs text-fg/50">Sent {formatDate(r.createdAt)}{r.status === 'rejected' && r.statusReason ? ` · ${r.statusReason}` : ''}</p>
-                </div>
-                <Badge tone={tone}>{label}</Badge>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}
-
 function Details({ business, onSaved }) {
   const [form, setForm] = useState({ contactName: business.contactName ?? '', website: business.website ?? '' })
   const [phone, setPhone] = useState({ number: business.contactPhone ?? '', token: null })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  // Save is only live when something differs from what is stored, so a saved form cannot look unsaved.
+  const dirty =
+    form.contactName !== (business.contactName ?? '') ||
+    form.website !== (business.website ?? '') ||
+    digitsOf(phone.number) !== digitsOf(business.contactPhone)
+  const set = (k) => (e) => {
+    setMsg(null)
+    setForm((f) => ({ ...f, [k]: e.target.value }))
+  }
   async function save(e) {
     e.preventDefault()
+    if (!dirty) return
     setBusy(true)
     setMsg(null)
     // An unchanged number is sent back exactly as stored, so it needs no new code (spec 0013 AC-5).
@@ -128,10 +84,10 @@ function Details({ business, onSaved }) {
     <form onSubmit={save} className={`${CARD} space-y-4 p-5 sm:p-6`}>
       <h2 className="text-base font-semibold">Contact details</h2>
       <Field label="Contact name" htmlFor="d-name"><input id="d-name" className={INPUT} value={form.contactName} onChange={set('contactName')} maxLength={80} /></Field>
-      <Field label="WhatsApp number" htmlFor="d-phone" hint="Only our team sees this. Changing it needs a new code."><PhoneVerify id="d-phone" value={phone} onChange={setPhone} /></Field>
+      <Field label="WhatsApp number" htmlFor="d-phone" hint="Only our team sees this. Changing it needs a new code."><PhoneVerify id="d-phone" value={phone} onChange={(v) => { setMsg(null); setPhone(v) }} /></Field>
       <Field label="Website" htmlFor="d-web"><input id="d-web" className={INPUT} value={form.website} onChange={set('website')} maxLength={200} /></Field>
       {msg && <Notice tone={msg[0]}>{msg[1]}</Notice>}
-      <button type="submit" className={BTN_GHOST} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      <button type="submit" className={BTN_GHOST} disabled={busy || !dirty}>{busy ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}</button>
     </form>
   )
 }
@@ -140,7 +96,7 @@ export default function Business() {
   const { me, loading } = useMe()
   const [business, setBusiness] = useState(undefined)
   useEffect(() => {
-    document.title = 'For Businesses · YZI Works'
+    document.title = 'Find People · YZI Works'
   }, [])
   const userId = me?.id
   useEffect(() => {
@@ -148,34 +104,21 @@ export default function Business() {
     getMyBusiness().then((r) => setBusiness(r.ok ? r.data.business : null))
   }, [userId])
 
-  const header = <PageHeader eyebrow="For Businesses" title="Find the right people" subtitle="Tell us who you need. We find, check and send you good candidates." />
+  const header = <PageHeader title="Find the right people" subtitle="Tell us who you need. We find, check and send you good candidates." />
   if (loading) return <MpShell><Spinner /></MpShell>
   if (!me) {
     return (
       <MpShell>
         {header}
         <div className="mt-8 max-w-xl">
-          <EmptyState icon="building" title="Sign in with Google to add your business" action={<Link to="/signin?next=%2Fbusiness" className={BTN_PRIMARY}>Sign in</Link>}>
-            A Google account proves your email, so we can trust who is asking.
+          <EmptyState icon3d="business" title="Add your business" action={<Link to="/signin?new=1&next=%2Fbusiness" className={BTN_PRIMARY}>Sign up</Link>}>
+            Create your account in a minute. Our team checks every business before it can send requirements.
           </EmptyState>
         </div>
       </MpShell>
     )
   }
   if (business === undefined) return <MpShell><Spinner /></MpShell>
-  // Say it before the form, not after it: a WhatsApp sign in cannot add a business until Google proves the email.
-  if (!business && me.emailVerified === false) {
-    return (
-      <MpShell>
-        {header}
-        <div className="mt-8 max-w-xl">
-          <EmptyState icon="building" title="Continue with Google to add your business" action={<Link to="/signin?google=1&next=%2Fbusiness" className={BTN_PRIMARY}>Continue with Google</Link>}>
-            You signed in with WhatsApp. A Google account proves your email, so we can trust who is asking.
-          </EmptyState>
-        </div>
-      </MpShell>
-    )
-  }
   if (!business) {
     return (
       <MpShell>
@@ -186,22 +129,31 @@ export default function Business() {
             setBusiness(b)
           }}
         />
-        <p className="mt-4 text-sm text-fg/55">Looking for work instead? <Link to="/jobs" className="text-accent-orange-fg hover:underline">Find work</Link></p>
+        {!isBusinessOnly(me) && <p className="mt-4 text-sm text-fg/55">Looking for work instead? <Link to="/work" className="text-accent-orange-fg hover:underline">Find work</Link></p>}
       </MpShell>
     )
   }
   const state = business.approvalStatus
   return (
     <MpShell>
-      <PageHeader eyebrow="For Businesses" title={business.name} subtitle={state === 'approved' ? 'Send requirements and follow them here.' : undefined} actions={<Badge tone={state === 'approved' ? 'ok' : state === 'pending' ? 'warn' : 'muted'}>{{ approved: 'Approved', pending: 'Waiting for approval', rejected: 'Not approved', suspended: 'Paused' }[state]}</Badge>} />
+      <PageHeader title={business.name} subtitle={state === 'approved' ? 'Your business on YZI Works.' : undefined} actions={<Badge tone={state === 'approved' ? 'ok' : state === 'pending' ? 'warn' : 'muted'}>{{ approved: 'Approved', pending: 'Waiting for approval', rejected: 'Not approved', suspended: 'Paused' }[state]}</Badge>} />
       <div className="mt-8 space-y-8">
         {state === 'pending' && <Notice tone="info">Thanks. Our team is checking your business. You can send requirements as soon as it is approved, usually within a working day.</Notice>}
         {state === 'rejected' && <Notice tone="warn">We could not approve this business{business.approvalReason ? `: ${business.approvalReason}` : '.'} Please contact us if you think this is a mistake.</Notice>}
         {state === 'suspended' && <Notice tone="warn">Your business is paused. Please contact us.</Notice>}
         {state === 'approved' && (
           <>
-            <Requirements />
-            <EngagementsCard title="People placed with you" />
+            <section className={`${CARD} flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6`}>
+              <div>
+                <h2 className="text-base font-semibold">Requirements</h2>
+                <p className="mt-1 text-sm text-fg/60">Send a requirement and follow every one you sent, with the people placed with you.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/business/requirements" className={BTN_GHOST}>My Requirements</Link>
+                <Link to="/business/talent" className={BTN_GHOST}>Find people</Link>
+                <Link to="/business/requirements/new" className={BTN_PRIMARY}>Send a requirement</Link>
+              </div>
+            </section>
             <div className="grid gap-4 md:grid-cols-2">
               <AssessmentCard kind="employer" />
               <Details business={business} onSaved={setBusiness} />

@@ -53,7 +53,7 @@ function Row({ item, onStatus }) {
           )}
           {card && (
             <div className="px-5 pb-4">
-              <Link to={`/hr/jobs/${card.job.ref}`} className="text-sm text-accent-orange-fg hover:underline underline-offset-4">Open the job</Link>
+              <Link to={`/recruitment/jobs/${card.job.ref}`} className="text-sm text-accent-orange-fg hover:underline underline-offset-4">Open the job</Link>
             </div>
           )}
         </div>

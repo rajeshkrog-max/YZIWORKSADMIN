@@ -7,6 +7,7 @@ import { BTN_GHOST, BTN_PRIMARY, Badge, Chip, Field, INPUT, Notice, PageHeader, 
 import Icon from '../components/marketplace/icons'
 import { formatDate } from '../components/marketplace/format'
 import { safeNext, useMe } from '../components/marketplace/useMe'
+import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { getMyProfile, listPublicTags, saveMyProfile, setMyConsent } from '../services/profileService'
 import { getMe } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
@@ -100,7 +101,7 @@ function Privacy({ data, onChange }) {
   const [error, setError] = useState('')
   const row = (purpose) => (data.consents ?? []).find((c) => c.purpose === purpose && c.current)
   async function flip(purpose, granted) {
-    if (!granted && purpose === 'profile_processing' && !window.confirm('Turn this off? You will leave job matching and cannot apply until you turn it on again. Your past applications stay.')) return
+    if (!granted && purpose === 'profile_processing' && !window.confirm('Turn this off? You will leave opportunity matching and cannot apply until you turn it on again. Your past applications stay.')) return
     setError('')
     setBusy(purpose)
     const r = await setMyConsent(purpose, granted)
@@ -109,7 +110,7 @@ function Privacy({ data, onChange }) {
     onChange(r.data)
   }
   const items = [
-    ['profile_processing', PROFILE_CONSENT_TEXT, 'Needed to match you with work and to apply.'],
+    ['profile_processing', PROFILE_CONSENT_TEXT, 'Required to match you with opportunities and to apply.'],
     ['share_with_employers', SHARE_CONSENT_TEXT, 'Optional. Only employers YZI matches you with.'],
   ]
   return (
@@ -236,19 +237,19 @@ function Editor() {
 
   return (
     <>
-      <BackLink to="/my-work" label="My Work" className="mb-4 inline-block text-sm text-fg/60 hover:text-fg" />
+      <BackLink to="/dashboard" label="Dashboard" className="mb-4 inline-block text-sm text-fg/60 hover:text-fg" />
       <PageHeader
         eyebrow="My profile"
         title={form.name ? `Hi ${form.name.split(' ')[0]}` : 'Your profile'}
-        subtitle="One profile for every job on YZI Works. It takes about a minute, and you can change it any time."
-        actions={data.ready ? <Badge tone="ok" icon="checkCircle">Ready to apply</Badge> : <Badge tone="warn" icon="alert">Not ready yet</Badge>}
+        subtitle="One profile for every opportunity on YZI Works. It takes about a minute, and you can update it any time."
+        actions={data.ready ? <Badge tone="ok" icon="checkCircle">Ready to apply</Badge> : <Badge tone="warn" icon="alert">Incomplete</Badge>}
       />
       {next && !data.ready && (
-        <Notice tone="info" className="mt-6">Finish these details and we will take you straight back to the job.</Notice>
+        <Notice tone="info" className="mt-6">Complete these details and we will take you straight back to the opportunity.</Notice>
       )}
       {!data.ready && data.missing.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-fg/65">
-          <span>Still needed:</span>
+          <span>Still to complete:</span>
           {data.missing.map((m) => <Badge key={m} tone="neutral">{MISSING_LABELS[m]}</Badge>)}
         </div>
       )}
@@ -291,7 +292,7 @@ function Editor() {
             </div>
           </Section>
 
-          <Section title="Work you want" description="We use this to show you jobs that fit.">
+          <Section title="Work you want" description="We use this to show you opportunities that fit.">
             <span className="mb-2 block text-sm font-medium text-fg/85">Kinds of work</span>
             <div className={`flex flex-wrap gap-2 rounded-xl ${errorField === 'engagement_type' ? 'ring-2 ring-red-500/40 p-2' : ''}`}>
               {tags.engagement_type.map((t) => (
@@ -384,14 +385,14 @@ function Editor() {
             <Section title="Your consent">
               <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${errorField === 'consent' ? 'border-red-500/50' : 'border-fg/10'} bg-fg/[0.03]`}>
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-yzi-orange" checked={form.consentProfile} onChange={set('consentProfile')} />
-                <span><span className="font-medium">{PROFILE_CONSENT_TEXT}</span> <span className="text-fg/55">Needed to apply.</span></span>
+                <span><span className="font-medium">{PROFILE_CONSENT_TEXT}</span> <span className="text-fg/55">Required to apply.</span></span>
               </label>
               <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-fg/10 bg-fg/[0.03] p-3 text-sm">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-yzi-orange" checked={form.consentShare} onChange={set('consentShare')} />
                 <span>{SHARE_CONSENT_TEXT} <span className="text-fg/55">Optional.</span></span>
               </label>
               <p className="mt-3 text-xs text-fg/45">
-                See the <Link to="/terms" className="underline underline-offset-2">Terms</Link>. You can turn these off later.
+                See the <Link to="/terms" className="underline underline-offset-2">Terms</Link>. You can change these any time in your profile.
               </p>
             </Section>
           ) : (
@@ -415,6 +416,8 @@ export default function Profile() {
   const navigate = useNavigate()
   useEffect(() => {
     if (!loading && !me) navigate(`/signin?next=${encodeURIComponent('/profile' + window.location.search)}`, { replace: true })
+    // A business account has no worker profile; its details live on the business page.
+    else if (isBusinessOnly(me)) navigate('/business', { replace: true })
   }, [loading, me, navigate])
-  return <MpShell>{me ? <Editor /> : <Spinner />}</MpShell>
+  return <MpShell>{me && !isBusinessOnly(me) ? <Editor /> : <Spinner />}</MpShell>
 }

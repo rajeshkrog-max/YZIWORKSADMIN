@@ -192,7 +192,7 @@ export default function Jobs() {
         return
       }
       if (!r.ok) {
-        setError(errorMessage(r, "We couldn't load the jobs. Please try again."))
+        setError(errorMessage(r, "We couldn't load the opportunities. Please try again."))
         setState('error')
         return
       }
@@ -235,18 +235,17 @@ export default function Jobs() {
       <section className="relative">
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[70%] -translate-x-1/2 rounded-full bg-gradient-to-r from-yzi-orange/20 via-yzi-pink/15 to-yzi-blue/15 blur-3xl" />
         <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">Find Work</p>
-          <h1 className="mt-2 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
             Real work from{' '}
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">businesses we trust</span>
           </h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
-            Every job here comes from a business working with YZI. Browse freely, and sign in when you are ready to apply.
+            Every opportunity here comes from a business working with YZI. Browse freely, and sign in from the top of the page when you are ready to apply.
           </p>
 
           <div className={`${CARD} mt-8 p-2 sm:p-2.5`}>
             <label className="relative block">
-              <span className="sr-only">Search jobs</span>
+              <span className="sr-only">Search opportunities</span>
               <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-fg/40" />
               <input
                 type="search"
@@ -265,14 +264,10 @@ export default function Jobs() {
                 <Icon name="sparkles" className="h-3.5 w-3.5" /> Matches for me
               </Chip>
             ) : me ? (
-              <Link to="/profile?next=%2Fjobs%3Ffor%3Dme" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg">
-                <Icon name="sparkles" className="h-3.5 w-3.5" /> Finish your profile to see matches
+              <Link to="/profile?next=%2Fwork%3Ffor%3Dme" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg">
+                <Icon name="sparkles" className="h-3.5 w-3.5" /> Complete your profile to see matches
               </Link>
-            ) : (
-              <Link to="/signin?next=%2Fjobs%3Ffor%3Dme" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg">
-                <Icon name="sparkles" className="h-3.5 w-3.5" /> Sign in to see your matches
-              </Link>
-            )}
+            ) : null}
             <select aria-label="Kind of work" className={SMALL_SELECT} value={filters.type} onChange={(e) => update({ type: e.target.value })}>
               <option value="">Any kind of work</option>
               {tags.engagement_type.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
@@ -322,13 +317,12 @@ export default function Jobs() {
           <p className="min-w-0 flex-1 text-sm text-fg/70">
             Some companies stay private until you sign in. <span className="text-fg/50">It takes a minute, with Google or WhatsApp.</span>
           </p>
-          <Link to="/signin?next=%2Fjobs" className={BTN_GHOST}>Sign in</Link>
         </div>
       )}
 
       <div className="mt-10">
         {state === 'loading' && (
-          <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading jobs">
+          <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading opportunities">
             {[0, 1, 2, 3].map((i) => <CardSkeleton key={i} />)}
           </ul>
         )}
@@ -339,15 +333,15 @@ export default function Jobs() {
           </Notice>
         )}
         {state === 'ready' && items.length === 0 && !filtering && !filters.forMe && (
-          <EmptyState title="No open jobs right now" action={<Link to="/meet-sera" className={BTN_PRIMARY}>Practise with Ai Sera</Link>}>
-            New work arrives often. While you wait, a practice interview with Sera gets you ready for the next one.
+          <EmptyState icon3d="work" title="No open opportunities right now" action={<Link to="/meet-sera" className={BTN_PRIMARY}>Get ready with AI SERA</Link>}>
+            New work arrives often. While you wait, AI Sera can review your resume and match you with offers for the next one.
           </EmptyState>
         )}
         {state === 'ready' && (items.length > 0 || filtering || filters.forMe) && (
           <>
             <div className="mb-4 flex items-baseline justify-between gap-4">
               <h2 className="text-sm font-medium text-fg/60" aria-live="polite">
-                {filters.forMe ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} for you` : `${live.length} open ${live.length === 1 ? 'job' : 'jobs'}${filtering ? ' match' : ''}`}
+                {filters.forMe ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} for you` : `${live.length} open ${live.length === 1 ? 'opportunity' : 'opportunities'}${filtering ? ' match' : ''}`}
                 {next && ' so far'}
               </h2>
             </div>
@@ -363,14 +357,14 @@ export default function Jobs() {
                   filters.forMe ? (
                     <div className="flex flex-wrap justify-center gap-3">
                       <Link to="/profile" className={BTN_GHOST}>Edit preferences</Link>
-                      <button type="button" className={BTN_PRIMARY} onClick={() => update({ forMe: false })}>Browse all jobs</button>
+                      <button type="button" className={BTN_PRIMARY} onClick={() => update({ forMe: false })}>Browse all opportunities</button>
                     </div>
                   ) : (
                     <button type="button" onClick={clear} className={BTN_GHOST}>Clear filters</button>
                   )
                 }
               >
-                {filters.forMe ? 'New jobs arrive often. Widening the kinds of work you want helps too.' : 'Try fewer words or another filter.'}
+                {filters.forMe ? 'New opportunities arrive often. Widening the kinds of work you want helps too.' : 'Try fewer words or another filter.'}
               </EmptyState>
             )}
             {closed.length > 0 && (
@@ -384,7 +378,7 @@ export default function Jobs() {
             {next && (
               <div className="mt-10 text-center">
                 <button type="button" className={BTN_GHOST} onClick={loadMore} disabled={more}>
-                  {more ? 'Loading…' : 'Show more jobs'}
+                  {more ? 'Loading…' : 'Show more opportunities'}
                 </button>
               </div>
             )}

@@ -111,7 +111,7 @@ function ScoreSummary({ report, sections }) {
           <p>
             If the interview didn't show a skill, that skill isn't rated — it's unproven, not low, and never guessed. Every quote on this page is copied
             word for word from your interview. The "YZI target" marks are a guide for this kind of role, not a pass mark and not data about other candidates.
-            A score is practice feedback, not a hiring decision.
+            A score is AI feedback, not a hiring decision.
           </p>
         </div>
       </details>

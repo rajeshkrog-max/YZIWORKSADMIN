@@ -4,6 +4,7 @@ import MpShell from '../components/marketplace/MpShell'
 import { BTN_GHOST, BTN_PRIMARY, CARD, EmptyState, Field, INPUT, Notice, PageHeader, Spinner } from '../components/marketplace/ui'
 import { formatDate } from '../components/marketplace/format'
 import { useMe } from '../components/marketplace/useMe'
+import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { getAssessment, sendAssessment } from '../services/assessmentService'
 import { errorMessage } from '../services/marketplaceApi'
 import { ANSWER_MAX, ANSWER_MIN } from '../../netlify/lib/marketplace/assessment.js'
@@ -34,15 +35,16 @@ export default function Assessment({ kind = 'candidate' }) {
   const [error, setError] = useState('')
   const [badField, setBadField] = useState(-1)
   const [busy, setBusy] = useState(false)
-  const back = kind === 'employer' ? { to: '/business', label: 'Back to my business' } : { to: '/my-work', label: 'Back to My Work' }
+  const back = kind === 'employer' ? { to: '/business', label: 'Back to my business' } : { to: '/dashboard', label: 'Back to Dashboard' }
   const path = kind === 'employer' ? '/business/assessment' : '/assessment'
 
   useEffect(() => {
-    document.title = 'Quick check · YZI Works'
-  }, [])
+    document.title = `${kind === 'employer' ? 'Hiring readiness' : 'Work readiness'} check · YZI Works`
+  }, [kind])
   useEffect(() => {
     if (!loading && !me) navigate(`/signin?next=${encodeURIComponent(path)}`, { replace: true })
-  }, [loading, me, navigate, path])
+    else if (kind === 'candidate' && isBusinessOnly(me)) navigate('/business', { replace: true })
+  }, [loading, me, navigate, path, kind])
   const userId = me?.id ?? me?.email
   useEffect(() => {
     if (!userId) return
@@ -95,7 +97,7 @@ export default function Assessment({ kind = 'candidate' }) {
 
   return (
     <MpShell>
-      <PageHeader eyebrow="Quick check" title={data.title} subtitle={data.intro} actions={<Link to={back.to} className={BTN_GHOST}>{back.label}</Link>} />
+      <PageHeader title={data.title} subtitle={data.intro} actions={<Link to={back.to} className={BTN_GHOST}>{back.label}</Link>} />
       <div className="mt-8 max-w-3xl space-y-6">
         {result && <Result attempt={result} heading="Your score" />}
         {data.usage.left === 0 ? (
@@ -107,7 +109,7 @@ export default function Assessment({ kind = 'candidate' }) {
         ) : (
           <form onSubmit={submit} className={`${CARD} space-y-6 p-5 sm:p-6`} noValidate>
             <Notice tone="info">
-              Your answers are read by AI (OpenAI) to give you a score. Do not type phone numbers, ID numbers or anything private.
+              Your answers are read by AI to give you a score. Do not type phone numbers, ID numbers or anything private.
               You have {data.usage.max} tries every {data.usage.windowDays} days. {data.usage.left} {data.usage.left === 1 ? 'is' : 'are'} remaining.
               {data.usage.returnsAt ? ` You get one back on ${formatDate(data.usage.returnsAt)}.` : ''}
             </Notice>

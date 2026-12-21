@@ -113,7 +113,7 @@ export function readProfileInput(body) {
   }
 }
 
-/** Words for each missing code, for the profile page and the job page (AC-11, AC-13). */
+/** Words for each missing code, for the profile page and the opportunity page (AC-11, AC-13). */
 export const MISSING_LABELS = {
   name: 'Your full name',
   birth_date: 'Your date of birth',

@@ -56,13 +56,15 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [phone, setPhone] = useState('')
-  const [isNew, setIsNew] = useState(false)
+  // ?new=1 (the Sign up buttons) opens the page on the create-a-profile form.
+  const [isNew, setIsNew] = useState(params.get('new') === '1')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [confirm, setConfirm] = useState(null) // { accessToken, phoneHint } after a confirm_phone answer
   const [mockEmail, setMockEmail] = useState('')
   const [demoOn, setDemoOn] = useState(false)
   const [demoEmail, setDemoEmail] = useState('')
+  const [demoOpen, setDemoOpen] = useState(false)
 
   useEffect(() => {
     document.title = 'Sign in · YZI Works'
@@ -163,16 +165,33 @@ export default function SignIn() {
     <MpShell>
       <div className="mx-auto grid max-w-5xl items-center gap-12 lg:grid-cols-[1fr_440px]">
         <div className="hidden lg:block">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">YZI Works account</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-orange-fg">YZI Works</p>
           <h2 className="mt-3 text-4xl font-bold leading-tight tracking-tight xl:text-5xl">
-            One account for{' '}
-            <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">work and Ai Sera</span>
+            Find{' '}
+            <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">opportunities.</span>
+            <br />
+            Find{' '}
+            <span className="bg-gradient-to-r from-yzi-purple to-yzi-blue bg-clip-text text-transparent">people.</span>
           </h2>
-          <ul className="mt-8 space-y-4 text-[15px] text-fg/70">
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-fg/45">For talent</p>
+          <ul className="mt-3 space-y-4 text-[15px] text-fg/70">
             {[
-              ['briefcase', 'Apply to real jobs from businesses working with YZI.'],
-              ['eye', 'See the company behind every job.'],
-              ['sparkles', 'Use the same account for your Ai Sera interview.'],
+              ['briefcase', 'Apply to real opportunities from businesses working with YZI.'],
+              ['sparkles', 'Get matched by skills, city and availability, and meet AI Sera.'],
+            ].map(([icon, text]) => (
+              <li key={icon} className="flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl border border-fg/10 bg-fg/[0.04] text-accent-orange-fg">
+                  <Icon name={icon} className="h-[18px] w-[18px]" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-fg/45">For employers</p>
+          <ul className="mt-3 space-y-4 text-[15px] text-fg/70">
+            {[
+              ['building', 'Send a requirement and get checked candidates.'],
+              ['layers', 'Follow every requirement and placement in one place.'],
             ].map(([icon, text]) => (
               <li key={icon} className="flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-xl border border-fg/10 bg-fg/[0.04] text-accent-orange-fg">
@@ -187,9 +206,9 @@ export default function SignIn() {
         <div className="mx-auto w-full max-w-[440px]">
           <GlassCard className="max-w-[440px]">
             <div className="text-center">
-              <h1 className="text-2xl font-bold tracking-tight lg:text-[26px]">{confirm ? 'Confirm your number' : addGoogle ? 'Continue with Google' : 'Sign in'}</h1>
+              <h1 className="text-2xl font-bold tracking-tight lg:text-[26px]">{confirm ? 'Confirm your number' : addGoogle ? 'Continue with Google' : isNew ? 'Create your profile' : 'Sign in'}</h1>
               <p className="mt-1.5 text-sm text-fg/60">
-                {confirm ? 'One quick step to finish signing in.' : addGoogle ? `Use the Google account for ${me.email || 'your email'}. A different Google account opens a separate YZI Works account.` : next.startsWith('/jobs/') ? 'Sign in to apply. You come straight back to the job.' : 'One account for YZI Works and Meet Ai Sera.'}
+                {confirm ? 'One quick step to finish signing in.' : addGoogle ? `Use the Google account for ${me.email || 'your email'}. A different Google account opens a separate YZI Works account.` : next.startsWith('/work/') ? 'Sign in to apply. You come straight back to the opportunity.' : isNew ? 'Join as talent or as an employer in a minute.' : 'Welcome back.'}
               </p>
             </div>
 
@@ -221,7 +240,7 @@ export default function SignIn() {
                   {phoneBox('wa-phone', 'WhatsApp number')}
                   {isNew && (
                     <div className="space-y-4 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4">
-                      <p className="text-xs text-fg/55">New here? Tell us who you are.</p>
+                      <p className="text-xs text-fg/55">Tell us who you are.</p>
                       <Field label="Your full name" htmlFor="wa-name">
                         <input id="wa-name" className={INPUT} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
                       </Field>
@@ -235,7 +254,7 @@ export default function SignIn() {
                   </button>
                   <p className="text-center text-xs text-fg/50">We send a one time code on WhatsApp.</p>
                   <button type="button" className={`${BTN_TEXT} w-full justify-center`} onClick={() => setIsNew((v) => !v)}>
-                    {isNew ? 'I already have an account' : 'New here? Add your name and email'}
+                    {isNew ? 'I already have an account' : 'Create a profile'}
                   </button>
                 </form>
                 </>
@@ -243,17 +262,31 @@ export default function SignIn() {
               </>
             )}
             {demoOn && !confirm && !addGoogle && (
-              <form
-                className="mt-6 space-y-3 border-t border-fg/10 pt-5"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  run(() => signInWithDemoEmail(demoEmail.trim()))
-                }}
-              >
-                <p className="text-center text-xs text-fg/50">Have a demo email? Type it to look around (look only, nothing is saved or sent).</p>
-                <input className={INPUT} type="email" autoComplete="off" placeholder="Demo email" aria-label="Demo email" value={demoEmail} onChange={(e) => setDemoEmail(e.target.value)} />
-                <button type="submit" className={`${BTN_GHOST} w-full`} disabled={busy || !demoEmail.trim()}>Open demo</button>
-              </form>
+              <div className="mt-6 border-t border-fg/10 pt-4 text-center">
+                <button
+                  type="button"
+                  className="text-xs text-fg/50 underline underline-offset-4 hover:text-fg/80"
+                  aria-expanded={demoOpen}
+                  aria-controls="demo-card"
+                  onClick={() => setDemoOpen((v) => !v)}
+                >
+                  Giving a demo? Click here
+                </button>
+                {demoOpen && (
+                  <form
+                    id="demo-card"
+                    className="mt-3 space-y-3 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4 text-left"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      run(() => signInWithDemoEmail(demoEmail.trim()))
+                    }}
+                  >
+                    <p className="text-xs text-fg/55">Enter the demo email to look around (look only, nothing is saved or sent).</p>
+                    <input className={INPUT} type="email" autoComplete="off" placeholder="Demo email" aria-label="Demo email" value={demoEmail} onChange={(e) => setDemoEmail(e.target.value)} />
+                    <button type="submit" className={`${BTN_GHOST} w-full`} disabled={busy || !demoEmail.trim()}>Open demo</button>
+                  </form>
+                )}
+              </div>
             )}
           </GlassCard>
           <p className="mt-6 text-center text-xs leading-relaxed text-fg/45">

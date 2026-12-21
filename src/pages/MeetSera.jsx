@@ -154,6 +154,10 @@ function MeetSera() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [view.screen])
 
+  // The sign in, upload, pay, report and other flow screens carry the same site header as the landing, so the
+  // page never looks cut off. It is left off while a call is being set up, live or ending (22 Dec 2026).
+  const showSiteBar = view.screen !== 'hero' && !SIGN_OUT_HIDDEN_ON.includes(view.screen)
+
   const topControls = (
     <>
       {/* AnnouncementBar (src/components/AnnouncementBar.jsx) is a global
@@ -161,13 +165,16 @@ function MeetSera() {
           mobile (measured, not assumed). top-16 (64px) clears it on both
           with margin — top-6 (24px) used to sit entirely inside that band,
           so the marquee's far higher z-index just won the overlap outright. */}
-      <div className="fixed top-16 left-6 z-50 flex items-center gap-3">
-        <Link
-          to="/"
-          className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
-        >
-          ← Back to YZI Works
-        </Link>
+      <div className={`fixed left-6 z-50 flex items-center gap-3 ${showSiteBar ? 'top-[7.5rem] md:top-32' : 'top-16'}`}>
+        {/* With the site bar on, its logo is the way home; without it (a call is live) the plain link stays. */}
+        {!showSiteBar && (
+          <Link
+            to="/"
+            className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
+          >
+            ← Back to YZI Works
+          </Link>
+        )}
         {/* Sign out = forget this tab's session id and return to the landing. Hidden while a
             call is being set up or running, so it never leaves a live Vapi call behind. */}
         {view.session && !SIGN_OUT_HIDDEN_ON.includes(view.screen) && (
@@ -214,6 +221,7 @@ function MeetSera() {
     <div className="min-h-screen bg-surface text-fg flex flex-col">
       <SeraNetworkBackground className="fixed inset-0 z-0" />
 
+      {showSiteBar && <Navbar />}
       {topControls}
 
       {/* DEV ONLY — mock-mode controls (simulated call, payment outcomes). */}

@@ -1,7 +1,7 @@
 import { ROUND_LABELS, formatTimestamp } from '../../../shared/seraReportSchema'
 import { PANEL, SECTION_LABEL, SECTION_TITLE } from './reportStyles'
 
-// Each requirement of the chosen practice offer, and whether the
+// Each requirement of the chosen matching offer, and whether the
 // interview showed it (only with a word-for-word quote).
 function OfferFit({ offerFit }) {
   return (
@@ -10,7 +10,7 @@ function OfferFit({ offerFit }) {
       <h2 id="sera-fit" className={`${SECTION_TITLE} mt-1`}>
         Fit for the {offerFit.company} offer
       </h2>
-      <p className="mt-1 text-sm text-fg/55">{offerFit.role} · practice offer</p>
+      <p className="mt-1 text-sm text-fg/55">{offerFit.role} · matching offer</p>
       <ul className="mt-5 flex flex-col gap-3">
         {offerFit.items.map((item) => (
           <li key={item.requirement} className="flex items-start gap-3 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4">

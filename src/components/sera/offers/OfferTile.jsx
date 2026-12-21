@@ -1,6 +1,6 @@
 const formatCtc = (min, max) => `₹${min}–${max} LPA`
 
-// One practice offer. The whole tile is a button; `color` is its neon edge.
+// One matching offer. The whole tile is a button; `color` is its neon edge.
 // state: 'idle' | 'chosen' | 'faded'
 function OfferTile({ offer, color, delayMs, state, onChoose }) {
   return (
@@ -14,7 +14,7 @@ function OfferTile({ offer, color, delayMs, state, onChoose }) {
       }`}
     >
       {/* Own line above the header so it never overlaps a long company name. */}
-      <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-fg/45">Practice offer</span>
+      <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-fg/45">Matching offer</span>
 
       <span className="mt-2.5 flex items-start gap-3">
         <span

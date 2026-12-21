@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './icons'
 import { PersonAvatar } from './ui'
-import { isBusinessOnly } from './menuRules'
+import { isBusinessOnly, showWorkerMenus } from './menuRules'
 
 /**
- * The signed in person's menu (spec 0008 AC-1): who they are, My Work, My profile, HR workspace for HR,
- * and Sign out. Used by the marketplace header (MpShell) and the main site Navbar, so both match.
+ * The signed in person's menu (spec 0008 AC-1): who they are, then what fits the account (see menuRules.js):
+ * Dashboard and My profile for talent, My Requirements and My business for a business, Recruitment workspace for
+ * recruitment staff, and Sign out. Used by the marketplace header (MpShell) and the main site Navbar, so both match.
  */
+const ITEM = 'flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg'
+
 export default function AccountMenu({ me, onSignOut }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
@@ -43,22 +46,29 @@ export default function AccountMenu({ me, onSignOut }) {
             <p className="truncate text-sm font-medium">{me.name || 'Your account'}</p>
             {me.email && <p className="truncate text-xs text-fg/55">{me.email}</p>}
           </div>
-          {!isBusinessOnly(me) && (
-            <Link role="menuitem" to="/my-work" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
-              <Icon name="briefcase" className="h-4 w-4 text-fg/45" /> My work
+          {showWorkerMenus(me) && (
+            <>
+              <Link role="menuitem" to="/dashboard" onClick={() => setOpen(false)} className={ITEM}>
+                <Icon name="briefcase" className="h-4 w-4 text-fg/45" /> Dashboard
+              </Link>
+              <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className={ITEM}>
+                <Icon name="users" className="h-4 w-4 text-fg/45" /> My profile
+              </Link>
+            </>
+          )}
+          {isBusinessOnly(me) && (
+            <Link role="menuitem" to="/business/requirements" onClick={() => setOpen(false)} className={ITEM}>
+              <Icon name="briefcase" className="h-4 w-4 text-fg/45" /> My Requirements
             </Link>
           )}
-          <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
-            <Icon name="users" className="h-4 w-4 text-fg/45" /> My profile
-          </Link>
           {me.employer && (
-            <Link role="menuitem" to="/business" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
+            <Link role="menuitem" to="/business" onClick={() => setOpen(false)} className={ITEM}>
               <Icon name="building" className="h-4 w-4 text-fg/45" /> My business
             </Link>
           )}
           {me.roles?.hr && (
-            <Link role="menuitem" to="/hr/jobs" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-fg/80 hover:bg-fg/[0.05] hover:text-fg">
-              <Icon name="grid" className="h-4 w-4 text-fg/45" /> HR workspace
+            <Link role="menuitem" to="/recruitment/jobs" onClick={() => setOpen(false)} className={ITEM}>
+              <Icon name="grid" className="h-4 w-4 text-fg/45" /> Recruitment workspace
             </Link>
           )}
           <button

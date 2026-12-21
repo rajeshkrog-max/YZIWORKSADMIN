@@ -6,6 +6,8 @@ const MSG91_EMAIL_URL = 'https://control.msg91.com/api/v5/email/send'
 const RESEND_URL = 'https://api.resend.com/emails'
 
 export const DEFAULT_RECIPIENT = 'support@yziworks.com'
+// The Contact Us popup goes to its own inbox (22 Dec 2026). CONTACT_EMAIL_TO in the server .env overrides it.
+export const CONTACT_RECIPIENT = 'contact@yziworks.com'
 export const DEFAULT_MSG91_SENDER = 'no-reply@mail.yziworks.com'
 export const DEFAULT_MSG91_DOMAIN = 'mail.yziworks.com'
 

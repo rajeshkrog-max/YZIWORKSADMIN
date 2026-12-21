@@ -7,7 +7,7 @@ import { signOut } from '../../services/marketplaceAuthService'
 import { useMe } from './useMe'
 import Icon from './icons'
 import AccountMenu from './AccountMenu'
-import { isBusinessOnly } from './menuRules'
+import { mainLinks } from './menuRules'
 
 // The same link treatment as the site's Navbar: a thin orange→blue underline that grows from the centre,
 // and stays on for the current page.
@@ -20,32 +20,20 @@ const UNDERLINE = [
 const LINK = ({ isActive }) =>
   `${UNDERLINE} ${isActive ? 'text-fg font-medium after:scale-x-100' : 'text-fg/70 after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'}`
 
-function useLinks(me) {
-  const workMenus = !isBusinessOnly(me)
-  return [
-    ...(workMenus ? [['/jobs', 'Find Work']] : []),
-    ['/business', 'For Businesses'],
-    ['/meet-sera', 'Meet Ai Sera'],
-    ['/about', 'About Us'],
-    ...(me && workMenus ? [['/my-work', 'My Work']] : []),
-    ...(me?.roles?.hr ? [['/hr/jobs', 'HR workspace']] : []),
-  ]
-}
-
 /** The frame of every marketplace page: a fixed header like the site's Navbar, the page, the footer. */
 export default function MpShell({ children, wide = false }) {
   const { me } = useMe()
   const location = useLocation()
   const [menu, setMenu] = useState(false)
-  const links = useLinks(me)
+  const links = mainLinks(me)
   const next = encodeURIComponent(location.pathname + location.search)
   const onSignIn = location.pathname === '/signin'
 
   const doSignOut = async () => {
     await signOut()
-    // A full load, not a router move: a signed in only page (My Work, Profile, HR) would otherwise send the
+    // A full load, not a router move: a signed in only page (Dashboard, Profile, Recruitment) would otherwise send the
     // now signed out person to the sign in page first, and the reload also drops personal data held in memory.
-    window.location.assign('/jobs')
+    window.location.assign('/work')
   }
 
   return (
@@ -57,7 +45,7 @@ export default function MpShell({ children, wide = false }) {
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-7 text-sm md:flex">
             {links.map(([to, label]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => LINK({ isActive: isActive || (to.startsWith('/hr') && location.pathname.startsWith('/hr')) })}>
+              <NavLink key={to} to={to} end={to === '/business'} className={({ isActive }) => LINK({ isActive: isActive || (to.startsWith('/recruitment') && location.pathname.startsWith('/recruitment')) || (to === '/business/requirements' && location.pathname.startsWith('/business/requirements')) || (to === '/business' && location.pathname.startsWith('/business/talent')) })}>
                 {label}
               </NavLink>
             ))}
