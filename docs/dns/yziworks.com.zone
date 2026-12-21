@@ -41,3 +41,9 @@ apex-cloud-partners IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
 apex-labs IN A 64.247.186.129
 www.apex-labs IN A 64.247.186.129
 apex-labs IN TXT "v=spf1 +a +mx +ip4:64.247.186.129 ~all"
+
+; MSG91 email, sending domain mail.yziworks.com (added in Cloudflare and verified in MSG91 on 2026-12-21, all DNS only).
+douv1pev9ol.mail IN CNAME douv1pev9ol.bounce.wl001.mailer91.net.
+s1._domainkey.mail IN CNAME s1.uk5gjj7yoyy.dkim.wl001.mailer91.net.
+s2._domainkey.mail IN CNAME s2.uk5gjj7yoyy.dkim.wl001.mailer91.net.
+_dmarc.mail IN TXT "v=DMARC1; p=none; rua=mailto:rua@dmarc.mailer91.com;"

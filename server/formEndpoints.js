@@ -72,13 +72,16 @@ export const guardApplication = (inner) => async function guardedVerifyOtp(event
 }
 
 // `requires` are the env names the handler needs; a missing one answers 503 instead of
-// calling a provider with an empty key. Limits are per client IP: send-otp costs an SMS,
+// calling a provider with an empty key. `anyOf` is a list of env name groups of which one must be
+// complete (the email forms work with MSG91 email or, until it is switched on, Resend). Limits are per client IP: send-otp costs an SMS,
 // send-contact and verify-otp send an email, r2-create-upload hands out upload URLs.
+const EMAIL_PROVIDERS = [['MSG91_AUTH_KEY', 'MSG91_EMAIL_TEMPLATE_ID'], ['RESEND_API_KEY']]
+
 export const FORM_ROUTES = {
   'send-otp': { handler: sendOtp, requires: ['MSG91_AUTH_KEY', 'MSG91_WIDGET_ID'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
-  'verify-otp': { handler: guardApplication(verifyOtp), requires: ['RESEND_API_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
+  'verify-otp': { handler: guardApplication(verifyOtp), requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
   'check-phone': { handler: checkPhone, requires: [], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 40 }) },
-  'send-contact': { handler: sendContact, requires: ['RESEND_API_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
+  'send-contact': { handler: sendContact, requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
   'r2-create-upload': { handler: r2CreateUpload, requires: ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 30 }) },
 }
 
@@ -92,7 +95,12 @@ export function matchFormRoute(pathname) {
 
 // The env names a route needs that are not set.
 export function missingEnv(route, env = process.env) {
-  return route.requires.filter((name) => !env[name])
+  const missing = route.requires.filter((name) => !env[name])
+  if (route.anyOf && !route.anyOf.some((group) => group.every((name) => env[name]))) {
+    // Name the first choice (MSG91), the one the site is meant to use.
+    missing.push(...route.anyOf[0].filter((name) => !env[name]))
+  }
+  return missing
 }
 
 // Which routes are ready, for the diagnostics endpoint. Names only, never values.

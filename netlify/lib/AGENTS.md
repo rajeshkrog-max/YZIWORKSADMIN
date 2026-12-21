@@ -16,6 +16,7 @@ Pure, unit tested logic for Meet Sera and the work marketplace. For Sera: offers
 | seraLogin/, seraCall/ | Login rules, first name cleanup, per round variables and summaries |
 | marketplace/ | Work marketplace rules: projections (who sees which field), status moves, profile and age rules, job import, JD drafts, filters, matching labels, consent wording, session cookie |
 | fixtures/ | Sample transcripts, offers and résumé used by tests and the sample PDF |
+| internalEmail.js | Internal website form emails to support@yziworks.com: MSG91 email (template `yzi_internal_notice`) when `MSG91_EMAIL_TEMPLATE_ID` is set, else Resend. Caller passes `env`; used by `send-contact` and `verify-otp` |
 | gemini.js, eligibilityStore.js | Unused legacy (Gemini, Netlify Blobs) |
 
 ## Commands

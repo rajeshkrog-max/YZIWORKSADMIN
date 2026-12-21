@@ -41,7 +41,7 @@ On the VPS restart with `sudo systemctl restart yzi-backend` (graceful stop), no
 
 ## Conventions
 
-- Env names are listed in `.env.example`. Secrets are server only, never `VITE_`. The website forms need `RESEND_API_KEY`, `MSG91_AUTH_KEY`, `MSG91_WIDGET_ID` and the R2 keys; `/api/sera/diagnostics` shows which are set (`forms`).
+- Env names are listed in `.env.example`. Secrets are server only, never `VITE_`. The website forms need `MSG91_AUTH_KEY`, `MSG91_WIDGET_ID`, the R2 keys and an email sender (`MSG91_EMAIL_TEMPLATE_ID`, or `RESEND_API_KEY` as the fallback, see `netlify/lib/internalEmail.js`); `/api/sera/diagnostics` shows which are set (`forms`).
 - CORS answers only `https://yziworks.com` and `https://www.yziworks.com` (`SERA_ALLOWED_ORIGINS` overrides). Apache serves site and API from one origin, so browsers rarely need it.
 - Student codes are not seeded in production. Add real ones to `server/data/student_codes.json` on the host. `SERA_SEED_SAMPLE_CODES=1` seeds the sample codes the tests use.
 - Route paths accept both `/api/sera/...` and the old `/.netlify/functions/sera-...` form, so the frontend and Vite dev proxy keep working.

@@ -1,3 +1,5 @@
+import { sendInternalEmail } from '../lib/internalEmail.js'
+
 function escapeHtml(value) {
   if (value === null || value === undefined) {
     return ''
@@ -102,26 +104,7 @@ export async function handler(event) {
       timeStyle: 'medium'
     })
 
-    const response = await fetch(
-      'https://api.resend.com/emails',
-      {
-        method: 'POST',
-
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-
-        body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'YZI Works <onboarding@resend.dev>',
-
-          to: ['support@yziworks.com'],
-
-          reply_to: cleanEmail,
-
-          subject: `Contact Form: ${cleanSubject}`,
-
-          html: `
+    const html = `
             <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #0B0B14; color: #ffffff; padding: 30px; border-radius: 12px;">
 
               <p style="font-size: 16px; margin-top: 0;">
@@ -231,14 +214,17 @@ export async function handler(event) {
 
             </div>
           `
-        })
-      }
-    )
 
-    const data = await response.json()
+    const result = await sendInternalEmail({
+      subject: `Contact Form: ${cleanSubject}`,
+      heading: 'New contact form message',
+      html,
+      replyTo: cleanEmail,
+      env: process.env
+    })
 
-    if (!response.ok) {
-      console.error('Resend Error:', data)
+    if (!result.ok) {
+      console.error('Contact email error:', result.provider, result.error)
 
       return {
         statusCode: 500,

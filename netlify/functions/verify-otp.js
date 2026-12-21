@@ -4,6 +4,7 @@ import {
   HeadObjectCommand
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { sendInternalEmail } from '../lib/internalEmail.js'
 
 const PRIVACY_NOTICE_VERSION = 'v1'
 
@@ -553,27 +554,15 @@ export async function handler(event) {
       `
     }
 
-    const emailResponse = await fetch(
-      'https://api.resend.com/emails',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'YZI Works <onboarding@resend.dev>',
-          to: ['support@yziworks.com'],
-          subject,
-          html: htmlContent
-        })
-      }
-    )
+    const result = await sendInternalEmail({
+      subject,
+      heading: subject,
+      html: htmlContent,
+      env: process.env
+    })
 
-    const emailData = await emailResponse.json()
-
-    if (!emailResponse.ok) {
-      console.error('Resend Error:', emailData)
+    if (!result.ok) {
+      console.error('Application email error:', result.provider, result.error)
 
       return {
         statusCode: 500,

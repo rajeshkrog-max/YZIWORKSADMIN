@@ -230,3 +230,60 @@ test('body limit: an oversized request is refused with 413 and the server stays 
   assert.equal(res.status, 413)
   assert.equal((await call(app, '/health', { method: 'GET' })).status, 200)
 })
+
+test('forms: the contact form is sent through MSG91 email when its template is set (fake MSG91)', async () => {
+  const seen = []
+  const fake = http.createServer((req, res) => {
+    const chunks = []
+    req.on('data', (c) => chunks.push(c))
+    req.on('end', () => {
+      seen.push({ url: req.url, authkey: req.headers.authkey, body: JSON.parse(Buffer.concat(chunks).toString() || '{}') })
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ status: 'success', hasError: false, data: { unique_id: 'u1' } }))
+    })
+  })
+  await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve))
+  try {
+    const app = await startApp({
+      MSG91_AUTH_KEY: 'test-msg91',
+      MSG91_EMAIL_TEMPLATE_ID: 'yzi_internal_notice',
+      MSG91_EMAIL_URL: `http://127.0.0.1:${fake.address().port}/api/v5/email/send`,
+    })
+    const res = await call(app, '/.netlify/functions/send-contact', {
+      body: { name: 'Asha', email: 'asha@example.com', phone: '9876543210', subject: 'Hello there', message: 'A real question' },
+    })
+    assert.equal(res.status, 200)
+    assert.equal(seen.length, 1)
+    assert.equal(seen[0].authkey, 'test-msg91')
+    assert.equal(seen[0].body.template_id, 'yzi_internal_notice')
+    assert.equal(seen[0].body.recipients[0].variables.subject, 'Contact Form: Hello there')
+    assert.match(seen[0].body.recipients[0].variables.body_html, /A real question/)
+    assert.deepEqual(seen[0].body.reply_to, [{ email: 'asha@example.com' }])
+  } finally {
+    fake.close()
+  }
+})
+
+test('forms: a failed MSG91 email answers 500 and the form shows an error, not a silent success', async () => {
+  const fake = http.createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ status: 'fail', hasError: true, message: 'Template not approved' }))
+    })
+  })
+  await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve))
+  try {
+    const app = await startApp({
+      MSG91_AUTH_KEY: 'test-msg91',
+      MSG91_EMAIL_TEMPLATE_ID: 'yzi_internal_notice',
+      MSG91_EMAIL_URL: `http://127.0.0.1:${fake.address().port}/x`,
+    })
+    const res = await call(app, '/.netlify/functions/send-contact', {
+      body: { name: 'Asha', email: 'asha@example.com', phone: '9876543210', subject: 'Hello there', message: 'A real question' },
+    })
+    assert.equal(res.status, 500)
+  } finally {
+    fake.close()
+  }
+})

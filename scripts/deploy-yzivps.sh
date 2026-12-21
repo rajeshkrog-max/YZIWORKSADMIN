@@ -5,7 +5,8 @@
 # Secrets are never handled here: the server .env lives on the VPS only and is edited there.
 #
 #   bash scripts/deploy-yzivps.sh              # backend only
-#   bash scripts/deploy-yzivps.sh --frontend   # also builds and ships dist/ (do this whenever src/ changed)
+#   bash scripts/deploy-yzivps.sh --frontend   # also builds and ships dist/ (do this whenever src/ changed); only changed files are sent
+#   bash scripts/deploy-frontend.sh            # frontend only, no backend restart (when only src/ changed)
 #   FORCE=1 bash scripts/deploy-yzivps.sh      # restart even with an interview live or a report being built
 #   MIGRATE_ONLY=1 bash scripts/deploy-yzivps.sh   # upload and migrate, then stop before the restart (drills)
 #   MIGRATE_URL=... overrides the owner connection the migration uses (the broken migration drill points it
@@ -102,14 +103,8 @@ if [ "$healthy" != yes ]; then
 fi
 
 if [ "$FRONTEND" = "yes" ]; then
-  echo "5/6 frontend: building and shipping dist/ (backs up index.html first)"
-  npm run build --silent
-  # Hashed assets first (old ones stay, so open tabs keep working), then everything else with index.html last.
-  ssh "$HOST" "cp $WEBROOT/index.html $WEBROOT/index.html.prev-$STAMP 2>/dev/null; mkdir -p $WEBROOT/assets"
-  tar --force-local -C dist -czf - assets | ssh "$HOST" "tar xzf - -C $WEBROOT"
-  # A file list on stdin, one per line, so names with spaces (public/WhatsApp Image ….jpeg) survive.
-  { (cd dist && ls -A | grep -vx -e assets -e index.html); echo index.html; } |
-    tar --force-local -C dist -czf - -T - | ssh "$HOST" "tar xzf - -C $WEBROOT && chmod -R a+rX $WEBROOT"
+  echo "5/6 frontend: building and uploading only the files that changed (scripts/deploy-frontend.sh)"
+  STAMP="$STAMP" DEPLOY_HOST="$HOST" bash scripts/deploy-frontend.sh
 else
   echo "5/6 frontend NOT deployed (pass --frontend to ship dist/ when src/ changed)"
 fi
