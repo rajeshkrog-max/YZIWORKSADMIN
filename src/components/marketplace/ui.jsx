@@ -177,7 +177,7 @@ export function EmptyState({ icon = 'briefcase', icon3d, title, children, action
 
 /** A grey placeholder bar that shimmers while content loads. */
 export function Skeleton({ className = 'h-4 w-full' }) {
-  return <span className={`block animate-pulse rounded-md bg-fg/[0.07] ${className}`} aria-hidden="true" />
+  return <span className={`block rounded-md bg-fg/[0.07] skeleton-shine motion-safe:animate-shine ${className}`} aria-hidden="true" />
 }
 
 /** A number with a label, for summary rows. */

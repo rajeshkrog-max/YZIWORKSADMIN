@@ -119,7 +119,7 @@ import { getFeedJob } from './db/feedJobs.js'
 import { generatePracticeOffer } from '../netlify/lib/seraPractice/offer.js'
 import { publicPractice, reservationEmailFor, snapshotFeedJob } from '../netlify/lib/seraPractice/job.js'
 import { practiceAllowed } from '../netlify/lib/marketplace/feedJobs/normalize.js'
-import { MARKETPLACE_PREFIX, createMarketplaceHandler } from './marketplace.js'
+import { MARKETPLACE_PREFIX, createMarketplaceHandler, siteOrigins } from './marketplace.js'
 import { checkTypedEmail } from './marketplace/emailCheck.js'
 import { EMAIL_DOMAIN_MESSAGE } from '../netlify/lib/marketplace/emailDomain.js'
 
@@ -640,6 +640,76 @@ const handleMarketplace = createMarketplaceHandler({
   payments: { listOrders: store.listOrders, getSession: store.getSession },
 })
 
+// What both sign ins share once the identity is known (spec 0017): Practice job, the interview this email already has,
+// the student code, and the new session. `identity` is { email, name }; `typed` means the email is not proven;
+// `google.name` is only a fallback for the first name. Always answers { ok, error? | login, resumed? } (never throws on a refusal).
+async function openSeraSession({ identity, typed, cleanPhone, phoneVerified, route, studentCode, practiceJobId, fallbackName }) {
+  const verified = { ok: true, identity }
+  // Practice (spec 0016): one real job from the job feed. It is a paid New User interview of its own, so a student code
+  // does not apply, and it has its own slot per email and job: it neither takes nor is blocked by the normal interview.
+  let practice = null
+  if (practiceJobId != null) {
+    if (route !== 'visitor') return { ok: false, error: 'Practice is a New User interview. Please choose New User.' }
+    const loaded = await loadPracticeJob(practiceJobId)
+    if (!loaded.ok) return { ok: false, error: loaded.error }
+    practice = loaded.job
+  }
+
+  // This email already has an interview (started, finished, or waiting for its restart): open THAT one,
+  // so a refresh, a lost tab or a second device shows the report or the restart instead of a dead end.
+  const email = verified.identity.email
+  let reservation = null
+  if (!isAdminEmail(email)) {
+    reservation = await store.getReservation(practice ? reservationEmailFor({ email, practice }) : email)
+    const existing = reservation?.sessionId ? await store.getSession(reservation.sessionId) : null
+    if (existing && existing.email?.toLowerCase() === email.toLowerCase()) {
+      // A typed email proves nothing, so it reopens an interview only from the number that took it.
+      if (typed && existing.phone !== cleanPhone) {
+        return { ok: false, error: 'This email has already been used for an interview. Use the WhatsApp number you used then, or sign in with Google.' }
+      }
+      return { ok: true, resumed: true, login: publicLogin(existing) }
+    }
+  } else if (typed) {
+    return { ok: false, error: 'Please sign in with Google to use this email.' }
+  }
+
+  if (route === 'student') {
+    const check = await store.checkStudentCode(studentCode)
+    if (!check.valid) {
+      return { ok: false, error: check.reason === 'expired' ? 'This student code has expired.' : 'No seats left or invalid student code' }
+    }
+    if (check.seatsLeft <= 0) return { ok: false, error: 'No seats left or invalid student code' }
+  }
+
+  const sessionId = crypto.randomUUID()
+  const session = createSession({
+    sessionId,
+    route,
+    firstName: cleanFirstName(verified.identity.name || fallbackName || 'Candidate'),
+    email: verified.identity.email,
+    phone: cleanPhone,
+    studentCode: route === 'student' ? String(studentCode).trim().toUpperCase() : null,
+    practice,
+  })
+  session.phoneVerified = phoneVerified
+  session.emailVerified = !typed
+  if (route === 'visitor') {
+    const credit = await paymentCreditFor(session)
+    if (credit) {
+      session.payment = credit
+      session.status = 'reserved'
+    }
+  }
+  // Spec 0013 AC-3: a typed email must be able to receive mail. Skipped when the email already has a
+  // reservation or a payment, so nobody loses an interview they paid for; a lookup fault lets it through.
+  if (typed && !reservation && !session.payment) {
+    const check = await checkTypedEmail(process.env, email)
+    if (!check.ok) return { ok: false, error: EMAIL_DOMAIN_MESSAGE[check.reason] }
+  }
+  await store.saveSession(session)
+  return { ok: true, login: publicLogin(session) }
+}
+
 const server = http.createServer(async (req, res) => {
   // CORS Preflight
   res.requestOrigin = req.headers.origin
@@ -799,70 +869,16 @@ const server = http.createServer(async (req, res) => {
         console.warn('[Login] MSG91_AUTH_KEY is not set: the WhatsApp OTP token is NOT verified server-side')
       }
 
-      // Practice (spec 0016): one real job from the job feed. It is a paid New User interview of its own, so a student code
-      // does not apply, and it has its own slot per email and job: it neither takes nor is blocked by the normal interview.
-      let practice = null
-      if (practiceJobId != null) {
-        if (route !== 'visitor') return sendJson(res, 200, { ok: false, error: 'Practice is a New User interview. Please choose New User.' })
-        const loaded = await loadPracticeJob(practiceJobId)
-        if (!loaded.ok) return sendJson(res, 200, { ok: false, error: loaded.error })
-        practice = loaded.job
-      }
-
-      // This email already has an interview (started, finished, or waiting for its restart): open THAT one,
-      // so a refresh, a lost tab or a second device shows the report or the restart instead of a dead end.
-      const email = verified.identity.email
-      let reservation = null
-      if (!isAdminEmail(email)) {
-        reservation = await store.getReservation(practice ? reservationEmailFor({ email, practice }) : email)
-        const existing = reservation?.sessionId ? await store.getSession(reservation.sessionId) : null
-        if (existing && existing.email?.toLowerCase() === email.toLowerCase()) {
-          // A typed email proves nothing, so it reopens an interview only from the number that took it.
-          if (typed && existing.phone !== cleanPhone) {
-            return sendJson(res, 200, { ok: false, error: 'This email has already been used for an interview. Use the WhatsApp number you used then, or sign in with Google.' })
-          }
-          return sendJson(res, 200, { ok: true, resumed: true, login: publicLogin(existing) })
-        }
-      } else if (typed) {
-        return sendJson(res, 200, { ok: false, error: 'Please sign in with Google to use this email.' })
-      }
-
-      if (route === 'student') {
-        const check = await store.checkStudentCode(studentCode)
-        if (!check.valid) {
-          return sendJson(res, 200, { ok: false, error: check.reason === 'expired' ? 'This student code has expired.' : 'No seats left or invalid student code' })
-        }
-        if (check.seatsLeft <= 0) return sendJson(res, 200, { ok: false, error: 'No seats left or invalid student code' })
-      }
-
-      const sessionId = crypto.randomUUID()
-      const session = createSession({
-        sessionId,
+      return sendJson(res, 200, await openSeraSession({
+        identity: verified.identity,
+        typed,
+        cleanPhone,
+        phoneVerified: Boolean(msg91Key),
         route,
-        firstName: cleanFirstName(verified.identity.name || google?.name || 'Candidate'),
-        email: verified.identity.email,
-        phone: cleanPhone,
-        studentCode: route === 'student' ? String(studentCode).trim().toUpperCase() : null,
-        practice,
-      })
-      session.phoneVerified = Boolean(msg91Key)
-      session.emailVerified = !typed
-      if (route === 'visitor') {
-        const credit = await paymentCreditFor(session)
-        if (credit) {
-          session.payment = credit
-          session.status = 'reserved'
-        }
-      }
-      // Spec 0013 AC-3: a typed email must be able to receive mail. Skipped when the email already has a
-      // reservation or a payment, so nobody loses an interview they paid for; a lookup fault lets it through.
-      if (typed && !reservation && !session.payment) {
-        const check = await checkTypedEmail(process.env, email)
-        if (!check.ok) return sendJson(res, 200, { ok: false, error: EMAIL_DOMAIN_MESSAGE[check.reason] })
-      }
-      await store.saveSession(session)
-
-      return sendJson(res, 200, { ok: true, login: publicLogin(session) })
+        studentCode,
+        practiceJobId,
+        fallbackName: google?.name,
+      }))
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -898,6 +914,49 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: false, error: 'No interview found for this number. Choose New User or Student to start one.' })
       }
       return sendJson(res, 200, { ok: true, resumed: true, login: publicLogin(existing) })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 2a'. Sign in as the member who is already signed in on this site (spec 0017: one account for Sera and the work
+    // marketplace). POST /api/sera/member-login { route, studentCode?, practiceJobId? }
+    // The person is read from the marketplace session cookie, never from the body. Their WhatsApp number was
+    // checked when they signed in there, and their email is proven only if they used Google. Same rules as /login after that.
+    // ─────────────────────────────────────────────────────────────────────────────
+    if (pathname === '/api/sera/member-login') {
+      const limited = loginLimiter.hit(clientIp(req.headers, req.socket.remoteAddress))
+      if (!limited.allowed) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Please wait a few minutes and try again.' })
+      const origin = String(req.headers.origin ?? '').replace(/\/+$/, '')
+      if (!siteOrigins(process.env).includes(origin) || req.headers['x-yzi-client'] !== 'web') {
+        return sendJson(res, 403, { ok: false, error: 'Please reload the page and try again.' })
+      }
+      const { route, studentCode, practiceJobId } = body
+      if (route !== 'visitor' && route !== 'student') return sendJson(res, 200, { ok: false, error: 'Please choose New User or Student.' })
+
+      let member
+      try {
+        member = await handleMarketplace.identityOf(req)
+      } catch {
+        // The member database is off or broken: the page falls back to the old sign in card, Sera itself stays up.
+        return sendJson(res, 200, { ok: false, unavailable: true, error: 'Sign in is unavailable right now. Please try again in a minute.' })
+      }
+      if (!member) return sendJson(res, 200, { ok: false, signedOut: true, error: 'Please sign in to continue.' })
+
+      // The same line the typed sign in draws: an email that is not proven never opens an admin or owner email.
+      const typed = !member.emailVerified
+      if (typed && (isAdminEmail(member.email) || member.email.endsWith('@demo.yziworks.com'))) {
+        return sendJson(res, 200, { ok: false, error: 'Please sign in with Google to use this email.' })
+      }
+      const cleanPhone = String(member.phone ?? '').replace(/\D/g, '').slice(-10)
+      return sendJson(res, 200, await openSeraSession({
+        identity: { email: member.email, name: member.name },
+        typed,
+        cleanPhone,
+        phoneVerified: Boolean(member.phone),
+        route,
+        studentCode,
+        practiceJobId,
+        fallbackName: member.email.split('@')[0],
+      }))
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import Footer from '../components/Footer'
 import SeraNetworkBackground from '../components/sera/SeraNetworkBackground'
 import SeraLanding from '../components/sera/SeraLanding'
 import SeraLogin from '../components/sera/login/SeraLogin'
+import SeraMemberGate from '../components/sera/login/SeraMemberGate'
 import SeraUpload from '../components/sera/SeraUpload'
 import SeraPreparing from '../components/sera/SeraPreparing'
 import InterviewRoom from '../components/sera/interview/InterviewRoom'
@@ -20,6 +21,7 @@ import { roundsFor } from '../config/seraRounds'
 import { getDevTestSession } from '../services/seraAuthService'
 import { clearSessionId } from '../services/seraRestoreService'
 import { getFeedJob } from '../services/feedJobsService'
+import { signOut } from '../services/marketplaceAuthService'
 import { isDevMock } from '../services/seraMockCall'
 import SeraDevPanel from '../components/sera/dev/SeraDevPanel'
 import { getChosenOffer } from '../shared/seraSession'
@@ -84,10 +86,21 @@ function MeetSera() {
     return id
   })
   const [practice, setPractice] = useState(practiceId ? { jobId: practiceId, loading: true } : null)
+  // Back from the one sign in page: /meet-sera?start=visitor|student opens the right start at once (spec 0017).
+  const [startTab] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const v = new URLSearchParams(window.location.search).get('start')
+    if (v !== 'visitor' && v !== 'student') return null
+    clearSessionId() // a deliberate start, not a refresh: do not reopen an older tab session
+    window.history.replaceState(null, '', window.location.pathname)
+    return v
+  })
+  // The older sign in card: rejoin links and codes, and the fallback when the member service is down.
+  const [olderSignIn, setOlderSignIn] = useState(false)
   const sera = useSeraInterview()
   const location = useLocation()
   // Which login tab the landing opened: the campus-code line opens Student.
-  const [loginTab, setLoginTab] = useState('visitor')
+  const [loginTab, setLoginTab] = useState(startTab ?? 'visitor')
 
   // Dev preview overrides the screen and its data; otherwise `view` is the real hook.
   const params = new URLSearchParams(location.search)
@@ -96,6 +109,9 @@ function MeetSera() {
   // upload (mock mode on the dev server only; see getDevTestSession).
   const testLogin = import.meta.env.DEV ? params.get('testlogin') : null
   const { completeLogin, goToSignIn, reset } = sera
+  useEffect(() => {
+    if (startTab) goToSignIn()
+  }, [startTab, goToSignIn])
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const session = getDevTestSession(testLogin)
@@ -206,12 +222,16 @@ function MeetSera() {
             ← Back to YZI Works
           </Link>
         )}
-        {/* Sign out = forget this tab's session id and return to the landing. Hidden while a
+        {/* Sign out = end the site sign in, forget this tab's session id and return to the landing. Hidden while a
             call is being set up or running, so it never leaves a live Vapi call behind. */}
         {view.session && !SIGN_OUT_HIDDEN_ON.includes(view.screen) && (
           <button
             type="button"
-            onClick={view.reset}
+            onClick={async () => {
+              // One account: signing out here signs out of Find Work too, so the next start asks again.
+              await signOut()
+              view.reset()
+            }}
             className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
           >
             Sign Out
@@ -268,7 +288,16 @@ function MeetSera() {
             </Link>
           </div>
         )}
-        {view.screen === 'signin' && !practice?.gone && !practice?.loading && (
+        {view.screen === 'signin' && !practice?.gone && !practice?.loading && !(rejoinToken || devRejoinCode || olderSignIn) && (
+          <SeraMemberGate
+            key={`${practice?.jobId ?? loginTab}`}
+            tab={loginTab}
+            practice={practice}
+            onDone={view.completeLogin}
+            onOlderSignIn={() => setOlderSignIn(true)}
+          />
+        )}
+        {view.screen === 'signin' && !practice?.gone && !practice?.loading && (rejoinToken || devRejoinCode || olderSignIn) && (
           <SeraLogin
             practice={practice}
             key={rejoinToken ?? devRejoinCode ?? 'login'}

@@ -88,7 +88,7 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
   const secure = origins[0]?.startsWith('https://') ?? true
   const key = sessionKey(env.MARKETPLACE_SESSION_SECRET)
 
-  return async function handleMarketplace(req, res, pathname) {
+  async function handleMarketplace(req, res, pathname) {
     // Real responses get the marketplace headers; the test doubles in server/db/*.test.js record sendJson.
     const reply = (status, body) => (typeof res.writeHead === 'function' ? send(res, status, body) : sendJson(res, status, body))
     const headers = req.headers ?? {}
@@ -189,4 +189,23 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
       return reply(500, { error: 'Internal server error' })
     }
   }
+
+  /**
+   * Spec 0017: who is signed in on this request, for the Sera sign in (same account, same cookie). → null for a guest, a
+   * demo account, a revoked or expired session; otherwise the person as stored. Throws when the database is down.
+   */
+  handleMarketplace.identityOf = async (req) => {
+    const raw = parseCookies(req.headers?.cookie).get(cookieName(secure))
+    if (!raw || !key) return null
+    const payload = readSession(raw, key)
+    if (!payload) return null
+    const prisma = await db.getClient()
+    const viewer = await resolveViewer(prisma, { userId: payload.u, issuedAt: payload.iat, method: payload.m })
+    if (!viewer.userId || !sessionState(payload, { now: now(), privileged: Boolean(viewer.canManageJobs || viewer.isOwner) }).valid) return null
+    if (viewer.isDemo) return null
+    const user = await prisma.user.findUnique({ where: { id: viewer.userId }, select: { email: true, name: true, phone: true, emailVerifiedAt: true } })
+    if (!user) return null
+    return { userId: viewer.userId, email: user.email.toLowerCase(), name: user.name, phone: user.phone ?? null, emailVerified: Boolean(user.emailVerifiedAt) }
+  }
+  return handleMarketplace
 }

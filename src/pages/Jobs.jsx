@@ -141,7 +141,7 @@ function WorkTabs({ web, params, setParams }) {
     else if (params.get('for') === 'me') p.set('for', 'me')
     setParams(p, { replace: false })
   }
-  const base = 'rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60'
+  const base = 'rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60'
   return (
     <div role="tablist" aria-label="Where the work comes from" className="mt-6 inline-flex rounded-full border border-fg/12 bg-fg/[0.03] p-1">
       <button type="button" role="tab" aria-selected={!web} onClick={() => go(false)} className={`${base} ${!web ? 'bg-fg/10 text-fg' : 'text-fg/60 hover:text-fg'}`}>On YZI Works</button>
@@ -162,7 +162,7 @@ function WebJobs({ params, setParams }) {
   }, [])
   return (
     <MpShell>
-      <section className="relative">
+      <section className="relative motion-safe:animate-rise">
         <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
           Jobs from{' '}
           <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">around the web</span>

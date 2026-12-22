@@ -7,6 +7,7 @@
 
 import { MOCK_REJOIN_CODE, findMockSessionByRejoin } from './seraMockCall'
 import { cleanFirstName } from '../../netlify/lib/seraCall/cleanFirstName.js'
+import { mpFetch } from './marketplaceApi'
 
 // DEV ONLY — stripped from production builds (import.meta.env.DEV is false there).
 const MOCK_CODES = import.meta.env.DEV
@@ -139,4 +140,23 @@ export function getDevTestSession(kind) {
     return { firstName: 'Test', email: 'student.test@gmail.com', phone: '9876543211', route: 'student', studentCode: 'YZI-PUNE-OCT26' }
   }
   return null
+}
+
+// Sign in as the person who is already signed in on this site (spec 0017: one account for Sera and Find Work).
+// The server reads them from the site's own session cookie; nothing about who they are is sent from here.
+// → { ok: true, login, resumed? } | { ok: false, error, signedOut?, unavailable? }
+export async function memberLogin({ route = 'visitor', studentCode = null, practiceJobId = null, me = null }) {
+  if (import.meta.env.DEV && isMockMode()) {
+    return completeLogin({
+      route,
+      google: { name: me?.name || 'Member', email: me?.email || 'member@example.com', picture: null, accessToken: 'mock-google-token' },
+      phone: '9876543210',
+      msg91Token: 'mock',
+      studentCode,
+      practiceJobId,
+    })
+  }
+  const r = await mpFetch('/api/sera/member-login', { method: 'POST', json: { route, studentCode: route === 'student' ? studentCode : null, ...(practiceJobId ? { practiceJobId } : {}) } })
+  if (!r.data || typeof r.data.ok !== 'boolean') return { ok: false, unavailable: r.status === 0 || r.status >= 500, error: FRIENDLY_ERROR }
+  return r.data
 }

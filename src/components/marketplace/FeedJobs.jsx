@@ -35,15 +35,22 @@ function toQuery(f) {
 }
 
 function SaveButton({ saved, onToggle, busy, className = '' }) {
+  const [pop, setPop] = useState(false) // the bookmark springs when a save is made, not when the page loads
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={() => {
+        if (!saved) setPop(true)
+        onToggle()
+      }}
       disabled={busy}
       aria-pressed={saved}
       className={`${BTN_GHOST} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`}
     >
-      <Icon name="bookmark" className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} /> {saved ? 'Saved' : 'Save'}
+      <span onAnimationEnd={() => setPop(false)} className={`inline-flex ${pop && saved ? 'motion-safe:animate-pop' : ''}`}>
+        <Icon name="bookmark" className={`h-4 w-4 transition-[fill] duration-200 ${saved ? 'fill-current' : ''}`} />
+      </span>{' '}
+      {saved ? 'Saved' : 'Save'}
     </button>
   )
 }
@@ -60,13 +67,16 @@ function PracticeLink({ job, primary = false }) {
   )
 }
 
-function FeedCard({ job, onOpen, saved, onToggleSave, saving }) {
+function FeedCard({ job, onOpen, saved, onToggleSave, saving, index = 0 }) {
   const where = [job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')
   return (
-    <li className={`${CARD} flex h-full flex-col p-5 transition duration-200 hover:border-yzi-orange/40`}>
+    <li
+      style={{ '--i': Math.min(index, 9) }}
+      className={`${CARD} group flex h-full flex-col p-5 motion-safe:animate-rise transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)]`}
+    >
       <div className="min-w-0">
         {job.company && <p className="truncate text-sm text-fg/60">{job.company}</p>}
-        <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg">{job.title}</h3>
+        <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
       </div>
       <p className="mt-3 line-clamp-2 text-sm text-fg/55">{job.snippet}</p>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
@@ -79,7 +89,7 @@ function FeedCard({ job, onOpen, saved, onToggleSave, saving }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => onOpen(job.id)} className={BTN_GHOST}>
-          More <Icon name="chevronRight" className="h-4 w-4" />
+          More <Icon name="chevronRight" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
         <PracticeLink job={job} primary />
         <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
@@ -104,6 +114,14 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
   const [job, setJob] = useState(null)
   const [state, setState] = useState('loading')
   const closeRef = useRef(null)
+  const [leaving, setLeaving] = useState(false)
+  // Slide away first, then really close (a person who asked for less motion closes at once).
+  const leave = useCallback(() => {
+    if (leaving) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return onClose()
+    setLeaving(true)
+    setTimeout(onClose, 200)
+  }, [leaving, onClose])
   useEffect(() => {
     let alive = true
     getFeedJob(id).then((r) => {
@@ -119,7 +137,7 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
   }, [id])
   useEffect(() => {
     closeRef.current?.focus()
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => e.key === 'Escape' && leave()
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -127,18 +145,18 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prev
     }
-  }, [onClose])
+  }, [leave])
   return (
-    <div className="fixed inset-0 z-[300] flex justify-end bg-black/55" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside role="dialog" aria-modal="true" aria-label="Job details" className="h-full w-full max-w-2xl overflow-y-auto bg-pure p-6 shadow-2xl sm:p-8">
-        <button ref={closeRef} type="button" onClick={onClose} className={`${BTN_GHOST} mb-6`}>
+    <div className={`fixed inset-0 z-[300] flex justify-end bg-black/55 backdrop-blur-[2px] ${leaving ? 'motion-safe:animate-fade-out' : 'motion-safe:animate-fade'}`} onMouseDown={(e) => e.target === e.currentTarget && leave()}>
+      <aside role="dialog" aria-modal="true" aria-label="Job details" className={`h-full w-full max-w-2xl overflow-y-auto bg-pure p-6 shadow-2xl sm:p-8 ${leaving ? 'motion-safe:animate-slide-out' : 'motion-safe:animate-slide-in'}`}>
+        <button ref={closeRef} type="button" onClick={leave} className={`${BTN_GHOST} mb-6`}>
           <Icon name="x" className="h-4 w-4" /> Close
         </button>
         {state === 'loading' && <Skeleton className="h-40 w-full" />}
         {state === 'gone' && <Notice>This job is no longer listed. It may have been filled or closed.</Notice>}
         {state === 'error' && <Notice tone="error">We couldn't load this job. Please try again.</Notice>}
         {state === 'ready' && job && (
-          <>
+          <div className="motion-safe:animate-rise">
             {job.company && <p className="text-sm text-fg/60">{job.company}</p>}
             <h2 className="mt-1 text-2xl font-bold leading-snug">{job.title}</h2>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
@@ -165,7 +183,7 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
             <p className="mt-8 border-t border-fg/10 pt-4 text-xs leading-relaxed text-fg/45">
               This is a listing we found on the web, not a YZI Works hiring. Practice shows how you fit it; it does not apply for you.
             </p>
-          </>
+          </div>
         )}
       </aside>
     </div>
@@ -363,8 +381,8 @@ export default function FeedJobs({ params, setParams }) {
               Press Save on a job and it will be here.
             </EmptyState>
           ) : (
-            <ul className="grid gap-4 md:grid-cols-2">
-              {saved.items.map((job) => <FeedCard key={job.id} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} />)}
+            <ul className="stagger grid gap-4 md:grid-cols-2">
+              {saved.items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} />)}
             </ul>
           )}
         </div>
@@ -423,7 +441,7 @@ export default function FeedJobs({ params, setParams }) {
         )}
       </div>
       {active.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2 motion-safe:animate-fade">
           {active.map((k) => (
             <Chip key={k} on onClick={() => update({ [k]: '' })}>
               {label[k]} <Icon name="x" className="h-3.5 w-3.5" />
@@ -454,8 +472,8 @@ export default function FeedJobs({ params, setParams }) {
             <h2 className="mb-4 text-sm font-medium text-fg/60" aria-live="polite">
               {total != null ? `Showing ${from}–${to} of ${total.toLocaleString('en-IN')} ${total === 1 ? 'job' : 'jobs'}` : `Showing ${from}–${to}`}
             </h2>
-            <ul className="grid gap-4 md:grid-cols-2">
-              {items.map((job) => <FeedCard key={job.id} job={job} onOpen={openJob} saved={saved.ids.has(job.id)} onToggleSave={toggleSave} saving={saving === job.id} />)}
+            <ul key={`${query}|${page}`} className="stagger grid gap-4 md:grid-cols-2">
+              {items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved={saved.ids.has(job.id)} onToggleSave={toggleSave} saving={saving === job.id} />)}
             </ul>
             <nav className="mt-10 flex flex-wrap items-center justify-between gap-4" aria-label="Pages">
               <button type="button" className={BTN_GHOST} disabled={page === 0 || state === 'loading'} onClick={() => goTo(page - 1)}>Previous</button>

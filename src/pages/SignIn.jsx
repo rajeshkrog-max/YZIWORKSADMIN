@@ -208,7 +208,7 @@ export default function SignIn() {
             <div className="text-center">
               <h1 className="text-2xl font-bold tracking-tight lg:text-[26px]">{confirm ? 'Confirm your number' : addGoogle ? 'Continue with Google' : isNew ? 'Create your profile' : 'Sign in'}</h1>
               <p className="mt-1.5 text-sm text-fg/60">
-                {confirm ? 'One quick step to finish signing in.' : addGoogle ? `Use the Google account for ${me.email || 'your email'}. A different Google account opens a separate YZI Works account.` : next.startsWith('/work/') ? 'Sign in to apply. You come straight back to the opportunity.' : isNew ? 'Join as talent or as an employer in a minute.' : 'Welcome back.'}
+                {confirm ? 'One quick step to finish signing in.' : addGoogle ? `Use the Google account for ${me.email || 'your email'}. A different Google account opens a separate YZI Works account.` : next.startsWith('/meet-sera') ? 'One account for Sera and Find Work. You come straight back to your interview.' : next.startsWith('/work/') ? 'Sign in to apply. You come straight back to the opportunity.' : isNew ? 'Join as talent or as an employer in a minute.' : 'Welcome back.'}
               </p>
             </div>
 

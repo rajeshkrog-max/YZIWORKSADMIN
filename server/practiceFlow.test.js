@@ -73,6 +73,9 @@ async function startApp(extraEnv = {}) {
       R2_ENDPOINT: `${base}/r2`,
       R2_BUCKET_NAME: 'test-bucket',
       SERA_ADMIN_EMAILS: '',
+      SITE_ORIGINS: 'http://localhost:5173',
+      SERA_ALLOW_MOCK_LOGIN: '1',
+      MARKETPLACE_SESSION_SECRET: 'm'.repeat(48),
       ...extraEnv,
     },
     stdio: process.env.SERA_TEST_LOGS ? 'inherit' : 'ignore',
@@ -420,4 +423,67 @@ test('a normal interview is untouched: no practice note, three offers, no practi
   await new Promise((r) => setTimeout(r, 400))
   assert.equal(controlCalls.some((c) => c.callId === start.body.callId), false, 'nothing is sent into a normal interview when it starts')
   assert.equal((await readSession(s.sessionId)).practice, undefined)
+})
+
+// ---- one account for Sera and the marketplace (spec 0017) ----------------------------------------------------------
+
+const ORIGIN = 'http://localhost:5173'
+/** Sign in on the marketplace with Google (the one sign in page) → the session cookie. */
+async function memberCookie(email) {
+  const res = await fetch(`http://127.0.0.1:${app.port}/api/marketplace/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-Yzi-Client': 'web', 'X-Forwarded-For': ipFor(`m:${email}`) },
+    body: JSON.stringify({ accessToken: 'mock-google-token', mockEmail: email, mockName: 'Priya Sharma' }),
+  })
+  assert.equal(res.status, 200, 'marketplace sign in')
+  return res.headers.get('set-cookie').split(';')[0]
+}
+const memberLogin = (cookie, body = { route: 'visitor' }, headers = {}) =>
+  post('/api/sera/member-login', body, { Origin: ORIGIN, 'X-Yzi-Client': 'web', 'X-Forwarded-For': ipFor(`l:${cookie}`), ...(cookie ? { Cookie: cookie } : {}), ...headers })
+
+test('member sign in: a guest is sent to sign in; a request from another site is refused', async () => {
+  const guest = await memberLogin(null)
+  assert.equal(guest.body.ok, false)
+  assert.equal(guest.body.signedOut, true)
+  const cookie = await memberCookie('m-origin@example.com')
+  const evil = await memberLogin(cookie, { route: 'visitor' }, { Origin: 'https://evil.example' })
+  assert.equal(evil.status, 403)
+  const noHeader = await memberLogin(cookie, { route: 'visitor' }, { 'X-Yzi-Client': 'nope' })
+  assert.equal(noHeader.status, 403)
+})
+
+test('member sign in: the signed in person starts an interview with no second login, and a repeat reopens it', async () => {
+  const cookie = await memberCookie('m-one@example.com')
+  const first = await memberLogin(cookie)
+  assert.equal(first.body.ok, true, first.body.error)
+  assert.equal(first.body.login.email, 'm-one@example.com')
+  const stored = await readSession(first.body.login.sessionId)
+  assert.equal(stored.emailVerified, true, 'Google proved the email')
+  assert.equal(stored.route, 'visitor')
+  // The body can say anything: the identity comes only from the cookie.
+  const spoof = await memberLogin(cookie, { route: 'visitor', email: 'someone-else@example.com', google: { accessToken: 'tok:someone-else@example.com' } })
+  assert.equal(spoof.body.login.email, 'm-one@example.com')
+  assert.equal((await readSession(spoof.body.login.sessionId)).email, 'm-one@example.com')
+})
+
+test('member sign in: a practice for a job works the same way and keeps its own slot', async () => {
+  const cookie = await memberCookie('m-practice@example.com')
+  const normal = await memberLogin(cookie)
+  const practice = await memberLogin(cookie, { route: 'visitor', practiceJobId: JOB_ID })
+  assert.equal(practice.body.ok, true, practice.body.error)
+  assert.equal(practice.body.login.practice.title, 'Senior React Developer')
+  assert.notEqual(practice.body.login.sessionId, normal.body.login.sessionId)
+  assert.match((await memberLogin(cookie, { route: 'visitor', practiceJobId: 'not-a-job' })).body.error, /not available/)
+  assert.match((await memberLogin(cookie, { route: 'nope' })).body.error, /New User or Student/)
+})
+
+test('member sign in: a person who paid before signing in this way is not charged again', async () => {
+  const email = 'm-paid@example.com'
+  const old = (await login(email)).body.login // an interview started the old way
+  await patchSession(old.sessionId, ready)
+  await pay(old.sessionId, 'pay_member_paid')
+  const cookie = await memberCookie(email)
+  const again = await memberLogin(cookie)
+  assert.equal(again.body.ok, true)
+  assert.ok(again.body.login.payment?.paymentId, 'the payment made the old way is found by the same email')
 })
