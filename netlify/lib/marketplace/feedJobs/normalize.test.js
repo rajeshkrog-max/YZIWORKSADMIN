@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { CATEGORY_KEYS, categoryOf } from './categories.js'
-import { NORMALISERS, JOB_TYPES, SOURCE_KEYS, fromArbeitnow, fromFreelancer, fromOneemt, fromRemotive, jobTypeOf, safeUrl } from './normalize.js'
+import { NORMALISERS, JOB_TYPES, SOURCE_KEYS, withoutBoardName, fromArbeitnow, fromFreelancer, fromOneemt, fromRemotive, jobTypeOf, safeUrl } from './normalize.js'
 import { CAMPUS_JOBS } from './campusJobs.js'
 import { countryOf } from './places.js'
 import { htmlToText, oneLine } from './text.js'
@@ -134,4 +134,10 @@ test('campus posts: each is a company\'s own https page, India, full time, open 
     assert.ok(j.company)
   }
   assert.equal(NORMALISERS.campus({ ...CAMPUS_JOBS[0], url: 'https://evil.example/genpact.com' }, NOW), null)
+})
+
+test('withoutBoardName: no form of the recruiter board name is left in a listing text', () => {
+  const out = withoutBoardName("EMT HR Solutions is hiring. In-house role (EMT\u2019s own team, EMT's clients). EMT job code: 12. Apply at careers.oneemt.in or ask EMT.")
+  assert.ok(!/emt/i.test(out), out)
+  assert.match(out, /job code: 12/)
 })

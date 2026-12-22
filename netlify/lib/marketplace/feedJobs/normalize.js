@@ -24,7 +24,13 @@ export const YZI_SOURCES = ['oneemt']
 export const WEB_SOURCES = SOURCE_KEYS.filter((k) => !YZI_SOURCES.includes(k))
 export const applyAllowed = (source) => YZI_SOURCES.includes(source)
 /** Text of a YZI listed job with the board's name taken out ("EMT job code: 12" reads "job code: 12"). */
-export const withoutBoardName = (text) => String(text ?? '').replace(/\bEMT HR Solutions\b/gi, 'our recruiter').replace(/\bEMT\s+/g, '')
+export const withoutBoardName = (text) =>
+  String(text ?? '')
+    .replace(/\bEMT HR Solutions\b/gi, 'our recruiter')
+    .replace(/\bEMT['\u2019]s\b/g, "our recruiter's")
+    .replace(/\bEMT\s+/g, '')
+    .replace(/\bEMT\b/g, 'our recruiter')
+    .replace(/\S*oneemt\S*/gi, '')
 export const JOB_TYPES = ['full_time', 'part_time', 'contract', 'freelance', 'internship', 'temporary', 'other']
 
 const DESCRIPTION_MAX = 6000
