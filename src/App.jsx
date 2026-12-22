@@ -32,6 +32,7 @@ const BusinessTalent = lazy(() => import('./pages/BusinessTalent'))
 const HrEngagements = lazy(() => import('./pages/HrEngagements'))
 const HrMatching = lazy(() => import('./pages/HrMatching'))
 const HrUsage = lazy(() => import('./pages/HrUsage'))
+const HrWebApplications = lazy(() => import('./pages/HrWebApplications'))
 const HrAlerts = lazy(() => import('./pages/HrAlerts'))
 
 /** Old addresses keep working (links already sent by WhatsApp and email): /jobs, /my-work and /hr moved on 22 Dec 2026. */
@@ -96,6 +97,7 @@ function App() {
           <Route path="/recruitment/engagements" element={<HrEngagements />} />
           <Route path="/recruitment/matching" element={<HrMatching />} />
           <Route path="/recruitment/usage" element={<HrUsage />} />
+          <Route path="/recruitment/web-applications" element={<HrWebApplications />} />
           <Route path="/recruitment/alerts" element={<HrAlerts />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

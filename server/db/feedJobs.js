@@ -2,7 +2,7 @@
 // for the Work page with filters and cursor pages. Public data only: nothing here is personal.
 import { CATEGORY_LABELS } from '../../netlify/lib/marketplace/feedJobs/categories.js'
 import { POSTED_WINDOWS } from '../../netlify/lib/marketplace/feedJobs/filters.js'
-import { SOURCES, SOURCE_KEYS } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { SOURCES, SOURCE_KEYS, YZI_SOURCES, withoutBoardName } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { MarketplaceError, notFound } from './errors.js'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -68,15 +68,19 @@ const SNIPPET = 280
 /** What the browser gets. The list carries a short snippet; the detail the whole plain text. */
 export function feedJobOut(row, { detail = false } = {}) {
   const src = SOURCES[row.source]
-  const snippet = row.description.length > SNIPPET ? `${row.description.slice(0, SNIPPET).replace(/\s+\S*$/, '')}…` : row.description
+  // A job listed as YZI Works' own (spec 0019) never shows the board: no name, no link, the person applies here.
+  const yzi = YZI_SOURCES.includes(row.source)
+  const text = yzi ? withoutBoardName(row.description) : row.description
+  const snippet = text.length > SNIPPET ? `${text.slice(0, SNIPPET).replace(/\s+\S*$/, '')}…` : text
   return {
     id: row.id,
     source: row.source,
-    sourceLabel: src?.label ?? row.source,
-    sourceHome: src?.home ?? null,
-    url: row.url,
-    title: row.title,
-    company: row.company,
+    applyVia: yzi ? 'yzi' : 'link',
+    sourceLabel: yzi ? '' : (src?.label ?? row.source),
+    sourceHome: yzi ? null : (src?.home ?? null),
+    url: yzi ? null : row.url,
+    title: yzi ? withoutBoardName(row.title) : row.title,
+    company: yzi ? null : row.company,
     locationText: row.locationText,
     country: row.country,
     remote: row.remote,
@@ -86,7 +90,7 @@ export function feedJobOut(row, { detail = false } = {}) {
     tags: row.tags,
     salaryText: row.salaryText,
     postedAt: row.postedAt.toISOString(),
-    ...(detail ? { description: row.description } : { snippet }),
+    ...(detail ? { description: text } : { snippet }),
   }
 }
 

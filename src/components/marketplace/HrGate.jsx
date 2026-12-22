@@ -42,6 +42,7 @@ export function HrTabs() {
     ['/recruitment/jobs', 'Requirements', 'briefcase'],
     ['/recruitment/intake', 'Add from JD', 'sparkles'],
     ['/recruitment/applications', 'Applications', 'users'],
+    ['/recruitment/web-applications', 'Work page CVs', 'file'],
     ['/recruitment/import', 'Import', 'upload'],
     ['/recruitment/lists', 'Lists', 'layers'],
     ...(me?.roles?.admin || me?.roles?.owner ? [['/recruitment/employers', 'Businesses', 'building'], ['/recruitment/matching', 'Matching', 'sparkles'], ['/recruitment/engagements', 'Placements', 'users'], ['/recruitment/payments', 'Payments', 'rupee'], ['/recruitment/usage', 'Usage', 'layers'], ['/recruitment/alerts', 'Alerts', 'bell']] : []),

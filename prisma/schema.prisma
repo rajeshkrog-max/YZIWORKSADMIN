@@ -189,6 +189,7 @@ enum EntityType {
   engagement
   assessment_attempt
   job_import_run
+  feed_job_application
 
   @@map("entity_type")
 }
@@ -279,6 +280,7 @@ model User {
   engagementsOwned     Engagement[]      @relation("EngagementOwnerAdmin")
   notesWritten         Note[]            @relation("NoteAuthor")
   feedSaves            FeedJobSave[]
+  feedApplications     FeedJobApplication[]
 
   @@map("users")
 }
@@ -399,6 +401,7 @@ model File {
   uploadedBy          User               @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   profilesWithResume  CandidateProfile[]
   opportunitiesWithJd Opportunity[]
+  feedApplications    FeedJobApplication[]
 
   @@unique([bucket, r2Key])
   @@index([uploadedById])
@@ -788,7 +791,8 @@ model FeedJob {
   @@index([active, postedAt(sort: Desc), id(sort: Desc)])
   @@index([source, active])
   @@index([category, active])
-  saves FeedJobSave[]
+  saves        FeedJobSave[]
+  applications FeedJobApplication[]
 
   @@map("feed_jobs")
 }
@@ -820,4 +824,24 @@ model FeedSource {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("feed_sources")
+}
+
+// A signed in person's application, with a CV, for a job on the YZI Works list that is read from a partner's board (spec 0019).
+// The job is kept by title so the application outlives the listing (feed_job_id empties if the listing is purged).
+model FeedJobApplication {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  feedJobId    String?  @map("feed_job_id") @db.Uuid
+  jobTitle     String   @map("job_title")
+  resumeFileId String   @map("resume_file_id") @db.Uuid
+  consentedAt  DateTime @map("consented_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedJob    FeedJob? @relation(fields: [feedJobId], references: [id], onDelete: SetNull)
+  resumeFile File    @relation(fields: [resumeFileId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, feedJobId])
+  @@index([createdAt(sort: Desc)])
+  @@map("feed_job_applications")
 }

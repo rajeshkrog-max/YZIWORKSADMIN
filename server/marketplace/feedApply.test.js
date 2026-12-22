@@ -1,0 +1,98 @@
+// Applying with a CV for a job listed as YZI Works' own (spec 0019): who may apply, what is stored, what HR can read, and that the
+// partner board's name never reaches the page. Developer mocks only, against PGlite and an in memory file store.
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { startTestApp } from './testApp.js'
+import { upsertFeedJobs } from '../db/feedJobs.js'
+
+const ORIGIN = 'http://localhost:5173'
+const objects = new Map()
+const storage = {
+  bucket: 'test-bucket',
+  put: async (key, body) => void objects.set(key, Buffer.from(body)),
+  get: async (key) => objects.get(key),
+  remove: async (key) => void objects.delete(key),
+}
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF')
+
+let app
+let EMT
+let WEB
+before(async () => {
+  app = await startTestApp({ storage })
+  const base = { url: 'https://careers.oneemt.in/', company: 'EMT HR Solutions', locationText: 'Mumbai', country: 'India', remote: false, jobType: 'full_time', category: 'sales', sourceCategory: null, tags: [], salaryText: '10 LPA', postedAt: new Date(), contentHash: 'e'.padEnd(64, '0') }
+  await upsertFeedJobs(app.prisma, 'oneemt', [{ ...base, source: 'oneemt', sourceId: 'e-1', title: 'Sales Manager', description: 'A global company is hiring.\n\nEMT job code: 77' }])
+  await upsertFeedJobs(app.prisma, 'remotive', [{ ...base, source: 'remotive', sourceId: 'r-1', url: 'https://remotive.com/jobs/1', company: 'Acme', title: 'Web Dev', contentHash: 'f'.padEnd(64, '0'), description: 'Build things.' }])
+  const rows = await app.prisma.feedJob.findMany()
+  EMT = rows.find((r) => r.source === 'oneemt').id
+  WEB = rows.find((r) => r.source === 'remotive').id
+})
+after(() => app.close())
+
+const apply = (cookie, id, body = PDF, headers = {}) =>
+  fetch(`${app.base}/api/marketplace/feed-jobs/${id}/apply`, {
+    method: 'POST',
+    headers: { origin: ORIGIN, 'x-yzi-client': 'web', 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent('My CV.pdf'), ...(cookie ? { cookie } : {}), ...headers },
+    body,
+  }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))
+
+test('the partner board is never named: no company, link or board label on a YZI listed job, and web jobs still link out', async () => {
+  const a = await fetch(`${app.base}/api/marketplace/feed-jobs/${EMT}`).then((r) => r.json())
+  assert.equal(a.job.applyVia, 'yzi')
+  assert.equal(a.job.company, null)
+  assert.equal(a.job.url, null)
+  assert.equal(a.job.sourceLabel, '')
+  assert.ok(!JSON.stringify(a).replace('"source":"oneemt"', '').match(/EMT/i), 'no EMT in the answer (only the internal source key)')
+  assert.match(a.job.description, /job code: 77/i)
+  const w = await fetch(`${app.base}/api/marketplace/feed-jobs/${WEB}`).then((r) => r.json())
+  assert.equal(w.job.applyVia, 'link')
+  assert.equal(w.job.url, 'https://remotive.com/jobs/1')
+  const list = await fetch(`${app.base}/api/marketplace/feed-jobs?source=oneemt`).then((r) => r.json())
+  assert.ok(!JSON.stringify(list).replaceAll('"source":"oneemt"', '').match(/EMT/i))
+})
+
+test('a guest cannot apply; a web job cannot be applied for here; the file must be a PDF', async () => {
+  assert.equal((await apply(null, EMT)).status, 401)
+  const ann = await app.signIn('apply-ann@app.test', 'Ann Rao')
+  assert.equal((await apply(ann.cookie, WEB)).status, 422)
+  assert.equal((await apply(ann.cookie, EMT, Buffer.from('not a pdf at all'))).status, 415)
+  assert.equal((await apply(ann.cookie, '00000000-0000-7000-8000-000000000000')).status, 404)
+  assert.equal(await app.prisma.feedJobApplication.count(), 0)
+})
+
+test('an application keeps the CV, is once per person per job, and HR reads the details and the CV (the view is logged)', async () => {
+  const bob = await app.signIn('apply-bob@app.test', 'Bob Iyer')
+  const first = await apply(bob.cookie, EMT)
+  assert.equal(first.status, 200)
+  assert.deepEqual(first.body, { applied: true })
+  const again = await apply(bob.cookie, EMT, Buffer.from('%PDF-1.4 other'))
+  assert.deepEqual(again.body, { applied: true, already: true })
+  assert.equal(await app.prisma.feedJobApplication.count({ where: { user: { email: 'apply-bob@app.test' } } }), 1)
+  assert.deepEqual((await bob.get('/feed-applications')).body.ids, [EMT])
+  assert.equal((await app.signIn('apply-cat@app.test', 'Cat')).get && (await (await app.signIn('apply-cat2@app.test', 'Cat')).get('/feed-applications')).body.ids.length, 0)
+
+  assert.equal((await bob.get('/hr/feed-applications')).status, 403) // not HR
+  const owner = await app.signIn('owner@app.test', 'Owner')
+  const list = await owner.get('/hr/feed-applications')
+  assert.equal(list.status, 200)
+  const row = list.body.items.find((i) => i.email === 'apply-bob@app.test')
+  assert.equal(row.jobTitle, 'Sales Manager')
+  assert.equal(row.name, 'Bob Iyer')
+  assert.equal(row.hasCv, true)
+  const cv = await fetch(`${app.base}/api/marketplace/hr/feed-applications/${row.id}/cv`, { headers: { cookie: owner.cookie } })
+  assert.equal(cv.status, 200)
+  assert.ok(Buffer.from(await cv.arrayBuffer()).subarray(0, 5).toString() === '%PDF-')
+  assert.equal(await app.prisma.activityLog.count({ where: { entityType: 'feed_job_application', action: 'viewed' } }), 1)
+  assert.equal((await fetch(`${app.base}/api/marketplace/hr/feed-applications/${row.id}/cv`, { headers: { cookie: bob.cookie } })).status, 403)
+})
+
+test('the application stays when the listing is purged', async () => {
+  const dan = await app.signIn('apply-dan@app.test', 'Dan')
+  await upsertFeedJobs(app.prisma, 'oneemt', [{ source: 'oneemt', sourceId: 'e-2', url: 'https://careers.oneemt.in/', title: 'Short Lived', company: 'EMT HR Solutions', description: 'x', locationText: null, country: 'India', remote: false, jobType: 'full_time', category: 'sales', sourceCategory: null, tags: [], salaryText: null, postedAt: new Date(), contentHash: 'g'.padEnd(64, '0') }])
+  const id = (await app.prisma.feedJob.findFirst({ where: { sourceId: 'e-2' } })).id
+  assert.equal((await apply(dan.cookie, id)).status, 200)
+  await app.prisma.feedJob.delete({ where: { id } })
+  const row = await app.prisma.feedJobApplication.findFirst({ where: { user: { email: 'apply-dan@app.test' } } })
+  assert.equal(row.feedJobId, null)
+  assert.equal(row.jobTitle, 'Short Lived')
+})

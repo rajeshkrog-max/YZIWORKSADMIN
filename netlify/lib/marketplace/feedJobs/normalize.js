@@ -16,6 +16,13 @@ export const practiceAllowed = (source, env = {}) =>
   Boolean(SOURCES[source]) && !String(env.FEED_PRACTICE_OFF ?? '').split(',').map((v) => v.trim()).includes(source)
 
 export const SOURCE_KEYS = Object.keys(SOURCES)
+/** Boards whose jobs are listed as YZI Works' own ("On YZI Works"): the person applies on YZI Works with a CV, and the board's name is never shown. */
+export const YZI_SOURCES = ['oneemt']
+/** The rest are "Around the web": Apply opens the job's own page. */
+export const WEB_SOURCES = SOURCE_KEYS.filter((k) => !YZI_SOURCES.includes(k))
+export const applyAllowed = (source) => YZI_SOURCES.includes(source)
+/** Text of a YZI listed job with the board's name taken out ("EMT job code: 12" reads "job code: 12"). */
+export const withoutBoardName = (text) => String(text ?? '').replace(/\bEMT HR Solutions\b/gi, 'our recruiter').replace(/\bEMT\s+/g, '')
 export const JOB_TYPES = ['full_time', 'part_time', 'contract', 'freelance', 'internship', 'temporary', 'other']
 
 const DESCRIPTION_MAX = 6000
@@ -124,7 +131,7 @@ export function fromArbeitnow(raw, now = Date.now()) {
 export function fromOneemt(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || (raw.status && String(raw.status).toLowerCase() !== 'open')) return null
   const code = oneLine(raw.job_code, 20)
-  const parts = [raw.overview, raw.responsibilities && `Responsibilities:\n${raw.responsibilities}`, raw.requirements && `Requirements:\n${raw.requirements}`, code && `EMT job code: ${code}`]
+  const parts = [raw.overview, raw.responsibilities && `Responsibilities:\n${raw.responsibilities}`, raw.requirements && `Requirements:\n${raw.requirements}`, code && `Job code: ${code}`]
   const created = String(raw.created_at ?? '').trim().replace(' ', 'T')
   return finish('oneemt', {
     sourceId: raw.id,

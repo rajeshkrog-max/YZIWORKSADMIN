@@ -1,16 +1,18 @@
-// The one Work list (spec 0016, 0018): jobs from businesses working with YZI and jobs read from other boards, together, newest
-// first. Filters are kept in the address and the web jobs come page by page; YZI's own jobs are few, so they are loaded once and
-// slotted into the page their date belongs to. A web job can be opened (More), practised with Sera (Practice) or saved (Save,
-// after sign in); a YZI job opens its own page to apply. The board's name is not shown anywhere on this screen.
+// The Work list (spec 0016, 0018, 0019): two tabs. "On YZI Works" holds YZI's own jobs and the jobs we list as ours (apply here
+// with a CV, spec 0019); "Around the Web" holds jobs read from other boards (apply on the job's own page). Filters are kept in
+// the address and the feed jobs come page by page; YZI's own jobs are few, so they are loaded once and slotted into the page
+// their date belongs to. Every feed job can be opened (More), prepared for with Sera (Prepare), applied for (Apply) or saved
+// (Save, after sign in). A board's name is not shown anywhere on this screen.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Chip, CompanyAvatar, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
 import { JobCard, MASK } from './OwnJobCard'
 import Icon from './icons'
+import FeedApplyDialog from './FeedApplyDialog'
 import { postedLabel } from './format'
 import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
-import { getFeedFacets, getFeedJob, listFeedJobs, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../../services/feedJobsService'
+import { getFeedFacets, getFeedJob, listFeedApplications, listFeedJobs, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../../services/feedJobsService'
 import { listJobs } from '../../services/jobsService'
 import { useMe } from './useMe'
 
@@ -18,6 +20,9 @@ const TYPE_LABELS = { full_time: 'Full time', part_time: 'Part time', contract: 
 const POSTED = [['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']]
 const SIZES = [10, 20, 50]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
+// What each tab lists. The jobs we list as YZI's own come from one board; the rest are "around the web".
+const TABS = [['yzi', 'On YZI Works'], ['web', 'Around the Web']]
+const TAB_SOURCES = { yzi: 'oneemt', web: 'remotive,arbeitnow,freelancer' }
 const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
 const WINDOW_MS = { '24h': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }
 // YZI's own jobs name their kind of work freely, so the kind filter reads the words of that name.
@@ -45,14 +50,15 @@ function readFilters(params) {
 }
 
 /** The server query for the filters (the page size always, the rest only when set). */
-function toQuery(f) {
+function toQuery(f, tab) {
   const p = new URLSearchParams()
+  p.set('source', TAB_SOURCES[tab])
   for (const k of FILTER_KEYS) if (f[k]) p.set(k, f[k])
   p.set('limit', String(f.limit))
   return p.toString()
 }
 
-function SaveButton({ saved, onToggle, busy, className = '' }) {
+function SaveButton({ saved, onToggle, busy, className = '', compact = false }) {
   const [pop, setPop] = useState(false) // the bookmark springs when a save is made, not when the page loads
   return (
     <button
@@ -63,12 +69,14 @@ function SaveButton({ saved, onToggle, busy, className = '' }) {
       }}
       disabled={busy}
       aria-pressed={saved}
-      className={`${BTN_GHOST} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`}
+      aria-label={compact ? (saved ? 'Remove from saved jobs' : 'Save this job') : undefined}
+      title={compact ? (saved ? 'Saved' : 'Save') : undefined}
+      className={`${BTN_GHOST} ${compact ? '!px-3' : ''} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`}
     >
       <span onAnimationEnd={() => setPop(false)} className={`inline-flex ${pop && saved ? 'motion-safe:animate-pop' : ''}`}>
         <Icon name="bookmark" className={`h-4 w-4 transition-[fill] duration-200 ${saved ? 'fill-current' : ''}`} />
-      </span>{' '}
-      {saved ? 'Saved' : 'Save'}
+      </span>
+      {!compact && (saved ? 'Saved' : 'Save')}
     </button>
   )
 }
@@ -80,12 +88,29 @@ function PracticeLink({ job, primary = false }) {
       to={`/meet-sera?practice=${encodeURIComponent(job.id)}`}
       className={primary ? BTN_PRIMARY : BTN_GHOST}
     >
-      <Icon name="sparkles" className="h-4 w-4" /> Practice
+      <Icon name="sparkles" className="h-4 w-4" /> Prepare
     </Link>
   )
 }
 
-function FeedCard({ job, onOpen, saved, onToggleSave, saving, index = 0 }) {
+/** Apply: a job we list as YZI's own takes a CV here; a job from the web opens on its own page. */
+function ApplyAction({ job, applied, onApply }) {
+  if (job.applyVia === 'yzi') {
+    return applied ? (
+      <span className={`${BTN_GHOST} cursor-default text-emerald-500`}><Icon name="check" className="h-4 w-4" /> Applied</span>
+    ) : (
+      <button type="button" onClick={() => onApply(job.id)} className={BTN_GHOST}>Apply</button>
+    )
+  }
+  if (!job.url) return null
+  return (
+    <a href={job.url} target="_blank" rel="noopener noreferrer nofollow sponsored" className={BTN_GHOST}>
+      Apply <Icon name="link" className="h-4 w-4" />
+    </a>
+  )
+}
+
+function FeedCard({ job, onOpen, saved, onToggleSave, saving, applied, onApply, index = 0 }) {
   const where = [job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')
   return (
     <li
@@ -113,7 +138,8 @@ function FeedCard({ job, onOpen, saved, onToggleSave, saving, index = 0 }) {
           More <Icon name="chevronRight" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
         <PracticeLink job={job} primary />
-        <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
+        <ApplyAction job={job} applied={applied} onApply={onApply} />
+        <SaveButton compact saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
       </div>
     </li>
   )
@@ -131,7 +157,7 @@ function CardSkeleton() {
 }
 
 /** One job in full, opened from the list (the address holds ?job=<id>, so it can be shared). */
-function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
+function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply }) {
   const [job, setJob] = useState(null)
   const [state, setState] = useState('loading')
   const closeRef = useRef(null)
@@ -188,11 +214,12 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
             <p className="mt-1 text-xs text-fg/45">{postedLabel(job.postedAt)} · {job.categoryLabel}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <PracticeLink job={job} primary />
+              <ApplyAction job={job} applied={applied} onApply={onApply} />
               <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
             </div>
             {job.practice && (
               <p className="mt-2 text-xs text-fg/50">
-                Practice: a live AI interview with Sera for this job and a report on how you fit it. {formatRupees(SERA_VISITOR_PLAN.pricePaise)} each time.
+                Prepare: a live AI interview with Sera for this job and a report on how you fit it. {formatRupees(SERA_VISITOR_PLAN.pricePaise)} each time.
               </p>
             )}
             <div className="mt-8 whitespace-pre-line text-[15px] leading-relaxed text-fg/80">{job.description}</div>
@@ -202,7 +229,9 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
               </div>
             )}
             <p className="mt-8 border-t border-fg/10 pt-4 text-xs leading-relaxed text-fg/45">
-              This is a listing we found on the web, not a YZI Works hiring. Practice shows how you fit it; it does not apply for you.
+              {job.applyVia === 'yzi'
+                ? 'Prepare shows how you fit this job. Apply sends your CV to our recruiter.'
+                : 'This is a listing we found on the web, not a YZI Works hiring. Prepare shows how you fit it; Apply opens the listing on its own page.'}
             </p>
           </div>
         )}
@@ -213,7 +242,8 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
 
 export default function WorkList({ params, setParams }) {
   const filters = readFilters(params)
-  const query = toQuery(filters)
+  const tab = params.get('feed') === 'web' ? 'web' : 'yzi'
+  const query = toQuery(filters, tab)
   const openId = params.get('job')
   const [facets, setFacets] = useState(null)
   const [q, setQ] = useState(filters.q)
@@ -230,16 +260,19 @@ export default function WorkList({ params, setParams }) {
   const navigate = useNavigate()
   const location = useLocation()
   const showSaved = params.get('saved') === '1'
-  const forMe = params.get('for') === 'me' // only YZI's own jobs that match this person's profile
+  const forMe = tab === 'yzi' && params.get('for') === 'me' // only YZI's own jobs that match this person's profile
+  const applyId = params.get('apply')
   // YZI's own jobs, all of them (there are few). `for=me` asks the server for the matches only.
   const [own, setOwn] = useState({ items: [], ready: false })
   // The signed in person's saved jobs: the list (newest save first) and the ids for the Save buttons.
   const [saved, setSaved] = useState({ items: [], ids: new Set(), ready: false })
   const [saving, setSaving] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [applied, setApplied] = useState(() => new Set()) // the jobs this person has applied for
   const signedIn = Boolean(me)
 
   useEffect(() => {
+    if (tab === 'web') return undefined // the web tab has none of YZI's own jobs
     let alive = true
     ;(async () => {
       const all = []
@@ -266,7 +299,7 @@ export default function WorkList({ params, setParams }) {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forMe, me?.id])
+  }, [forMe, me?.id, tab])
 
   const refreshSaved = useCallback(async () => {
     const r = await listSavedFeedJobs()
@@ -277,6 +310,15 @@ export default function WorkList({ params, setParams }) {
     if (signedIn) refreshSaved()
     else setSaved({ items: [], ids: new Set(), ready: false })
   }, [signedIn, refreshSaved])
+
+  useEffect(() => {
+    if (!signedIn) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setApplied(new Set())
+      return
+    }
+    listFeedApplications().then((r) => r.ok && setApplied(new Set(r.data.ids)))
+  }, [signedIn])
 
   // A guest who pressed Save goes to sign in and comes back here with save=<id>: save it now.
   const savedOnReturn = useRef('')
@@ -298,6 +340,7 @@ export default function WorkList({ params, setParams }) {
   const goSignIn = (extra) => {
     const p = new URLSearchParams(location.search)
     p.delete('save')
+    p.delete('apply')
     for (const [k, v] of Object.entries(extra)) p.set(k, v)
     navigate(`/signin?next=${encodeURIComponent(`${location.pathname}?${p.toString()}`)}`)
   }
@@ -310,6 +353,25 @@ export default function WorkList({ params, setParams }) {
     if (r.status === 401) return goSignIn({ save: id })
     if (!r.ok) return setSaveError(errorMessage(r, "We couldn't update your saved jobs. Please try again."))
     await refreshSaved()
+  }
+  /** Apply: a guest signs in first and comes back to the form; a signed in person gets it at once. */
+  const startApply = (id) => {
+    if (!signedIn) return goSignIn({ apply: id })
+    const p = new URLSearchParams(params)
+    p.set('apply', id)
+    setParams(p, { replace: false })
+  }
+  const closeApply = useCallback(() => {
+    const p = new URLSearchParams(window.location.search)
+    p.delete('apply')
+    setParams(p, { replace: true })
+  }, [setParams])
+  const switchTab = (t) => {
+    const p = new URLSearchParams(params)
+    for (const k of ['job', 'saved', 'for', 'apply', 'cursor']) p.delete(k)
+    if (t === 'web') p.set('feed', 'web')
+    else p.delete('feed')
+    setParams(p, { replace: false })
   }
   const openJob = (id) => {
     const p = new URLSearchParams(params)
@@ -408,8 +470,9 @@ export default function WorkList({ params, setParams }) {
   }
 
   // YZI's own jobs that pass the filters, and the ones that fall inside this page's stretch of time (newest page first).
-  const ownLive = own.items.filter((j) => !j.expired && ownPasses(j, filters))
-  const ownClosed = own.items.filter((j) => j.expired && ownPasses(j, filters))
+  const ownItems = tab === 'yzi' ? own.items : []
+  const ownLive = ownItems.filter((j) => !j.expired && ownPasses(j, filters))
+  const ownClosed = ownItems.filter((j) => j.expired && ownPasses(j, filters))
   const upper = page === 0 ? Infinity : (ends[page - 1] ?? Infinity)
   const lower = next ? (ends[page] ?? -Infinity) : -Infinity
   const ownHere = ownLive.filter((j) => {
@@ -421,7 +484,7 @@ export default function WorkList({ params, setParams }) {
     ...ownHere.map((job) => ({ kind: 'own', job, t: Date.parse(job.publishedAt) })),
   ].sort((a, b) => b.t - a.t)
   const totalAll = total != null ? total + ownLive.length : null
-  const anyMasked = own.items.some((j) => j.company === MASK)
+  const anyMasked = ownItems.some((j) => j.company === MASK)
 
   const close = useCallback(() => {
     const p = new URLSearchParams(params)
@@ -429,8 +492,15 @@ export default function WorkList({ params, setParams }) {
     setParams(p, { replace: true })
   }, [params, setParams])
 
-  const detail = openId && (
-    <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} />
+  const detail = (
+    <>
+      {openId && (
+        <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} applied={applied.has(openId)} onApply={startApply} />
+      )}
+      {applyId && signedIn && (
+        <FeedApplyDialog key={applyId} id={applyId} onClose={closeApply} onApplied={(id) => setApplied((s) => new Set(s).add(id))} />
+      )}
+    </>
   )
 
   if (forMe) {
@@ -490,7 +560,7 @@ export default function WorkList({ params, setParams }) {
             </EmptyState>
           ) : (
             <ul className="stagger grid gap-4 md:grid-cols-2">
-              {saved.items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} />)}
+              {saved.items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} applied={applied.has(job.id)} onApply={startApply} />)}
             </ul>
           )}
         </div>
@@ -501,9 +571,25 @@ export default function WorkList({ params, setParams }) {
 
   return (
     <div ref={top} className="scroll-mt-32">
-      <div className={`${CARD} mt-6 p-2 sm:p-2.5`}>
+      <div role="tablist" aria-label="Job lists" className="mt-6 inline-flex rounded-full border border-fg/10 bg-fg/[0.03] p-1">
+        {TABS.map(([t, name]) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => tab !== t && switchTab(t)}
+            className={`rounded-full px-5 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60 ${
+              tab === t ? 'bg-card font-medium text-fg shadow-sm ring-1 ring-fg/10' : 'text-fg/60 hover:text-fg'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className={`${CARD} mt-4 p-2 sm:p-2.5`}>
         <label className="relative block">
-          <span className="sr-only">Search jobs around the web</span>
+          <span className="sr-only">Search jobs</span>
           <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-fg/40" />
           <input
             type="search"
@@ -539,7 +625,7 @@ export default function WorkList({ params, setParams }) {
           <option value="">Any time</option>
           {POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        {me?.profileReady ? (
+        {tab !== 'yzi' ? null : me?.profileReady ? (
           <Chip on={false} onClick={() => update({ for: 'me' })}>
             <Icon name="sparkles" className="h-3.5 w-3.5" /> Matches for me
           </Chip>
@@ -605,7 +691,7 @@ export default function WorkList({ params, setParams }) {
                 e.kind === 'own' ? (
                   <JobCard key={`own-${e.job.ref}`} index={i} job={e.job} />
                 ) : (
-                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} />
+                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} applied={applied.has(e.job.id)} onApply={startApply} />
                 ),
               )}
             </ul>

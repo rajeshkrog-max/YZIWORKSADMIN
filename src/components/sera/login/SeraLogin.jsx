@@ -179,13 +179,13 @@ function SeraLogin({ onDone, onRejoin, rejoinToken = null, initialCode = null, i
           {practice && (
             <p className="mb-4 -mt-1 inline-flex max-w-full items-center gap-2 px-3 py-1.5 rounded-full border border-yzi-orange/40 bg-yzi-orange/10 text-xs font-semibold text-accent-orange-fg">
               <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-yzi-orange" aria-hidden="true" />
-              <span className="truncate">{practice.title ? `Practice for ${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : 'Practice'}</span>
+              <span className="truncate">{practice.title ? `Prepare for ${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : 'Prepare'}</span>
             </p>
           )}
-          <h2 className="text-2xl font-bold text-fg">{practice ? 'Practice with Sera' : 'Meet Sera'}</h2>
+          <h2 className="text-2xl font-bold text-fg">{practice ? 'Prepare with Sera' : 'Meet Sera'}</h2>
           <p className="mt-1.5 mb-6 text-sm text-fg/60">
             {practice?.gone
-              ? 'This job is no longer listed, so it cannot be practised. Pick another one from the job list.'
+              ? 'This job is no longer listed, so you cannot prepare for it. Pick another one from the job list.'
               : practice
                 ? 'Sera interviews you for this job, then gives you a report on how you fit it. A paid session.'
                 : rejoinToken ? 'Sign in with the same Google account and WhatsApp number as before.' : SUBTITLES[tab]}

@@ -32,7 +32,7 @@ function PracticePill({ practice }) {
   return (
     <p className="mb-4 -mt-1 inline-flex max-w-full items-center gap-2 px-3 py-1.5 rounded-full border border-yzi-orange/40 bg-yzi-orange/10 text-xs font-semibold text-accent-orange-fg">
       <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-yzi-orange" aria-hidden="true" />
-      <span className="truncate">{practice.title ? `Practice for ${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : 'Practice'}</span>
+      <span className="truncate">{practice.title ? `Prepare for ${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : 'Prepare'}</span>
     </p>
   )
 }
@@ -124,7 +124,7 @@ export default function SeraMemberGate({ tab = 'visitor', practice = null, onDon
     return (
       <Card>
         <PracticePill practice={practice} />
-        <h2 className="text-2xl font-bold text-fg">{error ? 'We could not open your interview' : practice ? 'Getting your practice ready' : 'Getting your interview ready'}</h2>
+        <h2 className="text-2xl font-bold text-fg">{error ? 'We could not open your interview' : practice ? 'Getting your preparation ready' : 'Getting your interview ready'}</h2>
         {who}
         {error ? (
           <>

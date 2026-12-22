@@ -44,7 +44,7 @@ function OrderSummary({ email, fileName, practice = null }) {
             <SoundBars />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-fg leading-tight">{practice ? 'Practice interview' : 'Sera AI Interview'}</h2>
+            <h2 className="text-lg font-bold text-fg leading-tight">{practice ? 'Prepare interview' : 'Sera AI Interview'}</h2>
             <p className="text-xs text-fg/55 mt-0.5">
               {practice ? `${practice.title}${practice.company ? ` at ${practice.company}` : ''}` : `3-round live interview · ${INTERVIEW_LENGTH_LABEL} · 1 session`}
             </p>

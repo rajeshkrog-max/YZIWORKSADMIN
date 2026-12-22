@@ -3,8 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import WorkList from '../components/marketplace/WorkList'
 
-// Find Work (spec 0016, 0018): ONE list. Jobs from businesses working with YZI and jobs found around the web are shown together,
-// newest first, with the same filters. (/work?feed=web from before still opens it.)
+// Find Work (spec 0016, 0019): two tabs, "On YZI Works" and "Around the Web" (/work?feed=web), newest first, with the same filters.
 export default function Jobs() {
   const [params, setParams] = useSearchParams()
   useEffect(() => {
@@ -20,7 +19,7 @@ export default function Jobs() {
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">fits you</span>
           </h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
-            Real openings from businesses we work with and from across the web, newest first. Practice any job with Sera, save it for later, or apply when you are ready.
+            Real openings on YZI Works and from across the web, newest first. Prepare for any job with Sera, save it for later, or apply when you are ready.
           </p>
         </div>
       </section>

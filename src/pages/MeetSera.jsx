@@ -282,7 +282,7 @@ function MeetSera() {
         {view.screen === 'signin' && practice?.gone && (
           <div className="w-full max-w-[420px] rounded-[26px] border border-white/10 light:border-white/80 bg-card/55 light:bg-white/55 backdrop-blur-[22px] p-8 text-center">
             <h2 className="text-2xl font-bold text-fg">This job is no longer listed</h2>
-            <p className="mt-2 text-sm text-fg/60">It may have been filled or closed. Pick another job to practise for.</p>
+            <p className="mt-2 text-sm text-fg/60">It may have been filled or closed. Pick another job to prepare for.</p>
             <Link to="/work" className="mt-6 inline-flex h-[46px] items-center justify-center rounded-full bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple px-6 text-sm font-semibold text-white hover:brightness-110">
               Back to the job list
             </Link>

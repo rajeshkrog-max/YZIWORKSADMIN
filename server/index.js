@@ -335,7 +335,7 @@ async function loadPracticeJob(jobId) {
     console.warn(`[Practice] could not read the job: ${err?.name ?? 'error'}`)
     return { ok: false, error: 'Practice is unavailable right now. Please try again in a few minutes.' }
   }
-  if (!practiceAllowed(found.source, process.env)) return { ok: false, error: `Practice is not offered for jobs from ${found.sourceLabel} yet.` }
+  if (!practiceAllowed(found.source, process.env)) return { ok: false, error: `Practice is not offered for jobs from ${found.sourceLabel || 'this list'} yet.` }
   const job = snapshotFeedJob(found)
   return job ? { ok: true, job } : { ok: false, error: 'That job is not available for practice.' }
 }

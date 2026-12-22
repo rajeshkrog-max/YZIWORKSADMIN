@@ -4,7 +4,24 @@ import { feedFacets, getFeedJob, listFeedJobs, listFeedSources, listSavedFeedJob
 import { MarketplaceError } from '../db/errors.js'
 import { practiceAllowed } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { parseFeedFilters } from '../../netlify/lib/marketplace/feedJobs/filters.js'
+import { appliedFeedJobIds, applyToFeedJob, getFeedApplicationCv, listFeedApplicationsForHr } from '../db/feedApplications.js'
+import { RESUME_MAX_BYTES } from '../db/resumes.js'
 import { MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
+import { readRaw, sendDownload } from './http.js'
+
+const applyWrites = limiter(10, 60 * MINUTE)
+const applyReads = limiter(60, MINUTE)
+const hrReads = limiter(120, MINUTE)
+const hrCvs = limiter(60, MINUTE)
+
+/** A header the browser sent percent encoded (a file name may hold any letter). Bad encoding gives nothing. */
+function decodedHeader(value) {
+  try {
+    return value ? decodeURIComponent(String(value)) : null
+  } catch {
+    return null
+  }
+}
 
 const reads = limiter(180, MINUTE)
 const statusReads = limiter(60, MINUTE)
@@ -76,6 +93,49 @@ export const FEED_ROUTES = [
       saveWrites(ctx.viewer.userId)
       await unsaveFeedJob(ctx.prisma, ctx.viewer.userId, ctx.params[0])
       ctx.send(200, { ok: true })
+    },
+  },
+  {
+    // Apply with a CV for a job listed as YZI Works' own (spec 0019). The body is the PDF itself.
+    method: 'POST',
+    pattern: new RegExp(`^/api/marketplace/feed-jobs/${UUID}/apply$`),
+    async handler(ctx) {
+      signedIn(ctx)
+      applyWrites(ctx.viewer.userId)
+      const buffer = await readRaw(ctx.req, RESUME_MAX_BYTES, 'too_large')
+      const fileName = decodedHeader(ctx.req.headers['x-file-name'])
+      ctx.send(200, await applyToFeedJob(ctx.prisma, ctx.viewer, ctx.params[0], { buffer, fileName, storage: ctx.storage }))
+    },
+  },
+  {
+    // The jobs this person has applied for, so a card can say "Applied".
+    method: 'GET',
+    path: '/api/marketplace/feed-applications',
+    async handler(ctx) {
+      signedIn(ctx)
+      applyReads(ctx.viewer.userId)
+      ctx.res.setHeader('Cache-Control', 'private, no-store')
+      ctx.send(200, { ids: await appliedFeedJobIds(ctx.prisma, ctx.viewer.userId) })
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/marketplace/hr/feed-applications',
+    async handler(ctx) {
+      signedIn(ctx)
+      hrReads(ctx.viewer.userId)
+      ctx.res.setHeader('Cache-Control', 'private, no-store')
+      ctx.send(200, { items: await listFeedApplicationsForHr(ctx.prisma, ctx.viewer) })
+    },
+  },
+  {
+    method: 'GET',
+    pattern: new RegExp(`^/api/marketplace/hr/feed-applications/${UUID}/cv$`),
+    async handler(ctx) {
+      signedIn(ctx)
+      hrCvs(ctx.viewer.userId)
+      const file = await getFeedApplicationCv(ctx.prisma, ctx.viewer, ctx.params[0], { storage: ctx.storage })
+      sendDownload(ctx.res, { body: file.body, fileName: file.fileName, contentType: 'application/pdf' })
     },
   },
   {

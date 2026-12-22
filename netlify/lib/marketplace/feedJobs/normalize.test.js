@@ -59,7 +59,7 @@ test('EMT: only open jobs, Indian time, the job code is in the text, links to th
   const job = fromOneemt(rows[0], NOW)
   assert.equal(job.company, 'EMT HR Solutions')
   assert.equal(job.url, 'https://careers.oneemt.in/')
-  assert.match(job.description, /EMT job code: 85/)
+  assert.match(job.description, /Job code: 85/)
   assert.equal(job.postedAt.toISOString(), '2026-12-15T15:14:51.000Z') // 20:44:51 IST
   assert.equal(job.country, 'Japan')
   assert.equal(fromOneemt({ ...rows[0], status: 'closed' }, NOW), null)

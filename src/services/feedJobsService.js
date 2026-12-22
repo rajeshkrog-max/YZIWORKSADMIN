@@ -18,3 +18,16 @@ export const getFeedStatus = () => mpFetch('/api/marketplace/hr/feeds')
 export const listSavedFeedJobs = () => mpFetch('/api/marketplace/feed-saves')
 export const saveFeedJob = (id) => mpFetch(`/api/marketplace/feed-saves/${encodeURIComponent(id)}`, { method: 'PUT', json: {} })
 export const unsaveFeedJob = (id) => mpFetch(`/api/marketplace/feed-saves/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// Apply with a CV for a job listed as YZI Works' own (spec 0019). The body is the PDF itself.
+export const applyToFeedJob = (id, file) =>
+  mpFetch(`/api/marketplace/feed-jobs/${encodeURIComponent(id)}/apply`, {
+    method: 'POST',
+    raw: file,
+    headers: { 'x-file-name': encodeURIComponent(file.name || 'cv.pdf') },
+  })
+/** The jobs this person has applied for: { ids }. 401 to a guest. */
+export const listFeedApplications = () => mpFetch('/api/marketplace/feed-applications')
+/** Recruiters: the applications made through the Work page. */
+export const listHrFeedApplications = () => mpFetch('/api/marketplace/hr/feed-applications')
+export const hrFeedApplicationCvUrl = (id) => `/api/marketplace/hr/feed-applications/${encodeURIComponent(id)}/cv`
