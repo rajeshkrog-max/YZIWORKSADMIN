@@ -1,14 +1,17 @@
-// "Around the web" on the Work page (spec 0016): jobs read from other boards, with filters kept in the address and
-// page by page navigation. A job can be opened (More), practised with Sera (Practice) or saved (Save, after sign in).
-// The board's name is not shown anywhere on this screen.
+// The one Work list (spec 0016, 0018): jobs from businesses working with YZI and jobs read from other boards, together, newest
+// first. Filters are kept in the address and the web jobs come page by page; YZI's own jobs are few, so they are loaded once and
+// slotted into the page their date belongs to. A web job can be opened (More), practised with Sera (Practice) or saved (Save,
+// after sign in); a YZI job opens its own page to apply. The board's name is not shown anywhere on this screen.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { BTN_GHOST, BTN_PRIMARY, CARD, Chip, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
+import { BTN_GHOST, BTN_PRIMARY, CARD, Chip, CompanyAvatar, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
+import { JobCard, MASK } from './OwnJobCard'
 import Icon from './icons'
 import { postedLabel } from './format'
 import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
 import { getFeedFacets, getFeedJob, listFeedJobs, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../../services/feedJobsService'
+import { listJobs } from '../../services/jobsService'
 import { useMe } from './useMe'
 
 const TYPE_LABELS = { full_time: 'Full time', part_time: 'Part time', contract: 'Contract', freelance: 'Freelance', internship: 'Internship', temporary: 'Temporary', other: 'Other' }
@@ -16,6 +19,21 @@ const POSTED = [['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 3
 const SIZES = [10, 20, 50]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
 const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
+const WINDOW_MS = { '24h': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }
+// YZI's own jobs name their kind of work freely, so the kind filter reads the words of that name.
+const TYPE_HINT = { full_time: /full/i, part_time: /part/i, contract: /contract/i, freelance: /freelanc|gig/i, internship: /intern/i, temporary: /temp/i }
+
+/** Does one of YZI's own jobs pass the filters the list holds? Filters a YZI job has no data for leave it out (a field) or let it in (a country: India). */
+function ownPasses(job, f) {
+  if (f.category) return false
+  if (f.country && f.country.toLowerCase() !== 'india') return false
+  if (f.workplace === 'remote' && job.workMode !== 'remote') return false
+  if (f.workplace === 'onsite' && job.workMode === 'remote') return false
+  if (f.type && !(TYPE_HINT[f.type]?.test(job.engagementType?.label ?? ''))) return false
+  if (f.posted && !(Date.parse(job.publishedAt) >= Date.now() - WINDOW_MS[f.posted])) return false
+  const hay = `${job.title} ${job.company === MASK ? '' : job.company} ${job.city ?? ''} ${job.engagementType?.label ?? ''}`.toLowerCase()
+  return f.q.toLowerCase().split(/\s+/).filter(Boolean).every((word) => hay.includes(word))
+}
 
 /** The filters, read from the address. */
 function readFilters(params) {
@@ -74,9 +92,12 @@ function FeedCard({ job, onOpen, saved, onToggleSave, saving, index = 0 }) {
       style={{ '--i': Math.min(index, 9) }}
       className={`${CARD} group flex h-full flex-col p-5 motion-safe:animate-rise transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)]`}
     >
-      <div className="min-w-0">
-        {job.company && <p className="truncate text-sm text-fg/60">{job.company}</p>}
-        <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
+      <div className="flex items-start gap-4">
+        <CompanyAvatar name={job.company || job.title} />
+        <div className="min-w-0 flex-1">
+          {job.company && <p className="truncate text-sm text-fg/60">{job.company}</p>}
+          <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
+        </div>
       </div>
       <p className="mt-3 line-clamp-2 text-sm text-fg/55">{job.snippet}</p>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
@@ -190,7 +211,7 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
   )
 }
 
-export default function FeedJobs({ params, setParams }) {
+export default function WorkList({ params, setParams }) {
   const filters = readFilters(params)
   const query = toQuery(filters)
   const openId = params.get('job')
@@ -201,19 +222,51 @@ export default function FeedJobs({ params, setParams }) {
   const [got, setGot] = useState({ key: null, items: [], next: null, failed: '' })
   // The cursor of every page opened so far (stack[page] reads that page), kept with the filters it belongs to,
   // so new filters start on page 1 without a stale request.
-  const [nav, setNav] = useState({ query, stack: [null], page: 0 })
-  const { stack, page } = nav.query === query ? nav : { stack: [null], page: 0 }
+  const [nav, setNav] = useState({ query, stack: [null], page: 0, ends: {} })
+  const { stack, page, ends } = nav.query === query ? nav : { stack: [null], page: 0, ends: {} }
   const [attempt, setAttempt] = useState(0)
   const top = useRef(null)
   const { me } = useMe()
   const navigate = useNavigate()
   const location = useLocation()
   const showSaved = params.get('saved') === '1'
+  const forMe = params.get('for') === 'me' // only YZI's own jobs that match this person's profile
+  // YZI's own jobs, all of them (there are few). `for=me` asks the server for the matches only.
+  const [own, setOwn] = useState({ items: [], ready: false })
   // The signed in person's saved jobs: the list (newest save first) and the ids for the Save buttons.
   const [saved, setSaved] = useState({ items: [], ids: new Set(), ready: false })
   const [saving, setSaving] = useState('')
   const [saveError, setSaveError] = useState('')
   const signedIn = Boolean(me)
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const all = []
+      let cursor = null
+      for (let i = 0; i < 5; i += 1) {
+        const r = await listJobs({ query: forMe ? 'for=me' : '', cursor })
+        if (!alive) return
+        if (!r.ok) {
+          if (forMe && (r.status === 401 || r.status === 422)) {
+            const p = new URLSearchParams(window.location.search)
+            p.delete('for')
+            setParams(p, { replace: true })
+            return
+          }
+          break
+        }
+        all.push(...r.data.items)
+        cursor = r.data.nextCursor
+        if (!cursor) break
+      }
+      setOwn({ items: all, ready: true })
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forMe, me?.id])
 
   const refreshSaved = useCallback(async () => {
     const r = await listSavedFeedJobs()
@@ -299,8 +352,9 @@ export default function FeedJobs({ params, setParams }) {
   const cursor = stack[page] ?? null
   const key = `${query}|${cursor}|${attempt}`
   useEffect(() => {
-    if (showSaved) return undefined
+    if (showSaved || forMe) return undefined
     let alive = true
+    const atPage = page
     listFeedJobs({ query, cursor }).then((r) => {
       if (!alive) return
       if (r.status === 400 && r.data?.field) {
@@ -316,6 +370,12 @@ export default function FeedJobs({ params, setParams }) {
       }
       if (r.data.total != null) setTotal(r.data.total) // only the first page counts; later pages keep it
       setGot({ key, items: r.data.items, next: r.data.nextCursor, failed: '' })
+      // Where this page ends in time: YZI's own jobs dated inside the page are slotted in by it.
+      const last = r.data.items.at(-1)
+      setNav((n) => {
+        const base = n.query === query ? n : { query, stack: [null], page: 0, ends: {} }
+        return { ...base, ends: { ...base.ends, [atPage]: last ? Date.parse(last.postedAt) : null } }
+      })
     })
     return () => {
       alive = false
@@ -326,7 +386,7 @@ export default function FeedJobs({ params, setParams }) {
   const state = got.key !== key ? 'loading' : error ? 'error' : 'ready'
 
   const goTo = (n) => {
-    setNav({ query, stack: n > page && next && stack.length <= n ? [...stack, next] : stack, page: n })
+    setNav({ query, stack: n > page && next && stack.length <= n ? [...stack, next] : stack, page: n, ends })
     top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
@@ -339,8 +399,6 @@ export default function FeedJobs({ params, setParams }) {
     setParams(p, { replace: true })
   }
   const pages = total != null ? Math.max(1, Math.ceil(total / filters.limit)) : null
-  const from = page * filters.limit + 1
-  const to = page * filters.limit + items.length
   const label = {
     category: facets?.categories.find((c) => c.value === filters.category)?.label ?? filters.category,
     type: TYPE_LABELS[filters.type] ?? filters.type,
@@ -348,6 +406,22 @@ export default function FeedJobs({ params, setParams }) {
     country: filters.country,
     posted: POSTED.find(([v]) => v === filters.posted)?.[1] ?? filters.posted,
   }
+
+  // YZI's own jobs that pass the filters, and the ones that fall inside this page's stretch of time (newest page first).
+  const ownLive = own.items.filter((j) => !j.expired && ownPasses(j, filters))
+  const ownClosed = own.items.filter((j) => j.expired && ownPasses(j, filters))
+  const upper = page === 0 ? Infinity : (ends[page - 1] ?? Infinity)
+  const lower = next ? (ends[page] ?? -Infinity) : -Infinity
+  const ownHere = ownLive.filter((j) => {
+    const t = Date.parse(j.publishedAt)
+    return t > lower && t <= upper
+  })
+  const entries = [
+    ...items.map((job) => ({ kind: 'web', job, t: Date.parse(job.postedAt) })),
+    ...ownHere.map((job) => ({ kind: 'own', job, t: Date.parse(job.publishedAt) })),
+  ].sort((a, b) => b.t - a.t)
+  const totalAll = total != null ? total + ownLive.length : null
+  const anyMasked = own.items.some((j) => j.company === MASK)
 
   const close = useCallback(() => {
     const p = new URLSearchParams(params)
@@ -358,6 +432,40 @@ export default function FeedJobs({ params, setParams }) {
   const detail = openId && (
     <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} />
   )
+
+  if (forMe) {
+    const mine = own.items.filter((j) => !j.expired)
+    return (
+      <div ref={top} className="scroll-mt-32">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{own.ready ? `${mine.length} ${mine.length === 1 ? 'match' : 'matches'} for you` : 'Matches for you'}</h2>
+          <button type="button" onClick={() => update({ for: '' })} className={BTN_GHOST}>
+            <Icon name="arrowLeft" className="h-4 w-4" /> All jobs
+          </button>
+        </div>
+        <div className="mt-6">
+          {!own.ready ? (
+            <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading matches">{[0, 1].map((i) => <CardSkeleton key={i} />)}</ul>
+          ) : mine.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="No matches yet"
+              action={
+                <div className="flex flex-wrap justify-center gap-3">
+                  <Link to="/profile" className={BTN_GHOST}>Edit preferences</Link>
+                  <button type="button" className={BTN_PRIMARY} onClick={() => update({ for: '' })}>Browse all jobs</button>
+                </div>
+              }
+            >
+              New opportunities arrive often. Widening the kinds of work you want helps too.
+            </EmptyState>
+          ) : (
+            <ul className="stagger grid gap-4 md:grid-cols-2">{mine.map((job, i) => <JobCard key={job.ref} index={i} job={job} />)}</ul>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   if (showSaved) {
     return (
@@ -431,6 +539,15 @@ export default function FeedJobs({ params, setParams }) {
           <option value="">Any time</option>
           {POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        {me?.profileReady ? (
+          <Chip on={false} onClick={() => update({ for: 'me' })}>
+            <Icon name="sparkles" className="h-3.5 w-3.5" /> Matches for me
+          </Chip>
+        ) : me ? (
+          <Link to="/profile?next=%2Fwork%3Ffor%3Dme" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg">
+            <Icon name="sparkles" className="h-3.5 w-3.5" /> Complete your profile to see matches
+          </Link>
+        ) : null}
         <button type="button" onClick={() => showSavedView(true)} className={`${BTN_GHOST} py-2`}>
           <Icon name="bookmark" className="h-4 w-4" /> Saved{saved.ready ? ` (${saved.items.length})` : ''}
         </button>
@@ -450,8 +567,17 @@ export default function FeedJobs({ params, setParams }) {
         </div>
       )}
 
+      {!me && anyMasked && state === 'ready' && (
+        <div className={`${CARD} mt-8 flex flex-wrap items-center gap-4 p-4 sm:px-5`}>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-fg/[0.06] text-fg/55"><Icon name="lock" className="h-5 w-5" /></span>
+          <p className="min-w-0 flex-1 text-sm text-fg/70">
+            Some companies stay private until you sign in. <span className="text-fg/50">It takes a minute, with Google or WhatsApp.</span>
+          </p>
+        </div>
+      )}
+
       <div className="mt-8">
-        {state === 'loading' && items.length === 0 && (
+        {state === 'loading' && entries.length === 0 && (
           <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading jobs">
             {[0, 1, 2, 3].map((i) => <CardSkeleton key={i} />)}
           </ul>
@@ -462,32 +588,50 @@ export default function FeedJobs({ params, setParams }) {
             <button type="button" className="font-medium underline underline-offset-2" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
           </Notice>
         )}
-        {state === 'ready' && items.length === 0 && (
-          <EmptyState icon="search" title={filtering ? 'Nothing matches yet' : 'No jobs from other boards right now'} action={filtering ? <button type="button" onClick={clear} className={BTN_GHOST}>Clear filters</button> : null}>
-            {filtering ? 'Try fewer words or another filter.' : 'We check these boards every hour. Please look again soon.'}
+        {state === 'ready' && entries.length === 0 && ownClosed.length === 0 && (
+          <EmptyState icon="search" title={filtering ? 'Nothing matches yet' : 'No jobs right now'} action={filtering ? <button type="button" onClick={clear} className={BTN_GHOST}>Clear filters</button> : null}>
+            {filtering ? 'Try fewer words or another filter.' : 'We look for new jobs every hour. Please look again soon.'}
           </EmptyState>
         )}
-        {items.length > 0 && state !== 'error' && (
+        {(entries.length > 0 || (state === 'ready' && ownClosed.length > 0)) && state !== 'error' && (
           <div className={state === 'loading' ? 'opacity-60 transition' : 'transition'} aria-busy={state === 'loading'}>
-            <h2 className="mb-4 text-sm font-medium text-fg/60" aria-live="polite">
-              {total != null ? `Showing ${from}–${to} of ${total.toLocaleString('en-IN')} ${total === 1 ? 'job' : 'jobs'}` : `Showing ${from}–${to}`}
-            </h2>
+            {totalAll != null && (
+              <h2 className="mb-4 text-sm font-medium text-fg/60" aria-live="polite">
+                {totalAll.toLocaleString('en-IN')} {totalAll === 1 ? 'job' : 'jobs'}{filtering ? ' match' : ''}
+              </h2>
+            )}
             <ul key={`${query}|${page}`} className="stagger grid gap-4 md:grid-cols-2">
-              {items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved={saved.ids.has(job.id)} onToggleSave={toggleSave} saving={saving === job.id} />)}
+              {entries.map((e, i) =>
+                e.kind === 'own' ? (
+                  <JobCard key={`own-${e.job.ref}`} index={i} job={e.job} />
+                ) : (
+                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} />
+                ),
+              )}
             </ul>
-            <nav className="mt-10 flex flex-wrap items-center justify-between gap-4" aria-label="Pages">
-              <button type="button" className={BTN_GHOST} disabled={page === 0 || state === 'loading'} onClick={() => goTo(page - 1)}>Previous</button>
-              <span className="text-sm text-fg/60">{pages ? `Page ${page + 1} of ${pages.toLocaleString('en-IN')}` : `Page ${page + 1}`}</span>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-sm text-fg/55">
-                  <span>Per page</span>
-                  <select className={SMALL_SELECT} value={filters.limit} onChange={(e) => update({ limit: e.target.value === '20' ? '' : e.target.value })}>
-                    {SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </label>
-                <button type="button" className={BTN_GHOST} disabled={!next || state === 'loading'} onClick={() => goTo(page + 1)}>Next</button>
-              </div>
-            </nav>
+            {!next && ownClosed.length > 0 && (
+              <section className="mt-14">
+                <h2 className="mb-4 text-sm font-medium text-fg/50">Recently closed</h2>
+                <ul className="grid gap-4 md:grid-cols-2">
+                  {ownClosed.map((job) => <JobCard key={`closed-${job.ref}`} job={job} />)}
+                </ul>
+              </section>
+            )}
+            {(page > 0 || next) && (
+              <nav className="mt-10 flex flex-wrap items-center justify-between gap-4" aria-label="Pages">
+                <button type="button" className={BTN_GHOST} disabled={page === 0 || state === 'loading'} onClick={() => goTo(page - 1)}>Previous</button>
+                <span className="text-sm text-fg/60">{pages ? `Page ${page + 1} of ${pages.toLocaleString('en-IN')}` : `Page ${page + 1}`}</span>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm text-fg/55">
+                    <span>Per page</span>
+                    <select className={SMALL_SELECT} value={filters.limit} onChange={(e) => update({ limit: e.target.value === '20' ? '' : e.target.value })}>
+                      {SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className={BTN_GHOST} disabled={!next || state === 'loading'} onClick={() => goTo(page + 1)}>Next</button>
+                </div>
+              </nav>
+            )}
           </div>
         )}
       </div>

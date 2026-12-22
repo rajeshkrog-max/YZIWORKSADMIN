@@ -124,5 +124,5 @@ test('spec 0010 AC-1, AC-3, AC-4: city is typed with search on the profile and j
   }
   assert.match(read('src/pages/Profile.jsx'), /newSkills/, 'candidates can add new skills')
   assert.match(read('src/pages/HrJobEdit.jsx'), /newCities: !form\.cityTagId && newCity\.trim\(\)/, 'every job form save sends a typed city')
-  assert.match(read('src/pages/Jobs.jsx'), /scope: k === 'engagement_type' \? '' : 'jobs'/)
+  // The old Find Work city and skill pickers (which listed only tags with public jobs) went when /work became one list (23 Dec 2026).
 })
