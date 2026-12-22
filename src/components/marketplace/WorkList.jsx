@@ -22,7 +22,7 @@ const SIZES = [10, 20, 50]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
 // What each tab lists. The jobs we list as YZI's own come from one board; the rest are "around the web".
 const TABS = [['yzi', 'On YZI Works'], ['web', 'Around the Web']]
-const TAB_SOURCES = { yzi: 'oneemt', web: 'remotive,arbeitnow,freelancer' }
+const TAB_SOURCES = { yzi: 'oneemt', web: 'remotive,arbeitnow,freelancer,campus' }
 const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
 const WINDOW_MS = { '24h': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }
 // YZI's own jobs name their kind of work freely, so the kind filter reads the words of that name.
@@ -86,7 +86,7 @@ function PracticeLink({ job, primary = false }) {
   return (
     <Link
       to={`/meet-sera?practice=${encodeURIComponent(job.id)}`}
-      className={primary ? BTN_PRIMARY : BTN_GHOST}
+      className={primary ? `${BTN_PRIMARY} !px-6 ring-1 ring-white/25 shadow-[0_10px_30px_-8px_rgba(255,94,0,0.8)]` : BTN_GHOST}
     >
       <Icon name="sparkles" className="h-4 w-4" /> Prepare
     </Link>
@@ -94,7 +94,7 @@ function PracticeLink({ job, primary = false }) {
 }
 
 /** Apply: a job we list as YZI's own takes a CV here; a job from the web opens on its own page. */
-function ApplyAction({ job, applied, onApply }) {
+function ApplyAction({ job, applied, onApply, signedIn, onSignInFirst }) {
   if (job.applyVia === 'yzi') {
     return applied ? (
       <span className={`${BTN_GHOST} cursor-default text-emerald-500`}><Icon name="check" className="h-4 w-4" /> Applied</span>
@@ -103,6 +103,8 @@ function ApplyAction({ job, applied, onApply }) {
     )
   }
   if (!job.url) return null
+  // Apply, like Save and Prepare, needs an account: a guest signs in first and comes back to this job.
+  if (!signedIn) return <button type="button" onClick={() => onSignInFirst(job.id)} className={BTN_GHOST}>Apply <Icon name="link" className="h-4 w-4" /></button>
   return (
     <a href={job.url} target="_blank" rel="noopener noreferrer nofollow sponsored" className={BTN_GHOST}>
       Apply <Icon name="link" className="h-4 w-4" />
@@ -110,7 +112,7 @@ function ApplyAction({ job, applied, onApply }) {
   )
 }
 
-function FeedCard({ job, onOpen, saved, onToggleSave, saving, applied, onApply, index = 0 }) {
+function FeedCard({ job, onOpen, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst, index = 0 }) {
   const where = [job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')
   return (
     <li
@@ -138,7 +140,7 @@ function FeedCard({ job, onOpen, saved, onToggleSave, saving, applied, onApply, 
           More <Icon name="chevronRight" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
         <PracticeLink job={job} primary />
-        <ApplyAction job={job} applied={applied} onApply={onApply} />
+        <ApplyAction job={job} applied={applied} onApply={onApply} signedIn={signedIn} onSignInFirst={onSignInFirst} />
         <SaveButton compact saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
       </div>
     </li>
@@ -157,7 +159,7 @@ function CardSkeleton() {
 }
 
 /** One job in full, opened from the list (the address holds ?job=<id>, so it can be shared). */
-function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply }) {
+function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst }) {
   const [job, setJob] = useState(null)
   const [state, setState] = useState('loading')
   const closeRef = useRef(null)
@@ -214,7 +216,7 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply
             <p className="mt-1 text-xs text-fg/45">{postedLabel(job.postedAt)} · {job.categoryLabel}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <PracticeLink job={job} primary />
-              <ApplyAction job={job} applied={applied} onApply={onApply} />
+              <ApplyAction job={job} applied={applied} onApply={onApply} signedIn={signedIn} onSignInFirst={onSignInFirst} />
               <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
             </div>
             {job.practice && (
@@ -495,7 +497,7 @@ export default function WorkList({ params, setParams }) {
   const detail = (
     <>
       {openId && (
-        <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} applied={applied.has(openId)} onApply={startApply} />
+        <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} applied={applied.has(openId)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
       )}
       {applyId && signedIn && (
         <FeedApplyDialog key={applyId} id={applyId} onClose={closeApply} onApplied={(id) => setApplied((s) => new Set(s).add(id))} />
@@ -560,7 +562,7 @@ export default function WorkList({ params, setParams }) {
             </EmptyState>
           ) : (
             <ul className="stagger grid gap-4 md:grid-cols-2">
-              {saved.items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} applied={applied.has(job.id)} onApply={startApply} />)}
+              {saved.items.map((job, i) => <FeedCard key={job.id} index={i} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} applied={applied.has(job.id)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />)}
             </ul>
           )}
         </div>
@@ -691,7 +693,7 @@ export default function WorkList({ params, setParams }) {
                 e.kind === 'own' ? (
                   <JobCard key={`own-${e.job.ref}`} index={i} job={e.job} />
                 ) : (
-                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} applied={applied.has(e.job.id)} onApply={startApply} />
+                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} applied={applied.has(e.job.id)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
                 ),
               )}
             </ul>

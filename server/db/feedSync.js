@@ -3,6 +3,7 @@
 // request, a down database just skips the round, and the time of each attempt is kept in the database so a restart (a deploy)
 // never asks a board again early. Remotive allows 4 reads a day, so its gap is 6 hours.
 import { NORMALISERS, SOURCE_KEYS } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { CAMPUS_JOBS } from '../../netlify/lib/marketplace/feedJobs/campusJobs.js'
 import { expireFeedJobs, purgeFeedJobs, upsertFeedJobs } from './feedJobs.js'
 
 const HOUR = 60 * 60 * 1000
@@ -49,6 +50,13 @@ export function feedSources({ env = process.env } = {}) {
         const data = await getJson(fetchFn, 'https://oms.oneemt.in/index.php?action=get_jobs') // get_jobs only, never their apply endpoint
         if (data?.status !== 'success' || !Array.isArray(data.data)) throw new Error('unexpected answer')
         return data.data
+      },
+    },
+    campus: {
+      intervalMs: 1 * HOUR,
+      complete: true,
+      async read() {
+        return CAMPUS_JOBS // no network: a hand kept list
       },
     },
     freelancer: {

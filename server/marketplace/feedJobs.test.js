@@ -189,7 +189,7 @@ test('the feed status is for admins only', async () => {
   const owner = await app.signIn('owner@app.test', 'Owner')
   const r = await owner.get('/hr/feeds')
   assert.equal(r.status, 200)
-  assert.deepEqual(r.body.items.map((i) => i.source).sort(), ['arbeitnow', 'freelancer', 'oneemt', 'remotive'])
+  assert.deepEqual(r.body.items.map((i) => i.source).sort(), ['arbeitnow', 'campus', 'freelancer', 'oneemt', 'remotive'])
 })
 
 test('jobs from other boards never appear in the sitemap or in search engine job data', async () => {

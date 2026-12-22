@@ -39,7 +39,7 @@ const apply = (cookie, id, body = PDF, headers = {}) =>
 test('the partner board is never named: no company, link or board label on a YZI listed job, and web jobs still link out', async () => {
   const a = await fetch(`${app.base}/api/marketplace/feed-jobs/${EMT}`).then((r) => r.json())
   assert.equal(a.job.applyVia, 'yzi')
-  assert.equal(a.job.company, null)
+  assert.equal(a.job.company, 'Undisclosed')
   assert.equal(a.job.url, null)
   assert.equal(a.job.sourceLabel, '')
   assert.ok(!JSON.stringify(a).replace('"source":"oneemt"', '').match(/EMT/i), 'no EMT in the answer (only the internal source key)')

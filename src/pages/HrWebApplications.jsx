@@ -15,7 +15,7 @@ function Page() {
   }, [])
   return (
     <>
-      <PageHeader title="Work page applications" subtitle="People who applied with a CV from the Work page. Opening a CV is logged." />
+      <PageHeader title="Work page applications" subtitle="People who applied with a CV from the Work page. Screen them here and forward the ones who fit to the employer yourself: nothing is sent on automatically. Opening a CV is logged." />
       {error && <Notice tone="error" className="mt-4">{error}</Notice>}
       {!items && !error && <Spinner />}
       {items?.length === 0 && <div className="mt-6"><EmptyState icon="users" title="No applications yet">They appear here as people apply.</EmptyState></div>}

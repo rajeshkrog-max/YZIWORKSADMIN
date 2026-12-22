@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { CATEGORY_KEYS, categoryOf } from './categories.js'
 import { NORMALISERS, JOB_TYPES, SOURCE_KEYS, fromArbeitnow, fromFreelancer, fromOneemt, fromRemotive, jobTypeOf, safeUrl } from './normalize.js'
+import { CAMPUS_JOBS } from './campusJobs.js'
 import { countryOf } from './places.js'
 import { htmlToText, oneLine } from './text.js'
 
@@ -19,6 +20,7 @@ test('every sample from every board becomes a valid job', () => {
     arbeitnow: load('arbeitnow.json').data,
     oneemt: load('oneemt.json').data,
     freelancer: load('freelancer.json').result.projects,
+    campus: CAMPUS_JOBS,
   }
   assert.deepEqual(Object.keys(samples).sort(), [...SOURCE_KEYS].sort())
   for (const [source, rows] of Object.entries(samples)) {
@@ -119,4 +121,17 @@ test('job types, categories and countries', () => {
   assert.equal(countryOf('Mumbai or Remote (India)'), 'India')
   assert.equal(countryOf('USA, Canada, Europe'), null)
   assert.equal(countryOf('Berlin', 'Germany'), 'Germany')
+})
+
+test('campus posts: each is a company\'s own https page, India, full time, open to freshers, and none is repeated', () => {
+  const jobs = CAMPUS_JOBS.map((raw) => NORMALISERS.campus(raw, NOW))
+  assert.ok(jobs.every(Boolean))
+  assert.equal(new Set(CAMPUS_JOBS.map((j) => j.url)).size, CAMPUS_JOBS.length)
+  assert.equal(new Set(CAMPUS_JOBS.map((j) => j.id)).size, CAMPUS_JOBS.length)
+  for (const j of jobs) {
+    assert.equal(j.country, 'India')
+    assert.equal(j.jobType, 'full_time')
+    assert.ok(j.company)
+  }
+  assert.equal(NORMALISERS.campus({ ...CAMPUS_JOBS[0], url: 'https://evil.example/genpact.com' }, NOW), null)
 })

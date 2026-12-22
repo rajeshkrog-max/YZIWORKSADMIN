@@ -10,6 +10,8 @@ export const SOURCES = {
   arbeitnow: { label: 'Arbeitnow', home: 'https://www.arbeitnow.com/', hosts: ['arbeitnow.com', 'arbeitnow.co.uk', 'arbeitnow.fr', 'arbeitnow.ch', 'arbeitnow.nl'] },
   oneemt: { label: 'EMT HR Solutions', home: 'https://careers.oneemt.in/', hosts: ['careers.oneemt.in'] },
   freelancer: { label: 'Freelancer.com', home: 'https://www.freelancer.com/', hosts: ['freelancer.com'] },
+  // Hand picked campus and fresher hiring pages (campusJobs.js): each is the company's own page.
+  campus: { label: 'Campus hiring', home: null, hosts: ['genpact.com', 'tcsion.com', 'hcltech.com'] },
 }
 /** Is Practice offered for jobs from this board? On by default; FEED_PRACTICE_OFF="arbeitnow,freelancer" turns boards off without a deploy. */
 export const practiceAllowed = (source, env = {}) =>
@@ -176,4 +178,23 @@ export function fromFreelancer(raw, now = Date.now()) {
   }, now)
 }
 
-export const NORMALISERS = { remotive: fromRemotive, arbeitnow: fromArbeitnow, oneemt: fromOneemt, freelancer: fromFreelancer }
+/** A hand picked campus post (campusJobs.js). The link must be on one of the companies' own hosts. */
+export function fromCampus(raw, now = Date.now()) {
+  if (!raw || typeof raw !== 'object') return null
+  return finish('campus', {
+    sourceId: raw.id,
+    url: raw.url,
+    title: raw.title,
+    company: raw.company,
+    description: raw.description,
+    location: 'India',
+    remote: false,
+    countryFallback: 'India',
+    jobType: 'full_time',
+    sourceCategory: null,
+    tags: ['Freshers'],
+    posted: raw.posted ? `${String(raw.posted)}T00:00:00+05:30` : null,
+  }, now)
+}
+
+export const NORMALISERS = { remotive: fromRemotive, arbeitnow: fromArbeitnow, oneemt: fromOneemt, freelancer: fromFreelancer, campus: fromCampus }

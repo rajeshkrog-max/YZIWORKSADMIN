@@ -80,7 +80,7 @@ export function feedJobOut(row, { detail = false } = {}) {
     sourceHome: yzi ? null : (src?.home ?? null),
     url: yzi ? null : row.url,
     title: yzi ? withoutBoardName(row.title) : row.title,
-    company: yzi ? null : row.company,
+    company: yzi ? 'Undisclosed' : row.company, // the board is a recruiter, not the employer
     locationText: row.locationText,
     country: row.country,
     remote: row.remote,
