@@ -56,8 +56,8 @@ Public, rate limited, `X-Robots-Tag: noindex`: `GET /api/marketplace/feed-jobs` 
 ## Needs the owner before it goes live
 
 1. **One real test call.** Sera's saved squad prompt says "the offers are on screen, call `show_offers`". The practice note (above) tells her otherwise, but only a real call shows whether she obeys. If she still says it, the squad prompt needs a line: *"If a system note says this is a practice for one real job, do not talk about offers; say you will now move on to the next round, call `show_offers` as a signal only, and stay silent."* This is a change to the Vapi squad, which the repo cannot make.
-2. The terms points above (Arbeitnow fee, EMT in writing).
-3. Price: Practice uses the same ₹249 (`SERA_VISITOR_PLAN`). Say if it should differ.
+2. Decided 2026-12-22 by the owner: Practice is **on for every board** (no `FEED_PRACTICE_OFF`), and EMT permission exists (the owner has it; keep the written copy). Arbeitnow's commercial-use fee point stays open: it applies however the jobs are read, so the owner should still write to them. All four boards are read through free public endpoints, no key and no cost; HTML scraping was considered and not used (more fragile, and Remotive asks for its API).
+3. ~~Price~~ Decided 2026-12-22: Practice stays at the same ₹249 (`SERA_VISITOR_PLAN`).
 
 ## Not built
 
