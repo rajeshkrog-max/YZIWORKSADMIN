@@ -1,20 +1,21 @@
 // "Around the web" on the Work page (spec 0016): jobs read from other boards, with filters kept in the address and
-// page by page navigation. Every job names its board and links back to it; none of this is YZI's own listing.
+// page by page navigation. A job can be opened (More), practised with Sera (Practice) or saved (Save, after sign in).
+// The board's name is not shown anywhere on this screen.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { BTN_GHOST, CARD, Chip, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { BTN_GHOST, BTN_PRIMARY, CARD, Chip, EmptyState, INPUT, Meta, Notice, SELECT, Skeleton } from './ui'
 import Icon from './icons'
 import { postedLabel } from './format'
 import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
-import { getFeedFacets, getFeedJob, listFeedJobs } from '../../services/feedJobsService'
+import { getFeedFacets, getFeedJob, listFeedJobs, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../../services/feedJobsService'
+import { useMe } from './useMe'
 
 const TYPE_LABELS = { full_time: 'Full time', part_time: 'Part time', contract: 'Contract', freelance: 'Freelance', internship: 'Internship', temporary: 'Temporary', other: 'Other' }
 const POSTED = [['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']]
 const SIZES = [10, 20, 50]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
-const FILTER_KEYS = ['q', 'source', 'category', 'type', 'workplace', 'country', 'posted']
-const REL = 'noopener noreferrer nofollow sponsored'
+const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
 
 /** The filters, read from the address. */
 function readFilters(params) {
@@ -33,32 +34,56 @@ function toQuery(f) {
   return p.toString()
 }
 
-function FeedCard({ job, onOpen }) {
+function SaveButton({ saved, onToggle, busy, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      disabled={busy}
+      aria-pressed={saved}
+      className={`${BTN_GHOST} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`}
+    >
+      <Icon name="bookmark" className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} /> {saved ? 'Saved' : 'Save'}
+    </button>
+  )
+}
+
+function PracticeLink({ job, primary = false }) {
+  if (!job.practice) return null
+  return (
+    <Link
+      to={`/meet-sera?practice=${encodeURIComponent(job.id)}`}
+      className={primary ? BTN_PRIMARY : BTN_GHOST}
+    >
+      <Icon name="sparkles" className="h-4 w-4" /> Practice
+    </Link>
+  )
+}
+
+function FeedCard({ job, onOpen, saved, onToggleSave, saving }) {
   const where = [job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onOpen(job.id)}
-        className={`${CARD} group block h-full w-full p-5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-yzi-orange/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60`}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm text-fg/60">{job.company ?? job.sourceLabel}</p>
-            <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg">{job.title}</h3>
-          </div>
-          <span className="shrink-0 rounded-full border border-fg/15 px-2.5 py-0.5 text-xs text-fg/60">{job.sourceLabel}</span>
-        </div>
-        <p className="mt-3 line-clamp-2 text-sm text-fg/55">{job.snippet}</p>
-        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-          <Meta icon="briefcase">{job.jobType ? TYPE_LABELS[job.jobType] : ''}</Meta>
-          <Meta icon="pin">{where}</Meta>
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-4 text-sm">
-          <span className="font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Pay on the listing</span>}</span>
-          <span className="text-xs text-fg/45">{postedLabel(job.postedAt)}</span>
-        </div>
-      </button>
+    <li className={`${CARD} flex h-full flex-col p-5 transition duration-200 hover:border-yzi-orange/40`}>
+      <div className="min-w-0">
+        {job.company && <p className="truncate text-sm text-fg/60">{job.company}</p>}
+        <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg">{job.title}</h3>
+      </div>
+      <p className="mt-3 line-clamp-2 text-sm text-fg/55">{job.snippet}</p>
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+        <Meta icon="briefcase">{job.jobType ? TYPE_LABELS[job.jobType] : ''}</Meta>
+        <Meta icon="pin">{where}</Meta>
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-4 text-sm">
+        <span className="font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Pay on the listing</span>}</span>
+        <span className="text-xs text-fg/45">{postedLabel(job.postedAt)}</span>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => onOpen(job.id)} className={BTN_GHOST}>
+          More <Icon name="chevronRight" className="h-4 w-4" />
+        </button>
+        <PracticeLink job={job} primary />
+        <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
+      </div>
     </li>
   )
 }
@@ -75,7 +100,7 @@ function CardSkeleton() {
 }
 
 /** One job in full, opened from the list (the address holds ?job=<id>, so it can be shared). */
-function FeedDetail({ id, onClose }) {
+function FeedDetail({ id, onClose, saved, onToggleSave, saving }) {
   const [job, setJob] = useState(null)
   const [state, setState] = useState('loading')
   const closeRef = useRef(null)
@@ -110,11 +135,11 @@ function FeedDetail({ id, onClose }) {
           <Icon name="x" className="h-4 w-4" /> Close
         </button>
         {state === 'loading' && <Skeleton className="h-40 w-full" />}
-        {state === 'gone' && <Notice>This job is no longer listed. It may have been filled or closed on {'the board'}.</Notice>}
+        {state === 'gone' && <Notice>This job is no longer listed. It may have been filled or closed.</Notice>}
         {state === 'error' && <Notice tone="error">We couldn't load this job. Please try again.</Notice>}
         {state === 'ready' && job && (
           <>
-            <p className="text-sm text-fg/60">{job.company ?? job.sourceLabel}</p>
+            {job.company && <p className="text-sm text-fg/60">{job.company}</p>}
             <h2 className="mt-1 text-2xl font-bold leading-snug">{job.title}</h2>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
               <Meta icon="briefcase">{job.jobType ? TYPE_LABELS[job.jobType] : ''}</Meta>
@@ -123,14 +148,8 @@ function FeedDetail({ id, onClose }) {
             {job.salaryText && <p className="mt-3 text-[15px] font-semibold">{job.salaryText}</p>}
             <p className="mt-1 text-xs text-fg/45">{postedLabel(job.postedAt)} · {job.categoryLabel}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a href={job.url} target="_blank" rel={REL} className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-yzi-orange to-yzi-pink px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
-                Apply on {job.sourceLabel} <Icon name="arrowRight" className="h-4 w-4" />
-              </a>
-              {job.practice && (
-                <Link to={`/meet-sera?practice=${encodeURIComponent(job.id)}`} className={BTN_GHOST}>
-                  <Icon name="sparkles" className="h-4 w-4" /> Practice
-                </Link>
-              )}
+              <PracticeLink job={job} primary />
+              <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
             </div>
             {job.practice && (
               <p className="mt-2 text-xs text-fg/50">
@@ -144,8 +163,7 @@ function FeedDetail({ id, onClose }) {
               </div>
             )}
             <p className="mt-8 border-t border-fg/10 pt-4 text-xs leading-relaxed text-fg/45">
-              Listed by{' '}
-              <a href={job.sourceHome} target="_blank" rel={REL} className="underline underline-offset-2">{job.sourceLabel}</a>. YZI Works does not run this hiring: you apply on their site and they decide.
+              This is a listing we found on the web, not a YZI Works hiring. Practice shows how you fit it; it does not apply for you.
             </p>
           </>
         )}
@@ -169,6 +187,72 @@ export default function FeedJobs({ params, setParams }) {
   const { stack, page } = nav.query === query ? nav : { stack: [null], page: 0 }
   const [attempt, setAttempt] = useState(0)
   const top = useRef(null)
+  const { me } = useMe()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const showSaved = params.get('saved') === '1'
+  // The signed in person's saved jobs: the list (newest save first) and the ids for the Save buttons.
+  const [saved, setSaved] = useState({ items: [], ids: new Set(), ready: false })
+  const [saving, setSaving] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const signedIn = Boolean(me)
+
+  const refreshSaved = useCallback(async () => {
+    const r = await listSavedFeedJobs()
+    if (r.ok) setSaved({ items: r.data.items, ids: new Set(r.data.items.map((j) => j.id)), ready: true })
+  }, [])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (signedIn) refreshSaved()
+    else setSaved({ items: [], ids: new Set(), ready: false })
+  }, [signedIn, refreshSaved])
+
+  // A guest who pressed Save goes to sign in and comes back here with save=<id>: save it now.
+  const savedOnReturn = useRef('')
+  const pendingSave = params.get('save')
+  useEffect(() => {
+    if (!signedIn || !pendingSave || savedOnReturn.current === pendingSave) return
+    savedOnReturn.current = pendingSave
+    saveFeedJob(pendingSave).then((r) => {
+      if (!r.ok) setSaveError(errorMessage(r, "We couldn't save that job. Please try again."))
+      refreshSaved()
+    })
+    const p = new URLSearchParams(params)
+    p.delete('save')
+    setParams(p, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, pendingSave])
+
+  /** Save needs a sign in: a guest is sent to sign in and brought back to this screen. */
+  const goSignIn = (extra) => {
+    const p = new URLSearchParams(location.search)
+    p.delete('save')
+    for (const [k, v] of Object.entries(extra)) p.set(k, v)
+    navigate(`/signin?next=${encodeURIComponent(`${location.pathname}?${p.toString()}`)}`)
+  }
+  const toggleSave = async (id) => {
+    if (!signedIn) return goSignIn({ save: id })
+    setSaving(id)
+    setSaveError('')
+    const r = saved.ids.has(id) ? await unsaveFeedJob(id) : await saveFeedJob(id)
+    setSaving('')
+    if (r.status === 401) return goSignIn({ save: id })
+    if (!r.ok) return setSaveError(errorMessage(r, "We couldn't update your saved jobs. Please try again."))
+    await refreshSaved()
+  }
+  const openJob = (id) => {
+    const p = new URLSearchParams(params)
+    p.set('job', id)
+    setParams(p, { replace: false })
+  }
+  const showSavedView = (on) => {
+    if (on && !signedIn) return goSignIn({ saved: '1' })
+    const p = new URLSearchParams(params)
+    p.delete('job')
+    if (on) p.set('saved', '1')
+    else p.delete('saved')
+    setParams(p, { replace: false })
+  }
 
   useEffect(() => {
     getFeedFacets().then((r) => r.ok && setFacets(r.data))
@@ -197,6 +281,7 @@ export default function FeedJobs({ params, setParams }) {
   const cursor = stack[page] ?? null
   const key = `${query}|${cursor}|${attempt}`
   useEffect(() => {
+    if (showSaved) return undefined
     let alive = true
     listFeedJobs({ query, cursor }).then((r) => {
       if (!alive) return
@@ -239,7 +324,6 @@ export default function FeedJobs({ params, setParams }) {
   const from = page * filters.limit + 1
   const to = page * filters.limit + items.length
   const label = {
-    source: facets?.sources.find((s) => s.value === filters.source)?.label ?? filters.source,
     category: facets?.categories.find((c) => c.value === filters.category)?.label ?? filters.category,
     type: TYPE_LABELS[filters.type] ?? filters.type,
     workplace: filters.workplace === 'remote' ? 'Remote' : 'On site',
@@ -252,6 +336,42 @@ export default function FeedJobs({ params, setParams }) {
     p.delete('job')
     setParams(p, { replace: true })
   }, [params, setParams])
+
+  const detail = openId && (
+    <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} />
+  )
+
+  if (showSaved) {
+    return (
+      <div ref={top} className="scroll-mt-32">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Saved jobs</h2>
+          <button type="button" onClick={() => showSavedView(false)} className={BTN_GHOST}>
+            <Icon name="arrowLeft" className="h-4 w-4" /> All jobs
+          </button>
+        </div>
+        {saveError && <Notice tone="error" className="mt-4">{saveError}</Notice>}
+        <div className="mt-6">
+          {!signedIn ? (
+            <EmptyState icon="bookmark" title="Sign in to see your saved jobs" action={<button type="button" onClick={() => goSignIn({ saved: '1' })} className={BTN_PRIMARY}>Sign in</button>}>
+              Your saved jobs are kept with your account.
+            </EmptyState>
+          ) : !saved.ready ? (
+            <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading saved jobs">{[0, 1].map((i) => <CardSkeleton key={i} />)}</ul>
+          ) : saved.items.length === 0 ? (
+            <EmptyState icon="bookmark" title="Nothing saved yet" action={<button type="button" onClick={() => showSavedView(false)} className={BTN_GHOST}>Browse jobs</button>}>
+              Press Save on a job and it will be here.
+            </EmptyState>
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-2">
+              {saved.items.map((job) => <FeedCard key={job.id} job={job} onOpen={openJob} saved onToggleSave={toggleSave} saving={saving === job.id} />)}
+            </ul>
+          )}
+        </div>
+        {detail}
+      </div>
+    )
+  }
 
   return (
     <div ref={top} className="scroll-mt-32">
@@ -271,10 +391,6 @@ export default function FeedJobs({ params, setParams }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-        <select aria-label="Job board" className={SMALL_SELECT} value={filters.source} onChange={(e) => update({ source: e.target.value })}>
-          <option value="">All boards</option>
-          {facets?.sources.map((s) => <option key={s.value} value={s.value}>{s.label} ({s.count})</option>)}
-        </select>
         <select aria-label="Field" className={SMALL_SELECT} value={filters.category} onChange={(e) => update({ category: e.target.value })}>
           <option value="">Any field</option>
           {facets?.categories.map((c) => <option key={c.value} value={c.value}>{c.label} ({c.count})</option>)}
@@ -297,6 +413,9 @@ export default function FeedJobs({ params, setParams }) {
           <option value="">Any time</option>
           {POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        <button type="button" onClick={() => showSavedView(true)} className={`${BTN_GHOST} py-2`}>
+          <Icon name="bookmark" className="h-4 w-4" /> Saved{saved.ready ? ` (${saved.items.length})` : ''}
+        </button>
         {filtering && (
           <button type="button" onClick={clear} className="ml-1 text-sm text-fg/55 underline-offset-4 hover:text-fg hover:underline">
             Clear filters
@@ -336,7 +455,7 @@ export default function FeedJobs({ params, setParams }) {
               {total != null ? `Showing ${from}–${to} of ${total.toLocaleString('en-IN')} ${total === 1 ? 'job' : 'jobs'}` : `Showing ${from}–${to}`}
             </h2>
             <ul className="grid gap-4 md:grid-cols-2">
-              {items.map((job) => <FeedCard key={job.id} job={job} onOpen={(id) => { const p = new URLSearchParams(params); p.set('job', id); setParams(p, { replace: false }) }} />)}
+              {items.map((job) => <FeedCard key={job.id} job={job} onOpen={openJob} saved={saved.ids.has(job.id)} onToggleSave={toggleSave} saving={saving === job.id} />)}
             </ul>
             <nav className="mt-10 flex flex-wrap items-center justify-between gap-4" aria-label="Pages">
               <button type="button" className={BTN_GHOST} disabled={page === 0 || state === 'loading'} onClick={() => goTo(page - 1)}>Previous</button>
@@ -354,7 +473,8 @@ export default function FeedJobs({ params, setParams }) {
           </div>
         )}
       </div>
-      {openId && <FeedDetail id={openId} onClose={close} />}
+      {saveError && <Notice tone="error" className="mt-4">{saveError}</Notice>}
+      {detail}
     </div>
   )
 }

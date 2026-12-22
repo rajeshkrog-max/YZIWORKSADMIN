@@ -13,3 +13,8 @@ export const getFeedJob = (id) => mpFetch(`/api/marketplace/feed-jobs/${encodeUR
 export const getFeedFacets = () => mpFetch('/api/marketplace/feed-jobs/facets')
 /** Admins: when each board was last read. */
 export const getFeedStatus = () => mpFetch('/api/marketplace/hr/feeds')
+
+// A signed in person's saved jobs (the server answers 401 to a guest).
+export const listSavedFeedJobs = () => mpFetch('/api/marketplace/feed-saves')
+export const saveFeedJob = (id) => mpFetch(`/api/marketplace/feed-saves/${encodeURIComponent(id)}`, { method: 'PUT', json: {} })
+export const unsaveFeedJob = (id) => mpFetch(`/api/marketplace/feed-saves/${encodeURIComponent(id)}`, { method: 'DELETE' })

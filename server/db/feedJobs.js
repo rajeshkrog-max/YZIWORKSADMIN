@@ -3,7 +3,7 @@
 import { CATEGORY_LABELS } from '../../netlify/lib/marketplace/feedJobs/categories.js'
 import { POSTED_WINDOWS } from '../../netlify/lib/marketplace/feedJobs/filters.js'
 import { SOURCES, SOURCE_KEYS } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
-import { notFound } from './errors.js'
+import { MarketplaceError, notFound } from './errors.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const CHUNK = 200
@@ -170,4 +170,39 @@ export async function listFeedSources(prisma) {
       lastNew: r?.lastNew ?? 0,
     }
   })
+}
+
+// ---- saved jobs (a signed in person's own list) -----------------------------------------------------------------
+
+const SAVED_CAP = 200
+
+/** Save a job for this person. Saving twice is fine. The job must still be listed. */
+export async function saveFeedJob(prisma, userId, jobId) {
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(jobId))) throw notFound()
+  const job = await prisma.feedJob.findFirst({ where: { id: String(jobId), active: true }, select: { id: true } })
+  if (!job) throw notFound()
+  const have = await prisma.feedJobSave.count({ where: { userId } })
+  const already = await prisma.feedJobSave.findUnique({ where: { userId_feedJobId: { userId, feedJobId: job.id } } })
+  if (!already && have >= SAVED_CAP) throw new MarketplaceError(409, { error: 'too_many_saved', message: `You can keep up to ${SAVED_CAP} saved jobs. Remove one to save another.` })
+  await prisma.feedJobSave.upsert({
+    where: { userId_feedJobId: { userId, feedJobId: job.id } },
+    create: { userId, feedJobId: job.id },
+    update: {},
+  })
+}
+
+export async function unsaveFeedJob(prisma, userId, jobId) {
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(jobId))) return
+  await prisma.feedJobSave.deleteMany({ where: { userId, feedJobId: String(jobId) } })
+}
+
+/** This person's saved jobs still listed, the newest save first. */
+export async function listSavedFeedJobs(prisma, userId) {
+  const rows = await prisma.feedJobSave.findMany({
+    where: { userId, feedJob: { active: true } },
+    orderBy: { createdAt: 'desc' },
+    take: SAVED_CAP,
+    include: { feedJob: true },
+  })
+  return rows.map((r) => feedJobOut(r.feedJob))
 }

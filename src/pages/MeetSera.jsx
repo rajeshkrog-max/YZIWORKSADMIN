@@ -108,7 +108,7 @@ function MeetSera() {
     let alive = true
     getFeedJob(practiceId).then((r) => {
       if (!alive) return
-      setPractice(r.ok ? { jobId: practiceId, title: r.data.job.title, company: r.data.job.company ?? r.data.job.sourceLabel } : { jobId: practiceId, gone: r.status === 404, unavailable: r.status !== 404 })
+      setPractice(r.ok ? { jobId: practiceId, title: r.data.job.title, company: r.data.job.company ?? '' } : { jobId: practiceId, gone: r.status === 404, unavailable: r.status !== 404 })
     })
     return () => {
       alive = false

@@ -1,13 +1,15 @@
 // Jobs from other job boards (spec 0016). Public reads for the Work page; the sync status is for admins.
 // Kept out of search engine data on purpose (Remotive's terms): the answers say noindex and nothing here feeds jobSeo or the sitemap.
-import { feedFacets, getFeedJob, listFeedJobs, listFeedSources } from '../db/feedJobs.js'
+import { feedFacets, getFeedJob, listFeedJobs, listFeedSources, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../db/feedJobs.js'
 import { MarketplaceError } from '../db/errors.js'
 import { practiceAllowed } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { parseFeedFilters } from '../../netlify/lib/marketplace/feedJobs/filters.js'
-import { MINUTE, UUID, adminOnly, limiter } from './guards.js'
+import { MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
 
 const reads = limiter(180, MINUTE)
 const statusReads = limiter(60, MINUTE)
+const saveReads = limiter(60, MINUTE)
+const saveWrites = limiter(60, MINUTE)
 
 function publicAnswer(ctx, body) {
   ctx.res.setHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -42,6 +44,38 @@ export const FEED_ROUTES = [
       reads(ctx.ip)
       const job = await getFeedJob(ctx.prisma, ctx.params[0])
       publicAnswer(ctx, { job: { ...job, practice: practiceAllowed(job.source, ctx.env) } })
+    },
+  },
+  {
+    // The signed in person's saved jobs (private to them, never cached).
+    method: 'GET',
+    path: '/api/marketplace/feed-saves',
+    async handler(ctx) {
+      signedIn(ctx)
+      saveReads(ctx.viewer.userId)
+      const items = await listSavedFeedJobs(ctx.prisma, ctx.viewer.userId)
+      ctx.res.setHeader('Cache-Control', 'private, no-store')
+      ctx.send(200, { items: items.map((j) => ({ ...j, practice: practiceAllowed(j.source, ctx.env) })) })
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: new RegExp(`^/api/marketplace/feed-saves/${UUID}$`),
+    async handler(ctx) {
+      signedIn(ctx)
+      saveWrites(ctx.viewer.userId)
+      await saveFeedJob(ctx.prisma, ctx.viewer.userId, ctx.params[0])
+      ctx.send(200, { ok: true })
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: new RegExp(`^/api/marketplace/feed-saves/${UUID}$`),
+    async handler(ctx) {
+      signedIn(ctx)
+      saveWrites(ctx.viewer.userId)
+      await unsaveFeedJob(ctx.prisma, ctx.viewer.userId, ctx.params[0])
+      ctx.send(200, { ok: true })
     },
   },
   {

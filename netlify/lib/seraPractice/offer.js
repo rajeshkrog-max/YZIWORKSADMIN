@@ -61,7 +61,7 @@ export function validatePracticeOffer(json) {
 
 /** The offer, from the session's job snapshot and the valid answer. */
 export function buildPracticeOffer(job, generated) {
-  const company = job.company ?? job.sourceLabel ?? 'The employer'
+  const company = job.company ?? 'The hiring company'
   const letter = /[A-Za-z]/.exec(company)?.[0]?.toUpperCase() ?? 'J'
   return {
     id: `practice-${String(job.jobId).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}`,

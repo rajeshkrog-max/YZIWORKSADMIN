@@ -203,6 +203,32 @@ test('jobs from other boards never appear in the sitemap or in search engine job
   }
 })
 
+test('saving a job needs a sign in, is private to the person, can be undone and drops with a closed job', async () => {
+  await upsertFeedJobs(app.prisma, 'remotive', [job(1), job(2)])
+  const [a, b] = await app.prisma.feedJob.findMany({ orderBy: { sourceId: 'asc' } })
+  const guestList = await fetch(`${app.base}/api/marketplace/feed-saves`)
+  assert.equal(guestList.status, 401)
+  const guestSave = await fetch(`${app.base}/api/marketplace/feed-saves/${a.id}`, { method: 'PUT', headers: { origin: 'http://localhost:5173', 'x-yzi-client': 'web' } })
+  assert.equal(guestSave.status, 401)
+
+  const ann = await app.signIn('save-ann@app.test', 'Ann')
+  const bob = await app.signIn('save-bob@app.test', 'Bob')
+  assert.equal((await ann.put(`/feed-saves/${a.id}`)).status, 200)
+  assert.equal((await ann.put(`/feed-saves/${a.id}`)).status, 200) // twice is fine
+  assert.equal((await ann.put(`/feed-saves/${b.id}`)).status, 200)
+  assert.equal((await ann.put('/feed-saves/00000000-0000-7000-8000-000000000000')).status, 404)
+  const list = await ann.get('/feed-saves')
+  assert.equal(list.status, 200)
+  assert.deepEqual(list.body.items.map((i) => i.id), [b.id, a.id]) // newest save first
+  assert.equal(list.body.items[0].practice, true)
+  assert.deepEqual((await bob.get('/feed-saves')).body.items, []) // private
+
+  assert.equal((await ann.call('DELETE', `/feed-saves/${b.id}`)).status, 200)
+  assert.deepEqual((await ann.get('/feed-saves')).body.items.map((i) => i.id), [a.id])
+  await app.prisma.feedJob.update({ where: { id: a.id }, data: { active: false } })
+  assert.deepEqual((await ann.get('/feed-saves')).body.items, []) // a job that is no longer listed is not shown
+})
+
 // Last on purpose: a refused row makes the in process test database drop its connection.
 test('the database refuses a link that is not https', async () => {
   await assert.rejects(upsertFeedJobs(app.prisma, 'remotive', [job(1, { url: 'http://remotive.com/x' })]))

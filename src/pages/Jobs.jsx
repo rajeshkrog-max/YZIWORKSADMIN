@@ -168,7 +168,7 @@ function WebJobs({ params, setParams }) {
           <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">around the web</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
-          Fresh listings from Remotive, Arbeitnow, Freelancer.com and EMT HR Solutions, updated through the day. You apply on their site.
+          Fresh openings from across the web, updated through the day. Practice for a job with Sera, or save it for later.
         </p>
         <WorkTabs web params={params} setParams={setParams} />
       </section>

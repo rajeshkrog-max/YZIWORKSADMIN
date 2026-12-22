@@ -278,6 +278,7 @@ model User {
   assessments          AssessmentAttempt[]
   engagementsOwned     Engagement[]      @relation("EngagementOwnerAdmin")
   notesWritten         Note[]            @relation("NoteAuthor")
+  feedSaves            FeedJobSave[]
 
   @@map("users")
 }
@@ -787,7 +788,23 @@ model FeedJob {
   @@index([active, postedAt(sort: Desc), id(sort: Desc)])
   @@index([source, active])
   @@index([category, active])
+  saves FeedJobSave[]
+
   @@map("feed_jobs")
+}
+
+// A signed in person's saved job from the Around the web feed (spec 0016). Gone with the person or the job.
+model FeedJobSave {
+  userId    String   @map("user_id") @db.Uuid
+  feedJobId String   @map("feed_job_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedJob FeedJob @relation(fields: [feedJobId], references: [id], onDelete: Cascade)
+
+  @@id([userId, feedJobId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("feed_job_saves")
 }
 
 // One row per source: when it last ran, whether it worked, and how many jobs it gave.
