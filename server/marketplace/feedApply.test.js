@@ -96,3 +96,30 @@ test('the application stays when the listing is purged', async () => {
   assert.equal(row.feedJobId, null)
   assert.equal(row.jobTitle, 'Short Lived')
 })
+
+test('the Dashboard lists the person\'s own applications, with the board never named, and a gone job as no longer listed', async () => {
+  assert.equal((await fetch(`${app.base}/api/marketplace/me/feed-applications`)).status, 401)
+  const eve = await app.signIn('apply-eve@app.test', 'Eve')
+  assert.deepEqual((await eve.get('/me/feed-applications')).body.items, [])
+
+  await upsertFeedJobs(app.prisma, 'oneemt', [{ source: 'oneemt', sourceId: 'e-3', url: 'https://careers.oneemt.in/', title: "EMT's Area Manager", company: 'EMT HR Solutions', description: 'x', locationText: null, country: 'India', remote: false, jobType: 'full_time', category: 'sales', sourceCategory: null, tags: [], salaryText: null, postedAt: new Date(), contentHash: 'h'.padEnd(64, '0') }])
+  const gone = (await app.prisma.feedJob.findFirst({ where: { sourceId: 'e-3' } })).id
+  assert.equal((await apply(eve.cookie, gone)).status, 200)
+  await app.prisma.feedJob.delete({ where: { id: gone } })
+  assert.equal((await apply(eve.cookie, EMT)).status, 200)
+
+  const r = await eve.get('/me/feed-applications')
+  assert.equal(r.status, 200)
+  assert.equal(r.body.items.length, 2)
+  const [live, old] = r.body.items // newest first
+  assert.equal(live.jobId, EMT)
+  assert.equal(live.listed, true)
+  assert.equal(live.title, 'Sales Manager')
+  assert.equal(old.jobId, null)
+  assert.equal(old.listed, false)
+  assert.ok(r.body.items.every((i) => i.company === 'Undisclosed'))
+  assert.ok(!JSON.stringify(r.body).match(/EMT/i), 'no board name, not even in a gone job\'s stored title')
+  // Another person sees none of them.
+  const fay = await app.signIn('apply-fay@app.test', 'Fay')
+  assert.deepEqual((await fay.get('/me/feed-applications')).body.items, [])
+})

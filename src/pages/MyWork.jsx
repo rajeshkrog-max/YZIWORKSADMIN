@@ -4,12 +4,14 @@ import MpShell from '../components/marketplace/MpShell'
 import AvailabilityCard from '../components/marketplace/AvailabilityCard'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
 import EngagementsCard from '../components/marketplace/EngagementsCard'
+import SavedJobsCard from '../components/marketplace/SavedJobsCard'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, CompanyAvatar, EmptyState, Notice, PageHeader, Skeleton, Spinner } from '../components/marketplace/ui'
 import Icon from '../components/marketplace/icons'
 import { formatDate, formatPay, jobPath, workModeLabel } from '../components/marketplace/format'
 import { useMe } from '../components/marketplace/useMe'
 import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { listMyApplications, listMyMatches } from '../services/myWorkService'
+import { listMyFeedApplications } from '../services/feedJobsService'
 import { errorMessage } from '../services/marketplaceApi'
 import { MISSING_LABELS } from '../../netlify/lib/marketplace/profileRules.js'
 
@@ -109,32 +111,43 @@ function Matches() {
   )
 }
 
+// An application made with a CV on Find Work (spec 0019) in the shape of a marketplace one, so both sit in one list.
+const fromFeed = (a) => ({ id: `feed-${a.id}`, feedJobId: a.jobId, job: { title: a.title, company: a.company, listed: a.listed }, date: a.appliedAt, status: 'applied', label: 'Applied' })
+const byDateDesc = (x, y) => String(y.date ?? '').localeCompare(String(x.date ?? ''))
+
 function Applications() {
-  const [items, setItems] = useState(null)
+  const [native, setNative] = useState(null)
+  const [feed, setFeed] = useState(null)
   const [next, setNext] = useState(null)
   const [error, setError] = useState('')
   const [more, setMore] = useState(false)
   useEffect(() => {
     listMyApplications().then((r) => {
-      if (!r.ok) return setError(errorMessage(r))
-      setItems(r.data.items)
+      if (!r.ok) {
+        setNative([])
+        return setError(errorMessage(r))
+      }
+      setNative(r.data.items)
       setNext(r.data.nextCursor)
     })
+    // The Find Work applications are a separate list; if it fails the rest still shows.
+    listMyFeedApplications().then((r) => setFeed(r.ok ? r.data.items.map(fromFeed) : []))
   }, [])
+  const items = native && feed ? [...native, ...feed].sort(byDateDesc) : null
   async function loadMore() {
     setMore(true)
     const r = await listMyApplications({ cursor: next })
     setMore(false)
     if (!r.ok) return setError(errorMessage(r))
-    setItems((prev) => [...prev, ...r.data.items])
+    setNative((prev) => [...prev, ...r.data.items])
     setNext(r.data.nextCursor)
   }
   return (
     <section>
       <h2 className="mb-4 text-lg font-semibold">My applications</h2>
       {error && <Notice tone="error">{error}</Notice>}
-      {!items && !error && <Spinner label="Loading your applications" />}
-      {items && items.length === 0 && (
+      {!items && <Spinner label="Loading your applications" />}
+      {items && items.length === 0 && !error && (
         <EmptyState icon3d="applications" title="No applications yet" action={<Link to="/work" className={BTN_PRIMARY}>Find work</Link>}>
           When you apply to an opportunity, you can follow it here.
         </EmptyState>
@@ -146,7 +159,7 @@ function Applications() {
               <CompanyAvatar name={a.job?.company} size="sm" />
               <div className="min-w-0 flex-1">
                 {a.job?.listed ? (
-                  <Link to={jobPath(a.job)} className="font-medium hover:text-accent-orange-fg">{a.job.title}</Link>
+                  <Link to={a.feedJobId ? `/work?job=${encodeURIComponent(a.feedJobId)}` : jobPath(a.job)} className="font-medium hover:text-accent-orange-fg">{a.job.title}</Link>
                 ) : (
                   <span className="font-medium text-fg/70">{a.job?.title ?? 'An opportunity'}</span>
                 )}
@@ -195,6 +208,7 @@ export default function MyWork() {
         <EngagementsCard />
         <Matches />
         <Applications />
+        <SavedJobsCard />
       </div>
     </MpShell>
   )

@@ -4,7 +4,7 @@ import { feedFacets, getFeedJob, listFeedJobs, listFeedSources, listSavedFeedJob
 import { MarketplaceError } from '../db/errors.js'
 import { practiceAllowed } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { parseFeedFilters } from '../../netlify/lib/marketplace/feedJobs/filters.js'
-import { appliedFeedJobIds, applyToFeedJob, getFeedApplicationCv, listFeedApplicationsForHr } from '../db/feedApplications.js'
+import { appliedFeedJobIds, applyToFeedJob, listMyFeedApplications, getFeedApplicationCv, listFeedApplicationsForHr } from '../db/feedApplications.js'
 import { RESUME_MAX_BYTES } from '../db/resumes.js'
 import { MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
 import { readRaw, sendDownload } from './http.js'
@@ -116,6 +116,17 @@ export const FEED_ROUTES = [
       applyReads(ctx.viewer.userId)
       ctx.res.setHeader('Cache-Control', 'private, no-store')
       ctx.send(200, { ids: await appliedFeedJobIds(ctx.prisma, ctx.viewer.userId) })
+    },
+  },
+  {
+    // The same applications with their titles, for the Dashboard's My applications.
+    method: 'GET',
+    path: '/api/marketplace/me/feed-applications',
+    async handler(ctx) {
+      signedIn(ctx)
+      applyReads(ctx.viewer.userId)
+      ctx.res.setHeader('Cache-Control', 'private, no-store')
+      ctx.send(200, { items: await listMyFeedApplications(ctx.prisma, ctx.viewer.userId) })
     },
   },
   {

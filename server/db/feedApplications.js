@@ -2,7 +2,8 @@
 // `resume` (so the erasure job already removes it), kept apart from the profile résumé: no profile is needed to apply.
 import { createHash, randomUUID } from 'node:crypto'
 import { canManageJobs } from '../../netlify/lib/marketplace/projections.js'
-import { applyAllowed } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { applyAllowed, withoutBoardName } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { feedJobOut } from './feedJobs.js'
 import { actorOf, logCreate, logView } from './activity.js'
 import { cleanFileName, RESUME_MAX_BYTES } from './resumes.js'
 import { MarketplaceError, forbidden, notFound, unprocessable } from './errors.js'
@@ -47,6 +48,29 @@ export async function applyToFeedJob(prisma, viewer, jobId, { buffer, fileName, 
 export async function appliedFeedJobIds(prisma, userId) {
   const rows = await prisma.feedJobApplication.findMany({ where: { userId, feedJobId: { not: null } }, select: { feedJobId: true } })
   return rows.map((r) => r.feedJobId)
+}
+
+/** The person's own applications for the Dashboard, newest first. Only YZI listed jobs take an application here, so the company is
+ *  always Undisclosed and the title is shown without the board's name (the stored title is the raw one). A job that has gone
+ *  (expired or purged) still shows, as no longer listed. */
+export async function listMyFeedApplications(prisma, userId, { limit = 100 } = {}) {
+  const rows = await prisma.feedJobApplication.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(Math.max(Number(limit) || 100, 1), 200),
+    include: { feedJob: true },
+  })
+  return rows.map((r) => {
+    const job = r.feedJob ? feedJobOut(r.feedJob) : null
+    return {
+      id: r.id,
+      jobId: r.feedJob?.active ? r.feedJob.id : null,
+      title: job?.title ?? withoutBoardName(r.jobTitle),
+      company: 'Undisclosed',
+      listed: Boolean(r.feedJob?.active),
+      appliedAt: r.createdAt.toISOString(),
+    }
+  })
 }
 
 /** For HR: every application, newest first, with the contact details (the CV is a separate, logged download). */

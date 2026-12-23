@@ -28,6 +28,8 @@ export const applyToFeedJob = (id, file) =>
   })
 /** The jobs this person has applied for: { ids }. 401 to a guest. */
 export const listFeedApplications = () => mpFetch('/api/marketplace/feed-applications')
+/** The same applications with titles, for the Dashboard: { items: [{ id, jobId, title, company, listed, appliedAt }] }. 401 to a guest. */
+export const listMyFeedApplications = () => mpFetch('/api/marketplace/me/feed-applications')
 /** Recruiters: the applications made through the Work page. */
 export const listHrFeedApplications = () => mpFetch('/api/marketplace/hr/feed-applications')
 export const hrFeedApplicationCvUrl = (id) => `/api/marketplace/hr/feed-applications/${encodeURIComponent(id)}/cv`
