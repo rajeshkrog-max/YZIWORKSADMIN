@@ -39,7 +39,8 @@ const REPORT_FADE_MS = 900
 const CONNECT_MS = 2500
 
 // If the candidate's turn timer sits pegged at TURN_SECONDS this long with
-// no assistant speech starting, the call is treated as stalled/dropped
+// no assistant speech starting and nothing heard from the candidate either
+// (their transcripts reset the count), the call is treated as stalled/dropped
 // rather than the candidate just running long (the prompts already
 // enforce the real cutoff — this is purely a client-side dead-call guard).
 const STALL_GRACE_SECONDS = 15
@@ -826,6 +827,12 @@ export function useSeraInterview() {
         if (isShowOffersMessage(message)) {
           showOffers()
           return
+        }
+        // Vapi heard the candidate (a transcript or their speech starting/stopping): the call is alive.
+        // Without this a long answer (over TURN_SECONDS + STALL_GRACE_SECONDS) was taken for a dead call
+        // and hung up from here, which Vapi reports as customer-ended-call (session ea10468f, 22 Dec).
+        if ((message?.type === 'transcript' || message?.type === 'speech-update') && message.role === 'user') {
+          stalledExtraSecondsRef.current = 0
         }
         // Vapi's own turn signal: who is speaking (more exact than the SDK's audio-level guess).
         if (message?.type === 'speech-update' && message.role === 'assistant') {

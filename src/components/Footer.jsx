@@ -353,7 +353,7 @@ function Footer() {
             <Logo className="h-28 my-2" />
 
             <p className="text-fg/50 text-sm max-w-xl leading-relaxed">
-              An AI-Powered Flexible &amp; Hyperlocal Workforce Platform by{' '}
+              An AI-Powered Flexible Work Platform by{' '}
               <a href="https://www.youngzoneindia.com" target="_blank" rel="noreferrer" className="font-semibold text-sky-500 underline underline-offset-2 hover:text-sky-400">Young Zone India</a>.
               We connect people seeking work with businesses requiring people across full-time, part-time, temporary, project-based, task-based and location-specific workforce requirements. Our platform combines recruitment support, candidate screening, document verification, requirement-based matching, human-supported coordination and SERA, our AI-powered workforce intelligence layer. We also support company-focused Hiring Intelligence &amp; institutional Career Intelligence discussions.
             </p>
