@@ -368,7 +368,8 @@ test('AC-12, AC-14 to AC-18: the five states for guests, signed in people and HR
   assert.equal((await httpError(getPublicJob(t.prisma, s.s4.ref, { today: TODAY }))).status, 404)
 
   // A past apply_by makes a job expired for everyone (India time).
-  const dated = await updateJob(t.prisma, b.hrV, { ref: s.s3.ref, version: s.s3.version, data: { applyBy: '2026-11-28' } })
+  // Spec 0020 (AC-11): apply by is set from that day on, so set it on 27 Nov and read it on the 29th.
+  const dated = await updateJob(t.prisma, b.hrV, { ref: s.s3.ref, version: s.s3.version, data: { applyBy: '2026-11-28' } }, { today: '2026-11-27' })
   assert.equal((await getPublicJob(t.prisma, s.s3.ref, { today: TODAY })).expired, true)
   assert.equal((await getPublicJob(t.prisma, s.s3.ref, { today: '2026-11-28' })).expired, false)
   await updateJob(t.prisma, b.hrV, { ref: s.s3.ref, version: dated.version, data: { applyBy: null } })

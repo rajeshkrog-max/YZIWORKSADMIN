@@ -1,8 +1,13 @@
 import { useId, useState } from 'react'
 import { INPUT } from './ui'
+import { cityName } from '../../../netlify/lib/fields/kinds.js'
 
 const key = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
-const NEW_CITY = /^[\p{L}\p{N} &.-]{2,40}$/u // the spec 0009 label rule, checked again on the server
+// A typed city follows the shared cityName rule (spec 0020), checked again on the server.
+const cityProblem = (name) => {
+  const r = cityName.safeParse(name)
+  return r.success ? null : r.error.issues[0]?.message
+}
 
 /**
  * Type to search every city (spec 0010 AC-1, AC-3). Picking a listed city sends its id; a name that is not listed
@@ -23,7 +28,7 @@ export default function CityPicker({ id, cities, value, onChange, placeholder = 
     onChange({ cityTagId: '', newCity: raw.trim() })
   }
   const typed = !value?.cityTagId && value?.newCity
-  const bad = typed && !NEW_CITY.test(value.newCity.trim())
+  const bad = typed ? cityProblem(value.newCity) : null
 
   return (
     <div>
@@ -35,7 +40,8 @@ export default function CityPicker({ id, cities, value, onChange, placeholder = 
         onChange={(e) => pick(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        aria-invalid={invalid || bad || undefined}
+        aria-invalid={invalid || Boolean(bad) || undefined}
+        aria-describedby={bad ? `${listId}-err` : undefined}
       />
       <datalist id={listId}>
         {cities.map((c) => (
@@ -43,7 +49,7 @@ export default function CityPicker({ id, cities, value, onChange, placeholder = 
         ))}
       </datalist>
       {typed && !bad && <p className="mt-1.5 text-xs text-accent-orange-fg">"{value.newCity.trim()}" is not in the list yet. It will be added when you save.</p>}
-      {bad && <p className="mt-1.5 text-xs text-red-400">Use 2 to 40 letters, numbers, spaces, &amp;, - or . for a new city.</p>}
+      {bad && <p id={`${listId}-err`} className="mt-1.5 text-xs text-red-400">{bad}</p>}
     </div>
   )
 }

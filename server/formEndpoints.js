@@ -11,6 +11,9 @@ import { prepareUploads } from './applicationUploads.js'
 import { createRateLimiter } from '../netlify/lib/seraLogin/index.js'
 import { otpVerified } from './marketplace/otp.js'
 import { PHONE_TAKEN_MESSAGE, createPhoneStore, tenDigits } from './formPhones.js'
+import { applicationFormFor, contactForm } from '../netlify/lib/fields/forms.js'
+import { parseForm } from '../netlify/lib/fields/parseForm.js'
+import { enforceOrLog, readLogOnly } from './fieldRules.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -52,6 +55,59 @@ async function checkPhone(event) {
   return json(200, taken ? { taken: true, message: PHONE_TAKEN_MESSAGE } : { taken: false })
 }
 
+// ---------- field rules (spec 0020, AC-15, AC-16) ----------
+// FIELD_RULES_LOG_ONLY (a comma list of sera, early, contact) makes a family log the refusal it would have made
+// and let the request through. Read once, on the first request after start (the .env is loaded by then).
+let logOnlySet = null
+export const logOnly = () => (logOnlySet ??= readLogOnly(process.env.FIELD_RULES_LOG_ONLY))
+export const resetLogOnly = () => { logOnlySet = null }
+
+/** Check an application's formData: null when it may go on, else the 400 answer. Every request shape carries formData. */
+function applicationFieldProblem(request, route) {
+  const form = applicationFormFor(request?.formType)
+  if (!form || !request?.formData || typeof request.formData !== 'object') return null // the handler answers these
+  const parsed = parseForm(form, request.formData)
+  return enforceOrLog(logOnly(), 'early', route, parsed) ? json(400, { error: parsed.message, field: parsed.key }) : null
+}
+
+/** verify-otp with the field rules first: a refused field sends no email. */
+export const guardFields = (inner) => async function fieldGuardedVerifyOtp(event) {
+  let request = null
+  try {
+    request = JSON.parse(event.body || '{}')
+  } catch {
+    return inner(event)
+  }
+  return applicationFieldProblem(request, 'verify-otp') ?? inner(event)
+}
+
+/** Validate only, before the OTP widget opens (AC-15), so nobody redoes a code because of a field error. */
+async function checkApplication(event) {
+  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
+  let request
+  try {
+    request = JSON.parse(event.body || '{}')
+  } catch {
+    return json(400, { error: 'Invalid request' })
+  }
+  if (!request || typeof request !== 'object') return json(400, { error: 'Invalid request' })
+  if (!applicationFormFor(request.formType)) return json(400, { error: 'Invalid form type' })
+  return applicationFieldProblem(request, 'check-application') ?? json(200, { ok: true })
+}
+
+/** send-contact with the field rules first. */
+export const guardContact = (inner) => async function fieldGuardedContact(event) {
+  let request = null
+  try {
+    request = JSON.parse(event.body || '{}')
+  } catch {
+    return inner(event)
+  }
+  const parsed = parseForm(contactForm, request && typeof request === 'object' ? request : {})
+  if (enforceOrLog(logOnly(), 'contact', 'send-contact', parsed)) return json(400, { error: parsed.message, field: parsed.key })
+  return inner(event)
+}
+
 export const guardApplication = (inner) => async function guardedVerifyOtp(event) {
   let request = null
   try {
@@ -79,9 +135,10 @@ const EMAIL_PROVIDERS = [['MSG91_AUTH_KEY', 'MSG91_EMAIL_TEMPLATE_ID'], ['RESEND
 
 export const FORM_ROUTES = {
   'send-otp': { handler: sendOtp, requires: ['MSG91_AUTH_KEY', 'MSG91_WIDGET_ID'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
-  'verify-otp': { handler: guardApplication(verifyOtp), requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
+  'verify-otp': { handler: guardFields(guardApplication(verifyOtp)), requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 10 }) },
+  'check-application': { handler: checkApplication, requires: [], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 40 }) },
   'check-phone': { handler: checkPhone, requires: [], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 40 }) },
-  'send-contact': { handler: sendContact, requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
+  'send-contact': { handler: guardContact(sendContact), requires: [], anyOf: EMAIL_PROVIDERS, limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 6 }) },
   'r2-create-upload': { handler: r2CreateUpload, requires: ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'], limiter: createRateLimiter({ windowMs: TEN_MINUTES, max: 30 }) },
 }
 

@@ -106,7 +106,7 @@ export async function readJd(prisma, viewer, upload, { storage, llmCall, today =
   }
   const cities = await byKey('city', cityName ? [cityName] : [])
   const skills = sortSkillNames(skillNames, skillNames.length ? await prisma.tag.findMany({ where: { kind: 'skill' } }) : [])
-  if (skills.leftOut.length) notes.push(`These skills were left out because they cannot be saved as written: ${skills.leftOut.join(', ')}. Add them in other words if needed.`)
+  if (skills.leftOut.length) notes.push(`These skills were left out because they are switched off: ${skills.leftOut.join(', ')}. Add them in other words if needed.`)
   const type = types.find((t) => t.label === typeLabel) ?? null
   const city = cityName ? cities.get(cityName) : null
   let employerMatch = null
@@ -127,6 +127,8 @@ export async function readJd(prisma, viewer, upload, { storage, llmCall, today =
       cityNew: cityName && !city ? cityName : null,
       skillTagIds: skills.tagIds,
       skillsNew: skills.newNames,
+      // Spec 0020 (AC-13): drafted skill names that break the skill rule, with the reason; HR fixes or removes each.
+      skillsFlagged: skills.flagged,
     },
     employerMatch,
     notes,

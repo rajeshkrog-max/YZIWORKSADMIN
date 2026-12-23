@@ -10,8 +10,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { logCreate, SYSTEM_ACTOR } from './activity.js'
 import { isUniqueViolation } from './errors.js'
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { email as emailKind } from '../../netlify/lib/fields/kinds.js'
 
 /** Every session file in `sessionsDir`, parsed. Unreadable or broken files are counted, not thrown. */
 export async function readSessions(sessionsDir) {
@@ -40,7 +39,7 @@ export function legacyPeople(sessions) {
   const byEmail = new Map()
   for (const s of sessions ?? []) {
     const email = String(s?.email ?? '').trim().toLowerCase()
-    if (!EMAIL.test(email) || email.length > 254) continue
+    if (!emailKind.safeParse(email).success) continue // spec 0020: the shared email rule (254 characters at most)
     const name = String(s?.firstName ?? '').trim().slice(0, 100)
     const known = byEmail.get(email)
     if (!known) byEmail.set(email, { email, name })

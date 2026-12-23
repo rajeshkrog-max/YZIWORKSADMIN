@@ -2,6 +2,10 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { startTestApp } from './testApp.js'
+import { addDays, indiaToday } from '../../netlify/lib/fields/dates.js'
+
+// Spec 0020 (AC-11): available from is today to a year ahead.
+const SOON = addDays(indiaToday(), 30)
 
 let app
 before(async () => {
@@ -20,9 +24,9 @@ test('availability: set in one call, remembered, and "still right" moves the dat
   assert.equal(again.status, 200)
   assert.equal(again.body.availability.stale, false)
 
-  const later = await c.put('/me/availability', { availability: 'available_from', availableFrom: '2099-01-15' })
-  assert.deepEqual([later.body.availability.availability, later.body.availability.availableFrom], ['available_from', '2099-01-15'])
-  const off = await c.put('/me/availability', { availability: 'not_available', availableFrom: '2099-01-15' })
+  const later = await c.put('/me/availability', { availability: 'available_from', availableFrom: SOON })
+  assert.deepEqual([later.body.availability.availability, later.body.availability.availableFrom], ['available_from', SOON])
+  const off = await c.put('/me/availability', { availability: 'not_available', availableFrom: SOON })
   assert.equal(off.body.availability.availableFrom, null)
 })
 

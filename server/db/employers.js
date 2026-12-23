@@ -10,6 +10,16 @@ import { EMPLOYER_INCLUDE } from './includes.js'
 import { allowed, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf, textOrNull } from './shared.js'
 import { assertTag } from './tags.js'
 import { updateVersioned } from './versioned.js'
+import { employerForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
+
+// Spec 0020: the shared rules for business name, contact person, WhatsApp and website. Here the name's field code is 'name'.
+const EMPLOYER_CODES = { name: 'name', contactName: 'contact_name', contactPhone: 'contact_phone', website: 'website' }
+/** Check the sent fields (AC-12 against `before`); the website is stored cleaned ('acme.in' → 'https://acme.in'). */
+function checkEmployerFields(input, before = null) {
+  const value = marketplaceFields(employerForm, input, { before, codes: EMPLOYER_CODES })
+  return value.website !== undefined ? { ...input, website: value.website } : input
+}
 
 const MEMBER_FIELDS = ['name', 'industryTagId', 'cityTagId', 'size', 'website', 'gstin', 'registeredAddress', 'contactName', 'contactPhone']
 const ADMIN_FIELDS = [...MEMBER_FIELDS, 'showName', 'maskedLabel', 'ownerAdminId']
@@ -44,7 +54,7 @@ export async function createEmployer(prisma, viewer, input) {
   const admin = isAdminViewer(viewer)
   const check = checkCreate('employer', 'pending', admin ? 'admin' : 'employer')
   if (!check.ok) throw unprocessable(check.error)
-  const data = cleanFields(input, admin ? ADMIN_FIELDS : MEMBER_FIELDS)
+  const data = cleanFields(checkEmployerFields(input), admin ? ADMIN_FIELDS : MEMBER_FIELDS)
   if (!data.name) throw invalid('name')
 
   return withConflict(() =>
@@ -78,7 +88,8 @@ export async function updateEmployer(prisma, viewer, { id, version, data: input 
           : null
         if (membership?.role !== 'owner') throw forbidden()
       }
-      const data = cleanFields(input, admin ? ADMIN_FIELDS : MEMBER_FIELDS)
+      const checked = checkEmployerFields(input, { name: row.name, contactName: row.contactName, contactPhone: row.contactPhone, website: row.website })
+      const data = cleanFields(checked, admin ? ADMIN_FIELDS : MEMBER_FIELDS)
       const industry = 'industryTagId' in data ? await assertTag(tx, data.industryTagId, 'industry', 'industry_tag_id') : row.industryTag
       const city = 'cityTagId' in data ? await assertTag(tx, data.cityTagId, 'city', 'city_tag_id') : row.cityTag
       // Keep the default label in step with city and industry, unless an admin wrote their own.

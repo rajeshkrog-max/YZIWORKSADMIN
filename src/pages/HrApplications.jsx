@@ -131,7 +131,7 @@ function Applications() {
         <label className="relative">
           <span className="sr-only">Search by name or email</span>
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
-          <input type="search" className={`${INPUT} w-64 py-2 pl-9`} placeholder="Name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" className={`${INPUT} w-64 py-2 pl-9`} placeholder="Name or email" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <select aria-label="Status" className={`${SELECT.replace('w-full', '')} ${SMALL} pr-9`} value={params.get('status') ?? ''} onChange={(e) => update('status', e.target.value)}>
           <option value="">Any status</option>

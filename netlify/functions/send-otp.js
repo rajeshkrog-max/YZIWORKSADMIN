@@ -1,3 +1,5 @@
+import { indianMobile } from '../lib/fields/kinds.js'
+
 export async function handler(event) {
   if (event.httpMethod !== 'POST') {
     return {
@@ -7,9 +9,11 @@ export async function handler(event) {
   }
 
   try {
-    const { phone } = JSON.parse(event.body)
+    // Spec 0020 (AC-2, AC-15): the shared indianMobile rule ('+91 98765-43210' becomes '9876543210').
+    const checked = indianMobile.safeParse(String(JSON.parse(event.body)?.phone ?? ''))
+    const phone = checked.success ? checked.data : null
 
-    if (!phone || !/^[6-9]\d{9}$/.test(phone)) {
+    if (!phone) {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: 'Invalid phone number' })

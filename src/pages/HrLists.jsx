@@ -4,6 +4,7 @@ import HrGate, { HrTabs } from '../components/marketplace/HrGate'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, Chip, EmptyState, INPUT, Notice, PageHeader, Spinner } from '../components/marketplace/ui'
 import { changeSkillEntry, listSkillEntries, mergeSkillEntry } from '../services/hrJobsService'
 import { errorMessage } from '../services/marketplaceApi'
+import { skillName } from '../../netlify/lib/fields/kinds.js'
 
 const VIEWS = [
   ['all', 'All'],
@@ -18,7 +19,8 @@ function listError(r) {
     case 'merged':
       return 'That skill was merged into another one, so it cannot be changed any more.'
     case 'invalid':
-      return r.data?.field === 'label' ? 'Use 2 to 40 letters, numbers, spaces, & . or -.' : 'That change is not allowed.'
+      // Spec 0020 (AC-5): the server says which skill rule the name breaks.
+      return r.data?.message || (r.data?.field === 'label' ? 'Please check the skill name.' : 'That change is not allowed.')
     default:
       return errorMessage(r)
   }
@@ -53,10 +55,13 @@ function Row({ item, onChanged, onError, onStartMerge, merging }) {
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault()
+              // Spec 0020 (AC-5): the shared skill rule before the server sees it.
+              const rule = skillName.safeParse(name)
+              if (!rule.success) return onError(rule.error.issues[0].message)
               change({ label: name })
             }}
           >
-            <input className={`${INPUT} max-w-xs`} value={name} onChange={(e) => setName(e.target.value)} aria-label={`New name for ${item.label}`} maxLength={40} autoFocus />
+            <input className={`${INPUT} max-w-xs`} value={name} onChange={(e) => setName(e.target.value)} aria-label={`New name for ${item.label}`} maxLength={60} autoFocus />
             <button type="submit" className={BTN_PRIMARY} disabled={busy || !name.trim()}>Save name</button>
             <button type="button" className={BTN_GHOST} onClick={() => setName(null)}>Cancel</button>
           </form>
@@ -80,8 +85,9 @@ function Row({ item, onChanged, onError, onStartMerge, merging }) {
 
 function Lists() {
   const [view, setView] = useState('all')
-  const [q, setQ] = useState('')
-  const [search, setSearch] = useState('')
+  // A link from the data check (spec 0020, AC-14) opens the list searched for that skill: ?q=<label>.
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
+  const [search, setSearch] = useState(q)
   const [items, setItems] = useState(null)
   const [itemsKey, setItemsKey] = useState('') // which view and search `items` answers
   const [next, setNext] = useState(null)
@@ -162,7 +168,7 @@ function Lists() {
         {VIEWS.map(([id, label]) => (
           <Chip key={id} on={view === id} onClick={() => setView(id)} count={id === 'all' ? totals?.all : id === 'not_approved' ? totals?.notApproved : undefined}>{label}</Chip>
         ))}
-        <input className={`${INPUT} ml-auto max-w-xs`} type="search" value={q} onChange={(e) => onSearch(e.target.value)} placeholder="Search skills" aria-label="Search skills" />
+        <input className={`${INPUT} ml-auto max-w-xs`} type="search" maxLength={40} value={q} onChange={(e) => onSearch(e.target.value)} placeholder="Search skills" aria-label="Search skills" />
       </div>
       {error && <Notice tone="error" className="mt-4">{error}</Notice>}
       {done && <Notice tone="ok" className="mt-4">{done}</Notice>}

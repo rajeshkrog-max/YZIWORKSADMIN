@@ -2,6 +2,11 @@ import { useState, useRef } from 'react'
 import { useOtpLaunchGuard } from '../hooks/useOtpLaunchGuard'
 import { loadMsg91Script, openMsg91OTP } from '../utils/msg91'
 import { phoneAlreadyApplied } from '../services/formPhoneService'
+import { applicationFieldError } from '../services/formFieldService'
+import { builderForm } from '../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../netlify/lib/fields/parseForm.js'
+import { indianMobile } from '../../netlify/lib/fields/kinds.js'
+import { phoneInput } from './forms/useFieldForm'
 import { uploadFilesToR2 } from '../utils/r2Upload'
 import youthImage from '../assets/youth.png'
 import youthImageLight from '../assets/slides-light/youth.png'
@@ -99,9 +104,19 @@ function EarlyBuildersForm({ isOpen, onClose }) {
   ]
 
   const handleChange = (e) => {
-    const { name, value } = e.target
+    const { name } = e.target
+    // Spec 0020: the phone box keeps digits only and reads a pasted +91 or leading 0 as the 10 digit number.
+    const value = name === 'phone' ? phoneInput(e.target.value) : e.target.value
     setFormData(prev => ({ ...prev, [name]: value }))
     setErrors(prev => ({ ...prev, [name]: '' }))
+  }
+
+  // Spec 0020 (AC-2): a filled field is checked by the shared rule when it is left; blanks wait for submit.
+  const handleFieldBlur = (e) => {
+    const { name } = e.target
+    if (!name || !String(formData[name] ?? '').trim()) return
+    const message = formErrors(builderForm, formData, { keys: [name] })[name]
+    if (message) setErrors(prev => ({ ...prev, [name]: message }))
   }
 
   const MAX_FILES = 5
@@ -197,13 +212,9 @@ function EarlyBuildersForm({ isOpen, onClose }) {
     }
     if (!formData.email) {
       newErrors.email = 'Required'
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Invalid email'
     }
     if (!formData.phone) {
       newErrors.phone = 'Required'
-    } else if (!/^[6-9]\d{9}$/.test(formData.phone)) {
-      newErrors.phone = 'Enter valid 10-digit Indian number'
     }
     if (!formData.about.trim()) newErrors.about = 'Required'
     if (!formData.source) newErrors.source = 'Required'
@@ -215,13 +226,18 @@ function EarlyBuildersForm({ isOpen, onClose }) {
       newErrors.consent = 'You must agree to the Privacy Notice'
     }
 
+    // Spec 0020: the shared field rules (the same ones the server uses) for every filled field.
+    for (const [key, message] of Object.entries(formErrors(builderForm, formData))) {
+      if (!newErrors[key]) newErrors[key] = message
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
 
   // Asks the server whether this number has already applied, as soon as the field is left (QA 13 Dec, item 18).
   const checkPhone = async () => {
-    if (!/^[6-9]\d{9}$/.test(formData.phone)) return false
+    if (!indianMobile.safeParse(formData.phone).success) return false
     const taken = await phoneAlreadyApplied('builder', formData.phone)
     if (taken) setErrors(prev => ({ ...prev, phone: taken }))
     return Boolean(taken)
@@ -232,6 +248,12 @@ function EarlyBuildersForm({ isOpen, onClose }) {
 
     if (!validate()) return
     if (await checkPhone()) return
+    // The server checks the same rules before the code is sent, so a field error never costs a verified code.
+    const fieldProblem = await applicationFieldError('builder', formData)
+    if (fieldProblem) {
+      setErrors(prev => ({ ...prev, [fieldProblem.field]: fieldProblem.message }))
+      return
+    }
 
     const releaseOtpLaunch = acquireLock()
 
@@ -408,7 +430,7 @@ function EarlyBuildersForm({ isOpen, onClose }) {
               Fill the form carefully. Our team will review every application.
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} onBlur={handleFieldBlur} className="space-y-5">
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -619,7 +641,8 @@ function EarlyBuildersForm({ isOpen, onClose }) {
                     onChange={handleChange}
                     onBlur={checkPhone}
                     placeholder="10-digit number"
-                    maxLength="10"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
                     className="w-full bg-pure/50 border border-fg/10 rounded-xl px-4 py-3 text-sm placeholder:text-fg/35 hover:border-fg/25 focus:outline-none focus:border-yzi-orange/70 focus:ring-4 focus:ring-yzi-orange/15 transition"
                   />
                   {errors.phone && (

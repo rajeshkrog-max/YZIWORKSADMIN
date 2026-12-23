@@ -1,7 +1,8 @@
 // Spec 0009 pure rules: JD file checks, schema, prompt, draft clean up. No network.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkJdFile, cleanDraft, cleanJdName, cleanNewTagLabel, hasContactDetails, jdPrompt, jdSchema, zipEntryNames } from './jdDraft.js'
+import { newTagLabel } from '../fields/forms.js'
+import { checkJdFile, cleanDraft, cleanJdName, hasContactDetails, jdPrompt, jdSchema, zipEntryNames } from './jdDraft.js'
 
 /** A minimal ZIP with stored (uncompressed) entries, in order. */
 function zip(entries) {
@@ -130,8 +131,7 @@ test('AC-4, AC-5, AC-7: contact details are flagged; new tag labels are checked'
   assert.equal(hasContactDetails('Billing at the counter, 9 to 6'), false)
   const { notes } = cleanDraft({ description: 'Send CV to jobs@acme.com' }, { today: '2026-12-03' })
   assert.ok(notes.some((n) => /contact details/.test(n)))
-  assert.equal(cleanNewTagLabel(' Tally ERP '), 'Tally ERP')
-  assert.equal(cleanNewTagLabel('C'), null)
-  assert.equal(cleanNewTagLabel('<script>'), null)
-  assert.equal(cleanNewTagLabel('x'.repeat(41)), null)
+  // New tag labels now follow the shared skill rule (spec 0020, AC-5).
+  assert.deepEqual(newTagLabel('skill', ' Tally ERP '), { ok: true, label: 'Tally ERP' })
+  for (const bad of ['C', '<script>', 'x'.repeat(61), '9011256256']) assert.equal(newTagLabel('skill', bad).ok, false, bad)
 })

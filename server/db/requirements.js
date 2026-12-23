@@ -7,6 +7,8 @@ import { MarketplaceError, forbidden, invalid } from './errors.js'
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { createOpportunity, listForEmployer } from './opportunities.js'
 import { inTransaction, scalarsOf } from './shared.js'
+import { jobForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 const approvedEmployerOf = (viewer) => {
   const id = viewer?.approvedEmployerIds?.[0]
@@ -20,6 +22,8 @@ export async function submitRequirement(prisma, viewer, input) {
   const employerId = approvedEmployerOf(viewer)
   if (isAdminViewer(viewer)) throw forbidden() // admins add jobs through HR, not as a business
   if (input?.showName !== undefined && typeof input.showName !== 'boolean') throw invalid('show_name')
+  // Spec 0020 (AC-1, AC-6, AC-9 to AC-11): the job rules, with the field codes this page already reads.
+  marketplaceFields(jobForm, input, { codes: { payMinPaise: 'pay_min_paise', payMaxPaise: 'pay_max_paise' } })
   const created = await createOpportunity(prisma, viewer, { ...input, employerId })
   // "Show our company name" decides the job's own Masked switch (call 10); HR can still change it.
   const masked = input?.showName !== true

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import FieldError from '../components/forms/FieldError'
+import { badClass, useFieldForm } from '../components/forms/useFieldForm'
+import { employerForm } from '../../netlify/lib/fields/forms.js'
 import { Link } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
@@ -25,26 +28,35 @@ function SignUpForm({ onDone }) {
   const [phone, setPhone] = useState({ number: '', token: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const fv = useFieldForm(employerForm) // spec 0020: business name, your name, website
+  const set = (k) => (e) => {
+    const v = e.target.value
+    setForm((f) => ({ ...f, [k]: v }))
+    fv.change(k, v)
+  }
   async function submit(e) {
     e.preventDefault()
     setError('')
+    if (!fv.checkAll(form, { keys: ['name', 'contactName', 'website'] })) return
     setBusy(true)
     const r = await signUpBusiness({ ...form, contactPhone: digitsOf(phone.number), msg91Token: phone.token })
     setBusy(false)
     if (!r.ok) {
       if (phoneProblem(r)) return setError(phoneProblem(r))
-      if (r.data?.error === 'invalid') return setError(r.data.field === 'name' ? 'Please enter your business name.' : 'Please check the details and try again.')
+      if (r.data?.error === 'invalid') {
+        if (fv.fromServer(r, { name: 'name', contact_name: 'contactName', website: 'website' })) return
+        return setError(r.data.field === 'name' ? 'Please enter your business name.' : 'Please check the details and try again.')
+      }
       return setError(errorMessage(r))
     }
     onDone(r.data.business)
   }
   return (
     <form onSubmit={submit} className={`${CARD} mt-8 max-w-xl space-y-5 p-5 sm:p-6`} noValidate>
-      <Field label="Business name" htmlFor="b-name"><input id="b-name" className={INPUT} value={form.name} onChange={set('name')} maxLength={120} required /></Field>
-      <Field label="Your name" htmlFor="b-contact" optional><input id="b-contact" className={INPUT} value={form.contactName} onChange={set('contactName')} maxLength={80} /></Field>
+      <Field label="Business name" htmlFor="b-name"><input id="b-name" className={`${INPUT} ${badClass(fv, 'name')}`} value={form.name} onChange={set('name')} onBlur={fv.blur('name', form)} {...fv.props('name')} maxLength={120} required /><FieldError fv={fv} name="name" /></Field>
+      <Field label="Your name" htmlFor="b-contact" optional><input id="b-contact" className={`${INPUT} ${badClass(fv, 'contactName')}`} value={form.contactName} onChange={set('contactName')} onBlur={fv.blur('contactName', form)} {...fv.props('contactName')} maxLength={120} /><FieldError fv={fv} name="contactName" /></Field>
       <Field label="WhatsApp number" htmlFor="b-phone" hint="Only our team sees this. We send a one time code to confirm it. If it is already the number on your account, no code is needed."><PhoneVerify id="b-phone" value={phone} onChange={setPhone} /></Field>
-      <Field label="Website" htmlFor="b-web" optional><input id="b-web" className={INPUT} value={form.website} onChange={set('website')} maxLength={200} placeholder="https://" /></Field>
+      <Field label="Website" htmlFor="b-web" optional><input id="b-web" className={`${INPUT} ${badClass(fv, 'website')}`} value={form.website} onChange={set('website')} onBlur={fv.blur('website', form)} {...fv.props('website')} maxLength={200} placeholder="acme.in" /><FieldError fv={fv} name="website" /></Field>
       <Notice tone="info">Our team checks every business before it can send requirements. This usually takes a working day.</Notice>
       {error && <Notice tone="error">{error}</Notice>}
       <button type="submit" className={BTN_PRIMARY} disabled={busy || !form.name.trim() || digitsOf(phone.number).length !== 10}>{busy ? 'Sending…' : 'Add my business'}</button>
@@ -57,6 +69,9 @@ function Details({ business, onSaved }) {
   const [phone, setPhone] = useState({ number: business.contactPhone ?? '', token: null })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  // Spec 0020: a stored value that predates the rules gets a soft note until it is edited (AC-12).
+  const [initial] = useState(() => ({ contactName: business.contactName ?? '', website: business.website ?? '' }))
+  const fv = useFieldForm(employerForm, initial)
   // Save is only live when something differs from what is stored, so a saved form cannot look unsaved.
   const dirty =
     form.contactName !== (business.contactName ?? '') ||
@@ -64,11 +79,14 @@ function Details({ business, onSaved }) {
     digitsOf(phone.number) !== digitsOf(business.contactPhone)
   const set = (k) => (e) => {
     setMsg(null)
-    setForm((f) => ({ ...f, [k]: e.target.value }))
+    const v = e.target.value
+    setForm((f) => ({ ...f, [k]: v }))
+    fv.change(k, v)
   }
   async function save(e) {
     e.preventDefault()
     if (!dirty) return
+    if (!fv.checkAll(form, { keys: ['contactName', 'website'] })) return
     setBusy(true)
     setMsg(null)
     // An unchanged number is sent back exactly as stored, so it needs no new code (spec 0013 AC-5).
@@ -76,7 +94,10 @@ function Details({ business, onSaved }) {
     const data = changed ? { ...form, contactPhone: digitsOf(phone.number), msg91Token: phone.token } : { ...form, contactPhone: business.contactPhone }
     const r = await saveMyBusiness({ version: business.version, data })
     setBusy(false)
-    if (!r.ok) return setMsg(['error', phoneProblem(r) ?? (r.status === 409 ? 'This changed in another tab. Reload and try again.' : errorMessage(r))])
+    if (!r.ok) {
+      if (fv.fromServer(r, { contact_name: 'contactName', website: 'website' })) return
+      return setMsg(['error', phoneProblem(r) ?? (r.status === 409 ? 'This changed in another tab. Reload and try again.' : errorMessage(r))])
+    }
     onSaved(r.data.business)
     setMsg(['ok', 'Saved.'])
   }
@@ -84,9 +105,9 @@ function Details({ business, onSaved }) {
   return (
     <form onSubmit={save} className={`${CARD} space-y-4 p-5 sm:p-6`}>
       <h2 className="text-base font-semibold">Contact details</h2>
-      <Field label="Contact name" htmlFor="d-name"><input id="d-name" className={INPUT} value={form.contactName} onChange={set('contactName')} maxLength={80} /></Field>
+      <Field label="Contact name" htmlFor="d-name"><input id="d-name" className={`${INPUT} ${badClass(fv, 'contactName')}`} value={form.contactName} onChange={set('contactName')} onBlur={fv.blur('contactName', form)} {...fv.props('contactName')} maxLength={120} /><FieldError fv={fv} name="contactName" /></Field>
       <Field label="WhatsApp number" htmlFor="d-phone" hint="Only our team sees this. Changing it needs a new code."><PhoneVerify id="d-phone" value={phone} onChange={(v) => { setMsg(null); setPhone(v) }} /></Field>
-      <Field label="Website" htmlFor="d-web"><input id="d-web" className={INPUT} value={form.website} onChange={set('website')} maxLength={200} /></Field>
+      <Field label="Website" htmlFor="d-web"><input id="d-web" className={`${INPUT} ${badClass(fv, 'website')}`} value={form.website} onChange={set('website')} onBlur={fv.blur('website', form)} {...fv.props('website')} maxLength={200} /><FieldError fv={fv} name="website" /></Field>
       {msg && <Notice tone={msg[0]}>{msg[1]}</Notice>}
       <button type="submit" className={BTN_GHOST} disabled={busy || !dirty}>{busy ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}</button>
     </form>

@@ -1,4 +1,5 @@
 import { CONTACT_RECIPIENT, sendInternalEmail } from '../lib/internalEmail.js'
+import { email as emailKind, indianMobile } from '../lib/fields/kinds.js'
 
 function escapeHtml(value) {
   if (value === null || value === undefined) {
@@ -53,7 +54,7 @@ export async function handler(event) {
       }
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!emailKind.safeParse(cleanEmail).success) { // spec 0020: the shared email rule
       return {
         statusCode: 400,
         body: JSON.stringify({
@@ -62,7 +63,7 @@ export async function handler(event) {
       }
     }
 
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    if (!indianMobile.safeParse(cleanPhone).success) { // spec 0020: the shared indianMobile rule
       return {
         statusCode: 400,
         body: JSON.stringify({

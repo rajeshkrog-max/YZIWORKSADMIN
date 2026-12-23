@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { BTN_TEXT, Badge, Field, INPUT } from './ui'
 import Icon from './icons'
 import { searchEmployers } from '../../services/hrJobsService'
+import FieldError from '../forms/FieldError'
+import { badClass, phoneInput, useFieldForm } from '../forms/useFieldForm'
+import { employerForm } from '../../../netlify/lib/fields/forms.js'
 
 /**
  * The employer step of intake (spec 0009 AC-6): pick an approved employer, or add a new one with optional
@@ -11,6 +14,7 @@ import { searchEmployers } from '../../services/hrJobsService'
 export default function EmployerPicker({ value, onChange, suggested }) {
   const [q, setQ] = useState(value?.mode === 'new' ? '' : suggested ?? '')
   const [results, setResults] = useState([])
+  const fv = useFieldForm(employerForm) // spec 0020: a new employer's name, contact, phone and website
   // While adding a new employer, the name being typed is searched too, so close matches stay in view.
   const term = (value?.mode === 'new' ? value.name ?? '' : q).trim()
 
@@ -39,7 +43,12 @@ export default function EmployerPicker({ value, onChange, suggested }) {
   }
 
   if (value?.mode === 'new') {
-    const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
+    const set = (k) => (e) => {
+      const v = k === 'contactPhone' ? phoneInput(e.target.value) : e.target.value // AC-2
+      onChange({ ...value, [k]: v })
+      fv.change(k, v)
+    }
+    const wire = (k) => ({ className: `${INPUT} ${badClass(fv, k)}`, onBlur: fv.blur(k, value), ...fv.props(k) })
     return (
       <div className="space-y-3 rounded-xl border border-fg/12 bg-fg/[0.03] p-4">
         <div className="flex items-center justify-between gap-3">
@@ -48,16 +57,16 @@ export default function EmployerPicker({ value, onChange, suggested }) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Company name" htmlFor="emp-name">
-            <input id="emp-name" className={INPUT} value={value.name} onChange={set('name')} maxLength={120} />
+            <input id="emp-name" {...wire('name')} value={value.name} onChange={set('name')} maxLength={120} /><FieldError fv={fv} name="name" />
           </Field>
           <Field label="Contact person" optional htmlFor="emp-contact">
-            <input id="emp-contact" className={INPUT} value={value.contactName} onChange={set('contactName')} maxLength={120} />
+            <input id="emp-contact" {...wire('contactName')} value={value.contactName} onChange={set('contactName')} maxLength={120} /><FieldError fv={fv} name="contactName" />
           </Field>
           <Field label="Contact phone" optional htmlFor="emp-phone">
-            <input id="emp-phone" className={INPUT} inputMode="tel" value={value.contactPhone} onChange={set('contactPhone')} maxLength={20} />
+            <input id="emp-phone" {...wire('contactPhone')} inputMode="tel" value={value.contactPhone} onChange={set('contactPhone')} /><FieldError fv={fv} name="contactPhone" />
           </Field>
           <Field label="Website" optional htmlFor="emp-web">
-            <input id="emp-web" className={INPUT} value={value.website} onChange={set('website')} maxLength={200} />
+            <input id="emp-web" {...wire('website')} value={value.website} onChange={set('website')} maxLength={200} /><FieldError fv={fv} name="website" />
           </Field>
         </div>
         {shown.length > 0 && (

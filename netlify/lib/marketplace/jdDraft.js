@@ -293,10 +293,3 @@ export function cleanDraft(raw, { today, typeLabels = [] } = {}) {
   return { draft, notes, cityName, skillNames, typeLabel }
 }
 
-/** A new city or skill label from a draft, made safe for a tag (AC-7). → the label or null. */
-export function cleanNewTagLabel(label) {
-  const s = cleanLine(label ?? '')
-  if (s.length < 2 || s.length > 40) return null
-  if (!/^[\p{L}\p{N} &.-]+$/u.test(s)) return null
-  return s
-}

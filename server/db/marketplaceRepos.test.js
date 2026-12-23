@@ -161,10 +161,11 @@ test('AC-3: emails and Indian phones are normalised, and anything else is refuse
   for (const bad of ['', 'no-at-sign', 'a@b', 'two words@x.com', `${'a'.repeat(250)}@x.com`]) {
     assert.throws(() => normaliseEmail(bad), (e) => e.status === 422 && e.body.field === 'email', bad)
   }
-  for (const ok of ['9876543210', '+91 98765 43210', '91-98765-43210', '(+91) 98765 43210']) {
+  // Spec 0020 (indianMobile): a leading 0 on an 11 digit number is dropped too.
+  for (const ok of ['9876543210', '+91 98765 43210', '91-98765-43210', '(+91) 98765 43210', '09876543210']) {
     assert.equal(normaliseIndianPhone(ok), '+919876543210', ok)
   }
-  for (const bad of ['5876543210', '98765432', '+1 4155550100', '09876543210', '']) {
+  for (const bad of ['5876543210', '98765432', '+1 4155550100', '009876543210', '']) {
     assert.throws(() => normaliseIndianPhone(bad), (e) => e.status === 422 && e.body.field === 'phone', bad)
   }
 })
@@ -301,7 +302,8 @@ test('an employer signing up starts pending and becomes its owner member', async
   const membership = await t.prisma.employerMember.findUnique({ where: { employerId_userId: { employerId: e.id, userId: signer.id } } })
   assert.equal(membership.role, 'owner')
   assert.deepEqual(await httpError(createEmployer(t.prisma, GUEST_VIEWER, { name: 'Nobody' })), { status: 403, body: { error: 'forbidden' } })
-  assert.deepEqual(await httpError(createEmployer(t.prisma, v, { name: '   ' })), { status: 422, body: { error: 'invalid', field: 'name' } })
+  // Spec 0020: refusals now carry a plain message too.
+  assert.deepEqual(await httpError(createEmployer(t.prisma, v, { name: '   ' })), { status: 422, body: { error: 'invalid', field: 'name', message: 'Please enter at least 2 characters' } })
 })
 
 test('only admins and owner members edit an employer or add members', async () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BTN_GHOST, BTN_PRIMARY, Badge, CARD, Field, INPUT, Notice, PersonAvatar, Skeleton } from './ui'
 import { getBusinessTeam, inviteBusinessMember, removeBusinessMember } from '../../services/businessService'
 import { errorMessage } from '../../services/marketplaceApi'
+import { email as emailKind } from '../../../netlify/lib/fields/kinds.js'
 
 /** The people on this business (spec 0014). The owner adds colleagues by email; they sign in with Google using that email. */
 export default function BusinessTeam() {
@@ -23,10 +24,13 @@ export default function BusinessTeam() {
     e.preventDefault()
     setError('')
     setNote('')
+    // Spec 0020 (AC-7): the shared email rule first; the server also checks the domain can get mail.
+    const rule = emailKind.safeParse(email)
+    if (!rule.success) return setError(rule.error.issues[0].message)
     setBusy(true)
-    const r = await inviteBusinessMember(email.trim())
+    const r = await inviteBusinessMember(rule.data)
     setBusy(false)
-    if (!r.ok) return setError(r.data?.error === 'invalid' ? 'Please enter a valid email address.' : errorMessage(r))
+    if (!r.ok) return setError(r.data?.message || (r.data?.error === 'invalid' ? 'Please enter a valid email address.' : errorMessage(r)))
     setNote(`${r.data.email} is added. They sign in at yziworks.com/signin with Google using this exact email and the business is there.`)
     setEmail('')
     reload()

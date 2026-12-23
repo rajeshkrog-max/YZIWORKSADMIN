@@ -5,6 +5,8 @@ import { changeStatus } from '../db/status.js'
 import { ENGAGEMENT_INCLUDE, adminView } from '../db/engagements.js'
 import { HOUR, MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
 import { readJson } from './http.js'
+import { applicationMoveForm, noteForm, reasonForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 const reads = limiter(120, MINUTE)
 const writes = limiter(120, HOUR)
@@ -19,6 +21,7 @@ export const FULFILMENT_ROUTES = [
       adminOnly(ctx)
       writes(ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(applicationMoveForm, body) // spec 0020 (AC-9, AC-11)
       const row = await changeStatus(ctx.prisma, ctx.viewer, {
         entity: 'application',
         id: ctx.params[0],
@@ -77,6 +80,7 @@ export const FULFILMENT_ROUTES = [
       adminOnly(ctx)
       writes(ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(reasonForm(2000), body) // spec 0020 (AC-9)
       await changeStatus(ctx.prisma, ctx.viewer, { entity: 'engagement', id: ctx.params[0], version: body.version, to: body.to, reason: body.reason, override: body.override === true })
       const row = await ctx.prisma.engagement.findUnique({ where: { id: ctx.params[0] }, include: ENGAGEMENT_INCLUDE })
       ctx.send(200, { engagement: adminView(row) })
@@ -89,6 +93,7 @@ export const FULFILMENT_ROUTES = [
       adminOnly(ctx)
       writes(ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(reasonForm(2000), body) // spec 0020 (AC-9)
       ctx.send(200, { engagement: await setPaymentStatus(ctx.prisma, ctx.viewer, { id: ctx.params[0], version: body.version, to: body.to, reason: body.reason, override: body.override === true }) })
     },
   },
@@ -109,6 +114,7 @@ export const FULFILMENT_ROUTES = [
       adminOnly(ctx)
       writes(ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(noteForm, body) // spec 0020 (AC-9)
       ctx.send(201, { note: await addNote(ctx.prisma, ctx.viewer, { entityType: body.entityType, entityId: body.entityId, body: body.body }) })
     },
   },

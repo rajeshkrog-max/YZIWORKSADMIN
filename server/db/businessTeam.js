@@ -38,7 +38,7 @@ export async function inviteBusinessMember(prisma, viewer, { email }) {
   const mine = await myMembership(prisma, viewer)
   if (mine.role !== 'owner') throw forbidden()
   const clean = typeof email === 'string' ? normaliseEmail(email) : ''
-  if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 254) throw invalid('email')
+  if (!clean) throw invalid('email') // normaliseEmail applies the shared email rule (spec 0020)
   try {
     return await inTransaction(prisma, async (tx) => {
       if ((await tx.employerMember.count({ where: { employerId: mine.employerId } })) >= MAX_TEAM) {

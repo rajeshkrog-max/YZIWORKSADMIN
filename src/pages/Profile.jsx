@@ -15,6 +15,10 @@ import { MISSING_LABELS, PAY_UNITS } from '../../netlify/lib/marketplace/profile
 import { PROFILE_CONSENT_TEXT, SHARE_CONSENT_TEXT } from '../../netlify/lib/marketplace/consentText.js'
 import ResumeBlock from '../components/marketplace/ResumeBlock'
 import CityPicker from '../components/marketplace/CityPicker'
+import FieldError from '../components/forms/FieldError'
+import { badClass, numberInput, useFieldForm } from '../components/forms/useFieldForm'
+import { profileScreen } from '../../netlify/lib/fields/forms.js'
+import { skillName } from '../../netlify/lib/fields/kinds.js'
 
 const WORK_MODES = [
   ['on_site', 'On site'],
@@ -41,6 +45,10 @@ const FIELD_LABELS = {
   new_skills: 'The new skills (2 to 40 letters, numbers, spaces, &, - or .)',
   new_tags: 'New skills (at most 5 in one save)',
 }
+
+// Server field codes → this page's keys, so a refused save shows under its field (spec 0020).
+const CODE_TO_KEY = { name: 'name', birth_date: 'birthDate', headline: 'headline', about: 'about', available_from: 'availableFrom', hours_per_week: 'hoursPerWeek', expected_pay: 'expectedPay', city: 'newCity' }
+const NUMBER_KEYS = new Set(['hoursPerWeek', 'expectedPay'])
 
 /** The form's values from the server's profile answer. */
 function formFrom(data) {
@@ -151,6 +159,8 @@ function Editor() {
   const [saved, setSaved] = useState('')
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
+  const initialForm = useMemo(() => (data ? formFrom(data) : null), [data])
+  const fv = useFieldForm(profileScreen, initialForm)
 
   const load = () =>
     getMyProfile().then((r) => {
@@ -177,9 +187,15 @@ function Editor() {
 
   const set = (k) => (e) => {
     setSaved('')
-    const v = e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e
-    setForm((f) => ({ ...f, [k]: v }))
+    let v = e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e
+    if (NUMBER_KEYS.has(k)) v = numberInput(v) // AC-2: letters never get in, a decimal stays visible
+    setForm((f) => {
+      const next = { ...f, [k]: v }
+      fv.change(k, v, next)
+      return next
+    })
   }
+  const check = (k) => fv.blur(k, form)
   const toggle = (k, id) => {
     setSaved('')
     setForm((f) => ({ ...f, [k]: f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id] }))
@@ -192,7 +208,7 @@ function Editor() {
 
   const newSkillName = skillQ.trim().replace(/\s+/g, ' ')
   const canAddSkill =
-    /^[\p{L}\p{N} &.-]{2,40}$/u.test(newSkillName) &&
+    skillName.safeParse(newSkillName).success &&
     !tags.skill.some((t) => t.label.toLowerCase() === newSkillName.toLowerCase()) &&
     !form?.newSkills.some((x) => x.toLowerCase() === newSkillName.toLowerCase()) &&
     (form?.newSkills.length ?? 0) < 5
@@ -202,6 +218,10 @@ function Editor() {
     setError('')
     setErrorField('')
     setSaved('')
+    // Spec 0020 (AC-3): the field rules first, so focus moves to the first invalid field; then the consent box.
+    // A hidden Available from date (another availability is chosen) is not sent, so it is not checked.
+    const shown = form?.availability === 'available_from' ? form : { ...form, availableFrom: '' }
+    if (!fv.checkAll(shown)) return setError('Please fix the fields marked in red.')
     if (needsConsent && !form.consentProfile) {
       setErrorField('consent')
       return setError('Please tick the box to let YZI use your profile. Without it we cannot match you with work.')
@@ -225,6 +245,7 @@ function Editor() {
     if (code === 'consent_required') return setError('Please tick the box to let YZI use your profile.')
     if (code === 'invalid') {
       setErrorField(r.data.field)
+      if (fv.fromServer(r, CODE_TO_KEY)) return setError('Please fix the fields marked in red.')
       return setError(`Please check: ${FIELD_LABELS[r.data.field] ?? r.data.field}.`)
     }
     setError(errorMessage(r))
@@ -233,7 +254,7 @@ function Editor() {
   if (!form && !error) return <Spinner label="Loading your profile" />
   if (!form) return <Notice tone="error">{error}</Notice>
 
-  const bad = (field) => (errorField === field ? 'border-red-500/60 focus:border-red-500/70 focus:ring-red-500/15' : '')
+  const bad = (field, key) => (errorField === field ? 'border-red-500/60 focus:border-red-500/70 focus:ring-red-500/15' : key ? badClass(fv, key) : '')
 
   return (
     <>
@@ -267,7 +288,8 @@ function Editor() {
           <Section title="About you">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name" htmlFor="p-name">
-                <input id="p-name" className={`${INPUT} ${bad('name')}`} value={form.name} onChange={set('name')} maxLength={120} autoComplete="name" />
+                <input id="p-name" className={`${INPUT} ${bad('name', 'name')}`} value={form.name} onChange={set('name')} onBlur={check('name')} {...fv.props('name')} maxLength={120} autoComplete="name" />
+                <FieldError fv={fv} name="name" />
               </Field>
               {data.user.birthDate ? (
                 <div>
@@ -276,17 +298,20 @@ function Editor() {
                 </div>
               ) : (
                 <Field label="Date of birth" hint="You need to be 18 or over. This cannot be changed later." htmlFor="p-dob">
-                  <input id="p-dob" type="date" className={`${INPUT} ${bad('birth_date')}`} value={form.birthDate} onChange={set('birthDate')} max={new Date().toISOString().slice(0, 10)} />
+                  <input id="p-dob" type="date" className={`${INPUT} ${bad('birth_date', 'birthDate')}`} value={form.birthDate} onChange={set('birthDate')} onBlur={check('birthDate')} {...fv.props('birthDate')} max={new Date().toISOString().slice(0, 10)} />
+                  <FieldError fv={fv} name="birthDate" />
                 </Field>
               )}
               <div className="sm:col-span-2">
                 <Field label="Headline" optional hint="One line, for example 'Retail cashier with 2 years in billing'." htmlFor="p-headline">
-                  <input id="p-headline" className={`${INPUT} ${bad('headline')}`} value={form.headline} onChange={set('headline')} maxLength={120} />
+                  <input id="p-headline" className={`${INPUT} ${bad('headline', 'headline')}`} value={form.headline} onChange={set('headline')} onBlur={check('headline')} {...fv.props('headline')} maxLength={120} />
+                  <FieldError fv={fv} name="headline" />
                 </Field>
               </div>
               <div className="sm:col-span-2">
                 <Field label="About you" optional htmlFor="p-about">
-                  <textarea id="p-about" className={`${INPUT} min-h-24 resize-y ${bad('about')}`} value={form.about} onChange={set('about')} maxLength={2000} />
+                  <textarea id="p-about" className={`${INPUT} min-h-24 resize-y ${bad('about', 'about')}`} value={form.about} onChange={set('about')} onBlur={check('about')} {...fv.props('about')} maxLength={2000} />
+                  <FieldError fv={fv} name="about" />
                 </Field>
               </div>
             </div>
@@ -325,15 +350,18 @@ function Editor() {
               </Field>
               {form.availability === 'available_from' ? (
                 <Field label="Available from" htmlFor="p-from">
-                  <input id="p-from" type="date" className={`${INPUT} ${bad('available_from')}`} value={form.availableFrom} onChange={set('availableFrom')} />
+                  <input id="p-from" type="date" className={`${INPUT} ${bad('available_from', 'availableFrom')}`} value={form.availableFrom} onChange={set('availableFrom')} onBlur={check('availableFrom')} {...fv.props('availableFrom')} />
+                  <FieldError fv={fv} name="availableFrom" />
                 </Field>
               ) : (
                 <Field label="Hours per week" optional htmlFor="p-hours">
-                  <input id="p-hours" inputMode="numeric" className={`${INPUT} ${bad('hours_per_week')}`} value={form.hoursPerWeek} onChange={set('hoursPerWeek')} />
+                  <input id="p-hours" inputMode="numeric" className={`${INPUT} ${bad('hours_per_week', 'hoursPerWeek')}`} value={form.hoursPerWeek} onChange={set('hoursPerWeek')} onBlur={check('hoursPerWeek')} {...fv.props('hoursPerWeek')} />
+                  <FieldError fv={fv} name="hoursPerWeek" />
                 </Field>
               )}
               <Field label="Expected pay (₹)" optional htmlFor="p-pay">
-                <input id="p-pay" inputMode="numeric" className={`${INPUT} ${bad('expected_pay')}`} value={form.expectedPay} onChange={set('expectedPay')} />
+                <input id="p-pay" inputMode="numeric" className={`${INPUT} ${bad('expected_pay', 'expectedPay')}`} value={form.expectedPay} onChange={set('expectedPay')} onBlur={check('expectedPay')} {...fv.props('expectedPay')} />
+                <FieldError fv={fv} name="expectedPay" />
               </Field>
               <Field label="Per" htmlFor="p-unit">
                 <select id="p-unit" className={`${SELECT} ${bad('expected_pay')}`} value={form.expectedPayUnit} onChange={set('expectedPayUnit')}>
@@ -348,7 +376,7 @@ function Editor() {
             <label className="relative mb-3 block sm:max-w-xs">
               <span className="sr-only">Find a skill</span>
               <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
-              <input type="search" className={`${INPUT} pl-10`} placeholder="Find a skill" value={skillQ} onChange={(e) => setSkillQ(e.target.value)} />
+              <input type="search" className={`${INPUT} pl-10`} placeholder="Find a skill" maxLength={40} value={skillQ} onChange={(e) => setSkillQ(e.target.value)} />
             </label>
             <div className="flex flex-wrap gap-2">
               {skills.map((t) => (

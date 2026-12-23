@@ -170,7 +170,11 @@ test('demo credential: wrong code refused; right code signs in without Google or
   assert.equal((await post(app, '/api/sera/demo-login', { code: 'YZI-REAL-CAMPUS' })).body.ok, false) // a real campus code is not a demo code
   assert.equal((await post(app, '/api/sera/demo-login', { code: 'WRONG' })).body.ok, false)
 
-  const res = await post(app, '/api/sera/demo-login', { code: DEMO_CODE.toLowerCase(), name: ' Ravi <b>X</b> ' })
+  // Spec 0020: the demo name is a person's name, so markup in it is refused with the field named.
+  const bad = (await post(app, '/api/sera/demo-login', { code: DEMO_CODE, name: ' Ravi <b>X</b> ' })).body
+  assert.equal(bad.ok, false)
+  assert.equal(bad.field, 'name')
+  const res = await post(app, '/api/sera/demo-login', { code: DEMO_CODE.toLowerCase(), name: ' Ravi  X ' })
   assert.equal(res.body.ok, true)
   const { login: l } = res.body
   assert.equal(l.route, 'student')

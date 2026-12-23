@@ -11,6 +11,10 @@ import { MarketplaceError, conflictNamed, forbidden, invalid, isUniqueViolation,
 import { OPPORTUNITY_INCLUDE, PROFILE_INCLUDE } from './includes.js'
 import { dateColumn, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf, textOrNull } from './shared.js'
 import { updateVersioned } from './versioned.js'
+import { engagementForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
+
+const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null)
 
 const PAY_UNITS = ['hour', 'day', 'week', 'month', 'year', 'project', 'task', 'shift']
 const ENGAGEMENT_STATUSES = ['assigned', 'accepted', 'in_progress', 'completed', 'cancelled']
@@ -87,6 +91,8 @@ export async function updateEngagement(prisma, viewer, { id, version, data: inpu
     const row = await tx.engagement.findUnique({ where: { id: String(id) } })
     if (!row) throw notFound()
     if (['completed', 'cancelled'].includes(row.status)) throw unprocessable('engagement_closed')
+    // Spec 0020 (AC-10 to AC-12): agreed pay and dates; stored values sent back unchanged still pass.
+    marketplaceFields(engagementForm, input, { before: { agreedPayPaise: row.agreedPayPaise, startDate: isoDay(row.startDate), endDate: isoDay(row.endDate) } })
     const next = { ...row, ...data }
     if ((next.agreedPayPaise === null) !== (next.agreedPayUnit === null)) throw invalid('agreed_pay_unit')
     if (next.startDate && next.endDate && next.endDate < next.startDate) throw invalid('end_date')

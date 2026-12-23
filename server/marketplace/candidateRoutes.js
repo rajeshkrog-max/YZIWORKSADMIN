@@ -11,6 +11,8 @@ import { RESUME_MAX_BYTES, getApplicantResume, getOwnResume, removeResume, uploa
 import { listForSignedIn, matchContextFor } from '../db/signedInJobs.js'
 import { setApplicationStatus } from '../db/hrApplications.js'
 import { STATUS_LABELS } from '../../netlify/lib/marketplace/matchRules.js'
+import { applicationMoveForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 /** A header the browser sent percent encoded (a file name may hold any letter). Bad encoding → nothing. */
 function decodedHeader(value) {
@@ -114,6 +116,7 @@ export const CANDIDATE_ROUTES = [
     async handler(ctx) {
       hit(limits.hrMoves, ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(applicationMoveForm, body) // spec 0020 (AC-9, AC-11)
       ctx.send(200, { application: await setApplicationStatus(ctx.prisma, ctx.viewer, { id: ctx.params[0], version: body.version, status: body.status, reason: body.reason, interviewAt: body.interviewAt }) })
     },
   },

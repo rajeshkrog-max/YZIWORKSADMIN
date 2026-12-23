@@ -4,7 +4,8 @@
 // the cookie, and answered 401/403 for /hr/ paths without HR rights (AC-12).
 import { createRateLimiter } from './deps.js'
 import { otpVerified, unavailable } from './otp.js'
-import { checkTypedEmail } from './emailCheck.js'
+import { checkEmailDomainCached, marketplaceEmailDomain, marketplaceFields } from '../fieldRules.js'
+import { applyForm, signInForm } from '../../netlify/lib/fields/forms.js'
 import { EMAIL_DOMAIN_MESSAGE } from '../../netlify/lib/marketplace/emailDomain.js'
 import { readJson, readRaw, refOf, sendDownload } from './http.js'
 import { verifyGoogleAccount } from '../../netlify/lib/marketplace/googleAccount.js'
@@ -158,8 +159,11 @@ const authRoutes = [
       // Spec 0013 AC-1 to AC-3: a new account needs an email whose domain can receive mail. An existing
       // account is never refused here, and a lookup fault lets the email through.
       const email = normaliseEmail(body.email)
-      if (!(await ctx.prisma.user.findUnique({ where: { email }, select: { id: true } }))) {
-        const check = await checkTypedEmail(ctx.env, email)
+      const known = await ctx.prisma.user.findUnique({ where: { email }, select: { id: true, name: true } })
+      // Spec 0020 (AC-1, AC-4, AC-12): the shared rules; a stored name typed again unchanged still passes.
+      marketplaceFields(signInForm, body, { before: known ? { email, name: known.name } : null })
+      if (!known) {
+        const check = await checkEmailDomainCached(ctx.env, email)
         if (!check.ok) throw new MarketplaceError(422, { error: 'email_domain', reason: check.reason, message: EMAIL_DOMAIN_MESSAGE[check.reason] })
       }
       const result = await signInWithTypedEmail(ctx.prisma, {
@@ -271,6 +275,7 @@ const jobRoutes = [
       hit(limits.applyUser, ctx.viewer.userId)
       const body = await readJson(ctx.req)
       try {
+        marketplaceFields(applyForm, body) // spec 0020 (AC-9)
         const app = await apply(ctx.prisma, ctx.viewer, { ref: refOf(ctx.params[0]), note: body.note })
         ctx.send(201, { applicationId: app.id })
       } catch (err) {
@@ -437,6 +442,7 @@ const hrRoutes = [
     path: '/api/marketplace/hr/team',
     async handler(ctx) {
       const body = await readJson(ctx.req)
+      await marketplaceEmailDomain(ctx.env, typeof body.email === 'string' ? body.email.trim().toLowerCase() : '') // spec 0020 (AC-7)
       const grant = await grantRole(ctx.prisma, ctx.viewer, { email: body.email, role: body.role })
       ctx.send(201, { grantId: grant.id, role: grant.role })
     },

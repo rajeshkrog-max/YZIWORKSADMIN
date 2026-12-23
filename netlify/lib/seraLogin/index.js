@@ -2,16 +2,21 @@
 // process.env or opens the network by itself. The browser is never trusted: identity
 // comes from Google, the phone from MSG91, the code from the server's own list.
 
+import { email as emailKind, indianMobile } from '../fields/kinds.js'
+
 const GOOGLE_TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo'
 const MSG91_VERIFY_URL = 'https://control.msg91.com/api/v5/widget/verifyAccessToken'
 
 export const MOCK_GOOGLE_TOKEN = 'mock-google-token' // the dev-mode token; refused unless allowMock
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const isValidEmail = (email) => typeof email === 'string' && email.length <= 254 && EMAIL.test(email)
+// The shared field rules (spec 0020): email shape and the Indian mobile, the same as every other form.
+export const isValidEmail = (value) => typeof value === 'string' && emailKind.safeParse(value).success
 // Indian mobile: 10 digits starting 6-9 (the page sends it without +91).
-export const isValidPhone = (phone) => /^[6-9]\d{9}$/.test(String(phone ?? ''))
+export const isValidPhone = (phone) => {
+  const r = indianMobile.safeParse(String(phone ?? ''))
+  return r.success && r.data === String(phone)
+}
 
 // → { ok: true, identity: { email, name, picture } } | { ok: false, error }
 // Checks, in order: the token is a real Google token for OUR client id, the email is

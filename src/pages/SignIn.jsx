@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
+import FieldError from '../components/forms/FieldError'
+import { badClass, phoneInput, useFieldForm } from '../components/forms/useFieldForm'
+import { signInScreen } from '../../netlify/lib/fields/forms.js'
 import { BTN_GHOST, BTN_TEXT, Field, INPUT, Notice } from '../components/marketplace/ui'
 import Icon, { GoogleMark, WhatsAppMark } from '../components/marketplace/icons'
 import GlassCard from '../components/sera/glass/GlassCard'
@@ -11,7 +14,6 @@ import { getDemoStatus, signInWithDemoEmail, signInWithEmail, signInWithGoogleTo
 import { errorMessage } from '../services/marketplaceApi'
 
 const MOCK = import.meta.env.DEV // the developer sign in shows only on `npm run dev`
-const PHONE = /^[6-9]\d{9}$/
 
 /** Words for every sign in refusal (spec 0006 AC-20). */
 function refusal(r) {
@@ -29,7 +31,7 @@ function refusal(r) {
     case 'conflict':
       return 'This email or number already belongs to another account. Try the other sign in option, or write to support@yziworks.com.'
     case 'invalid':
-      return r.data?.field === 'email' ? 'Please enter a valid email.' : r.data?.field === 'phone' ? 'Please enter a valid 10 digit WhatsApp number.' : errorMessage(r)
+      return r.data?.message || (r.data?.field === 'email' ? 'Please enter a valid email.' : r.data?.field === 'phone' ? 'Please enter a valid 10 digit WhatsApp number.' : errorMessage(r))
     default:
       return errorMessage(r)
   }
@@ -60,6 +62,7 @@ export default function SignIn() {
   const [isNew, setIsNew] = useState(params.get('new') === '1')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const fv = useFieldForm(signInScreen)
   const [confirm, setConfirm] = useState(null) // { accessToken, phoneHint } after a confirm_phone answer
   const [mockEmail, setMockEmail] = useState('')
   const [demoOn, setDemoOn] = useState(false)
@@ -110,9 +113,9 @@ export default function SignIn() {
 
   const whatsapp = (e) => {
     e.preventDefault()
-    const digits = phone.replace(/\D/g, '').slice(-10)
-    if (!PHONE.test(digits)) return setError('Please enter a valid 10 digit WhatsApp number.')
-    if (isNew && (!name.trim() || !email.trim())) return setError('Please add your name and email.')
+    const digits = phoneInput(phone)
+    // Spec 0020 (AC-3, AC-4, AC-7): the shared rules, shown under each field.
+    if (!fv.checkAll({ phone, name, email }, { keys: isNew ? ['phone', 'name', 'email'] : ['phone'] })) return setError('')
     return run(async () => {
       const token = await whatsAppToken(digits)
       if (!token) {
@@ -128,8 +131,8 @@ export default function SignIn() {
   // Google found an account that holds a phone nobody confirmed: prove it with WhatsApp, or remove it.
   const confirmPhone = (e) => {
     e.preventDefault()
-    const digits = phone.replace(/\D/g, '').slice(-10)
-    if (!PHONE.test(digits)) return setError('Please enter the full WhatsApp number that ends in those digits.')
+    const digits = phoneInput(phone)
+    if (!fv.checkAll({ phone }, { keys: ['phone'] })) return setError('Please enter the full WhatsApp number that ends in those digits.')
     return run(async () => {
       const token = await whatsAppToken(digits)
       if (!token) return null
@@ -154,10 +157,17 @@ export default function SignIn() {
           inputMode="numeric"
           autoComplete="tel-national"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => {
+            const v = phoneInput(e.target.value) // AC-2: a paste like +91 98765-43210 becomes 9876543210
+            setPhone(v)
+            fv.change('phone', v)
+          }}
+          onBlur={fv.blur('phone', phone)}
+          {...fv.props('phone')}
           placeholder="10 digit number"
         />
       </div>
+      <FieldError fv={fv} name="phone" />
     </Field>
   )
 
@@ -242,10 +252,12 @@ export default function SignIn() {
                     <div className="space-y-4 rounded-2xl border border-fg/10 bg-fg/[0.03] p-4">
                       <p className="text-xs text-fg/55">Tell us who you are.</p>
                       <Field label="Your full name" htmlFor="wa-name">
-                        <input id="wa-name" className={INPUT} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+                        <input id="wa-name" className={`${INPUT} ${badClass(fv, 'name')}`} autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); fv.change('name', e.target.value) }} onBlur={fv.blur('name', name)} {...fv.props('name')} maxLength={120} />
+                        <FieldError fv={fv} name="name" />
                       </Field>
                       <Field label="Email" htmlFor="wa-email">
-                        <input id="wa-email" type="email" className={INPUT} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                        <input id="wa-email" type="email" className={`${INPUT} ${badClass(fv, 'email')}`} autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); fv.change('email', e.target.value) }} onBlur={fv.blur('email', email)} {...fv.props('email')} />
+                        <FieldError fv={fv} name="email" />
                       </Field>
                     </div>
                   )}

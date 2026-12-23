@@ -1,4 +1,5 @@
 // The quick assessment (scope 28 and 32, spec 0012 calls 1 to 5 and 12, spec 0014): the questions, the answer
+import { findContact } from '../fields/contact.js'
 // rules, how a score is made, what the model is asked and what is accepted back. Pure and browser safe.
 //
 // Candidate (candidate-v1): five written answers, one AI call gives a score and three tips.
@@ -105,6 +106,9 @@ export function readAnswers(kind, answers) {
     }
     const text = typeof answers[i] === 'string' ? answers[i].replace(/\s+/g, ' ').trim() : ''
     if (text.length < ANSWER_MIN || text.length > ANSWER_MAX) return { ok: false, field: `answer_${i + 1}` }
+    // Spec 0020 (AC-9): a written answer holds no phone number, email address or link.
+    const hit = findContact(text)
+    if (hit) return { ok: false, field: `answer_${i + 1}`, message: `Please remove the ${hit}` }
     value.push(text)
   }
   return { ok: true, value }

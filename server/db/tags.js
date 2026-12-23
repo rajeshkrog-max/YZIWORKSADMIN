@@ -3,11 +3,12 @@
 // expects, which the repositories check here (rules across tables are not database checks, call 2).
 import { isAdminViewer } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
-import { conflict, conflictNamed, forbidden, invalid, isUniqueViolation, notFound } from './errors.js'
+import { MarketplaceError, conflict, conflictNamed, forbidden, invalid, isUniqueViolation, notFound } from './errors.js'
 import { inTransaction, textOrNull } from './shared.js'
 import { randomBytes } from 'node:crypto'
 import { nameKey, tagSlug } from '../../netlify/lib/marketplace/names.js'
-import { JD_LIMITS, cleanNewTagLabel } from '../../netlify/lib/marketplace/jdDraft.js'
+import { JD_LIMITS } from '../../netlify/lib/marketplace/jdDraft.js'
+import { newTagLabel } from '../../netlify/lib/fields/forms.js'
 
 export const TAG_KINDS = ['engagement_type', 'skill', 'industry', 'city', 'language']
 
@@ -91,14 +92,18 @@ export function sortSkillNames(names, skillTags) {
   const ids = new Set()
   const fresh = new Map()
   const leftOut = []
+  // Spec 0020 (AC-5, AC-13): a new name that breaks the skill rule is flagged with the reason, for HR to fix.
+  const flagged = []
   for (const name of names) {
-    const label = cleanNewTagLabel(name)
+    const rule = newTagLabel('skill', name)
+    const label = rule.ok ? rule.label : null
     const found = byKey.get(nameKey(name)) ?? (label ? bySlug.get(tagSlug(label)) : undefined)
     if (found?.active) ids.add(found.id)
-    else if (found || !label) leftOut.push(name)
+    else if (found) leftOut.push(name)
+    else if (!label) flagged.push({ name: String(name ?? ''), message: rule.message })
     else fresh.set(tagSlug(label) || nameKey(label), label)
   }
-  return { tagIds: [...ids], newNames: [...fresh.values()], leftOut }
+  return { tagIds: [...ids], newNames: [...fresh.values()], leftOut, flagged }
 }
 
 /**
@@ -121,8 +126,10 @@ export async function tagsFromNames(tx, viewer, kind, names, reason = 'intake') 
     return t
   }
   for (const name of names) {
-    const label = cleanNewTagLabel(name)
-    if (!label) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')
+    // Spec 0020 (AC-5): the shared skill or city rule; the refusal names the field and says why.
+    const rule = newTagLabel(kind, name)
+    if (!rule.ok) throw new MarketplaceError(422, { error: 'invalid', field: kind === 'city' ? 'new_cities' : 'new_skills', message: rule.message })
+    const label = rule.label
     const found = resolve(byKey.get(nameKey(label)) ?? bySlug.get(tagSlug(label)))
     if (found) {
       if (!found.active) throw invalid(kind === 'city' ? 'new_cities' : 'new_skills')

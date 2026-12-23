@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { whatsAppToken } from '../../utils/whatsAppToken'
 import { INPUT } from './ui'
-
-const PHONE = /^[6-9]\d{9}$/
+import { indianMobile } from '../../../netlify/lib/fields/kinds.js'
+import { phoneInput } from '../forms/useFieldForm'
 
 /**
  * A 10 digit Indian mobile number with a "Send code" button (spec 0013 AC-4, AC-5). `value` is
@@ -13,8 +13,8 @@ const PHONE = /^[6-9]\d{9}$/
 export default function PhoneVerify({ id, value, onChange, disabled = false }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const number = value.number.replace(/\D/g, '').slice(-10)
-  const valid = PHONE.test(number)
+  const number = phoneInput(value.number)
+  const valid = indianMobile.safeParse(number).success // spec 0020: the shared rule
 
   async function verify() {
     setError('')
@@ -39,13 +39,12 @@ export default function PhoneVerify({ id, value, onChange, disabled = false }) {
           className={INPUT}
           inputMode="numeric"
           autoComplete="tel-national"
-          maxLength={14}
           placeholder="10 digit mobile number"
           value={value.number}
           disabled={disabled}
           onChange={(e) => {
             setError('')
-            onChange({ number: e.target.value, token: null })
+            onChange({ number: phoneInput(e.target.value), token: null }) // AC-2: letters never get in
           }}
         />
         <button

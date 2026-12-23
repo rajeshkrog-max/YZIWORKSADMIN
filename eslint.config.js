@@ -19,6 +19,18 @@ export default defineConfig([
     },
   },
   {
+    // Spec 0020: field rules live once, in netlify/lib/fields/. These two old regex copies must not come back.
+    files: ['src/**/*.{js,jsx}', 'server/**/*.{js,mjs}', 'netlify/**/*.js', 'scripts/**/*.{js,mjs}'],
+    ignores: ['netlify/lib/fields/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: "Literal[regex.pattern='^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$']", message: 'Use the email kind from netlify/lib/fields/kinds.js (spec 0020).' },
+        { selector: "Literal[regex.pattern='^[6-9]\\\\d{9}$']", message: 'Use the indianMobile kind from netlify/lib/fields/kinds.js (spec 0020).' },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,

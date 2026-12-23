@@ -6,13 +6,14 @@ import Icon from '../components/marketplace/icons'
 import { formatDate } from '../components/marketplace/format'
 import { grantTeamRole, listTeam, revokeTeamRole } from '../services/hrJobsService'
 import { errorMessage } from '../services/marketplaceApi'
+import { email as emailKind } from '../../netlify/lib/fields/kinds.js'
 
 function teamError(r) {
   switch (r.data?.error) {
     case 'no_account':
       return 'That account has been closed, so it cannot be given a role.'
     case 'invalid':
-      return 'That does not look like a valid email address. Check the spelling.'
+      return r.data?.message || 'That does not look like a valid email address. Check the spelling.'
     case 'conflict':
       return 'They already have that role.'
     case 'owner_cannot_be_revoked':
@@ -38,8 +39,11 @@ function Team() {
   async function grant(e) {
     e.preventDefault()
     setError('')
+    // Spec 0020 (AC-7): the shared email rule first; the server also checks the domain can get mail.
+    const rule = emailKind.safeParse(email)
+    if (!rule.success) return setError(rule.error.issues[0].message)
     setBusy(true)
-    const r = await grantTeamRole({ email: email.trim(), role })
+    const r = await grantTeamRole({ email: rule.data, role })
     setBusy(false)
     if (!r.ok) return setError(teamError(r))
     setEmail('')

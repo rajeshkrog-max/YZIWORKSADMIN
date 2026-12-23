@@ -8,6 +8,8 @@ import { normaliseIndianPhone } from '../db/users.js'
 import { HOUR, MINUTE, UUID, adminOnly, limiter, signedIn } from './guards.js'
 import { readJson } from './http.js'
 import { otpVerified } from './otp.js'
+import { reasonForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 const reads = limiter(120, MINUTE)
 const signups = limiter(5, HOUR)
@@ -98,6 +100,7 @@ export const BUSINESS_ROUTES = [
       adminOnly(ctx)
       reads(ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(reasonForm(500), body) // spec 0020 (AC-9)
       ctx.send(200, { employer: await changeStatus(ctx.prisma, ctx.viewer, { entity: 'employer', id: ctx.params[0], version: body.version, to: body.to, reason: body.reason }) })
     },
   },

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { completeDemoLogin } from '../../../services/seraAuthService'
+import { personName } from '../../../../netlify/lib/fields/kinds.js'
+import { codeInput } from '../../forms/typingFilters'
 
 // A quiet "demo code" door under the login card, for showcasing Sera without a Google
 // account or WhatsApp number. The code is checked on the server and each demo is a real
@@ -14,6 +16,14 @@ function DemoAccess({ onDone }) {
   const submit = async (event) => {
     event.preventDefault()
     if (busy || code.trim().length < 4) return
+    // Spec 0020: the optional name follows the shared name rule, the same one the server uses.
+    if (name.trim()) {
+      const checked = personName.safeParse(name)
+      if (!checked.success) {
+        setError(checked.error.issues[0]?.message ?? 'Please check your name')
+        return
+      }
+    }
     setBusy(true)
     setError(null)
     const result = await completeDemoLogin({ code, name })
@@ -47,7 +57,10 @@ function DemoAccess({ onDone }) {
         <input
           type="text"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value)
+            setError(null)
+          }}
           maxLength={40}
           placeholder="Your name (optional)"
           autoComplete="off"
@@ -60,7 +73,7 @@ function DemoAccess({ onDone }) {
           type="text"
           value={code}
           onChange={(e) => {
-            setCode(e.target.value.toUpperCase())
+            setCode(codeInput(e.target.value))
             setError(null)
           }}
           placeholder="Demo code"
@@ -76,7 +89,7 @@ function DemoAccess({ onDone }) {
       >
         {busy ? 'Starting…' : 'Start demo'}
       </button>
-      {error && <p className="text-xs text-red-400 light:text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-xs text-red-400 light:text-red-600">{error}</p>}
     </form>
   )
 }

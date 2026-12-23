@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { indianMobile } from '../netlify/lib/fields/kinds.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -13,10 +14,13 @@ export const FORM_TYPES = ['builder', 'partner']
 export const PHONE_TAKEN_MESSAGE =
   'This phone number has already been used to apply. If that is a mistake, please write to support@yziworks.com and we will help.'
 
-/** The 10 digit Indian mobile number in `value`, or null. */
+/**
+ * The 10 digit Indian mobile number in `value` after the shared indianMobile cleaning (spec 0020, AC-15), or null.
+ * Every number that passed before ('9876543210', '+91 98765 43210') gives the same 10 digits, so stored hashes still match.
+ */
 export function tenDigits(value) {
-  const digits = String(value ?? '').replace(/\D/g, '').slice(-10)
-  return /^[6-9]\d{9}$/.test(digits) ? digits : null
+  const r = indianMobile.safeParse(String(value ?? ''))
+  return r.success ? r.data : null
 }
 
 export function createPhoneStore({ dir = process.env.SERA_DATA_DIR || path.join(__dirname, 'data'), secret = process.env.R2_SECRET_ACCESS_KEY || 'yzi-form-phones' } = {}) {

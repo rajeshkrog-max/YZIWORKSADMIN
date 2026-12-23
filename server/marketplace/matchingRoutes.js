@@ -3,6 +3,8 @@ import { suggest } from '../db/applications.js'
 import { listIntroductions, listPeople, rankPeopleForJob } from '../db/matching.js'
 import { HOUR, MINUTE, adminOnly, limiter } from './guards.js'
 import { readJson } from './http.js'
+import { shortlistForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 const reads = limiter(120, MINUTE)
 const writes = limiter(120, HOUR)
@@ -26,6 +28,7 @@ export const MATCHING_ROUTES = [
       const body = await readJson(ctx.req)
       const job = await ctx.prisma.opportunity.findUnique({ where: { ref: Number(ctx.params[0]) }, select: { id: true } })
       if (!job) return ctx.send(404, { error: 'not_found' })
+      marketplaceFields(shortlistForm, body) // spec 0020 (AC-9)
       const row = await suggest(ctx.prisma, ctx.viewer, { opportunityId: job.id, candidateProfileId: body.candidateProfileId, matchReason: body.matchReason })
       ctx.send(201, { application: { id: row.id, status: row.status } })
     },

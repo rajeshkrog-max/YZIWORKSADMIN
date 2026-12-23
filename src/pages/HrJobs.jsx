@@ -101,7 +101,7 @@ function JobsTable({ initialView = 'all' }) {
         <label className="relative block lg:w-80">
           <span className="sr-only">Search requirements</span>
           <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
-          <input type="search" className={`${INPUT} pl-10`} placeholder="Search title or company" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" className={`${INPUT} pl-10`} placeholder="Search title or company" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
       {error && <Notice tone="error" className="mt-4">{error}</Notice>}

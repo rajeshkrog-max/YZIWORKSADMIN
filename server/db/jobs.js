@@ -21,6 +21,30 @@ import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { dateColumn, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf } from './shared.js'
 import { assertTag, assertTags, newTagNames, tagsFromNames } from './tags.js'
 import { updateVersioned } from './versioned.js'
+import { employerForm, jobForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
+
+const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null)
+/** The stored job values the field rules compare against (spec 0020, AC-12). */
+const jobBefore = (row) => ({
+  title: row.title,
+  companyName: row.companyName,
+  description: row.description,
+  responsibilities: row.responsibilities,
+  qualifications: row.qualifications,
+  workHours: row.workHours,
+  perks: row.perks,
+  workMode: row.workMode,
+  payMinPaise: row.payMinPaise,
+  payMaxPaise: row.payMaxPaise,
+  payUnit: row.payUnit,
+  openings: row.openings,
+  experienceMinYears: row.experienceMinYears,
+  durationValue: row.durationValue,
+  durationUnit: row.durationUnit,
+  startDate: isoDay(row.startDate),
+  applyBy: isoDay(row.applyBy),
+})
 
 const LINE_LIMITS = { title: 120, workHours: 500, perks: 500 }
 const BLOCK_LIMITS = { description: 10000, responsibilities: 5000, qualifications: 5000 }
@@ -174,6 +198,12 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
   if (input?.status !== undefined && input.status !== 'draft') throw invalid('status')
   const isDraft = input?.status === 'draft'
   if (isDraft && input?.visible === true) throw invalid('visible')
+  // Spec 0020 (AC-1, AC-6, AC-9 to AC-11): the shared field rules; a new job has no stored row.
+  marketplaceFields(jobForm, input, { today })
+  if (input?.employer && typeof input.employer === 'object') {
+    const checked = marketplaceFields(employerForm, input.employer)
+    if (checked.website) input = { ...input, employer: { ...input.employer, website: checked.website } }
+  }
   const { newCities, newSkills } = newTagNames(input)
   const data = cleanJobFields(input)
   if (!data.title) throw invalid('title')
@@ -262,6 +292,8 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
       inTransaction(prisma, async (tx) => {
         const row = await loadByRef(tx, ref)
         if (row.version !== v) throw new MarketplaceError(409, { error: 'stale_version' })
+        // Spec 0020 (AC-12): stored values sent back unchanged still pass.
+        marketplaceFields(jobForm, input, { before: jobBefore(row), today })
         const change = { ...data }
 
         let employerName = row.companyName

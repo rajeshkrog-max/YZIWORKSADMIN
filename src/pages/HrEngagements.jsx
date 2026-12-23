@@ -5,6 +5,9 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, Chip, EmptyState, Field, INPUT, No
 import { formatDate, formatPay } from '../components/marketplace/format'
 import { addNote, listEngagements, listNotes, moveEngagement, movePayment, updateEngagement } from '../services/fulfilmentService'
 import { errorMessage } from '../services/marketplaceApi'
+import { engagementScreen, noteForm, reasonForm } from '../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../netlify/lib/fields/parseForm.js'
+import { numberInput } from '../components/forms/useFieldForm'
 
 const STATUS_LABEL = { assigned: 'Assigned', accepted: 'Accepted', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' }
 const STATUS_TONE = { assigned: 'info', accepted: 'brand', in_progress: 'brand', completed: 'ok', cancelled: 'muted' }
@@ -25,6 +28,9 @@ function Notes({ engagement }) {
   }, [engagement.id])
   async function add(e) {
     e.preventDefault()
+    // Spec 0020 (AC-9): a note holds no phone number, email or link.
+    const problem = formErrors(noteForm, { body: text }).body
+    if (problem) return setError(problem)
     setBusy(true)
     setError('')
     const r = await addNote('engagement', engagement.id, text)
@@ -61,6 +67,7 @@ function Card({ e, onChange }) {
   const [error, setError] = useState('')
   const [edit, setEdit] = useState(false)
   const [form, setForm] = useState({ pay: e.agreedPayPaise != null ? String(e.agreedPayPaise / 100) : '', unit: e.agreedPayUnit ?? 'month', start: e.startDate ?? '', end: e.endDate ?? '' })
+  const [initialForm] = useState(form)
   const [notes, setNotes] = useState(false)
 
   async function run(call) {
@@ -75,11 +82,19 @@ function Card({ e, onChange }) {
     onChange(r.data.engagement)
   }
   const go = (kind, to) => (NEEDS_REASON.has(to) ? setAsking({ kind, to }) : run((kind === 'status' ? moveEngagement : movePayment)(e.id, { version: e.version, to })))
-  const confirm = () => run((asking.kind === 'status' ? moveEngagement : movePayment)(e.id, { version: e.version, to: asking.to, reason: reason.trim() }))
+  const confirm = () => {
+    const problem = formErrors(reasonForm(2000), { reason }).reason // spec 0020 (AC-9)
+    if (problem) return setError(problem)
+    return confirmMove()
+  }
+  const confirmMove = () => run((asking.kind === 'status' ? moveEngagement : movePayment)(e.id, { version: e.version, to: asking.to, reason: reason.trim() }))
   const save = (ev) => {
     ev.preventDefault()
-    const paise = form.pay === '' ? null : Math.round(Number(form.pay) * 100)
-    if (paise !== null && !Number.isFinite(paise)) return setError('Pay must be a number.')
+    // Spec 0020 (AC-10, AC-11): whole rupees, real dates in range, end not before start; old stored values pass (AC-12).
+    const problems = formErrors(engagementScreen, form, { before: initialForm })
+    const problem = problems.pay ?? problems.start ?? problems.end
+    if (problem) return setError(problem)
+    const paise = form.pay === '' ? null : Number(String(form.pay).replace(/,/g, '')) * 100
     run(updateEngagement(e.id, { version: e.version, data: { agreedPayPaise: paise, agreedPayUnit: paise === null ? null : form.unit, startDate: form.start || null, endDate: form.end || null } }))
   }
 
@@ -126,7 +141,7 @@ function Card({ e, onChange }) {
       </div>
       {edit && (
         <form onSubmit={save} className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Field label="Agreed pay (₹)" htmlFor={`p-${e.id}`}><input id={`p-${e.id}`} className={INPUT} inputMode="numeric" value={form.pay} onChange={(ev) => setForm((f) => ({ ...f, pay: ev.target.value }))} /></Field>
+          <Field label="Agreed pay (₹)" htmlFor={`p-${e.id}`}><input id={`p-${e.id}`} className={INPUT} inputMode="numeric" value={form.pay} onChange={(ev) => setForm((f) => ({ ...f, pay: numberInput(ev.target.value) }))} /></Field>
           <Field label="Per" htmlFor={`u-${e.id}`}><select id={`u-${e.id}`} className={SELECT} value={form.unit} onChange={(ev) => setForm((f) => ({ ...f, unit: ev.target.value }))}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select></Field>
           <Field label="Start" htmlFor={`s-${e.id}`}><input id={`s-${e.id}`} type="date" className={INPUT} value={form.start} onChange={(ev) => setForm((f) => ({ ...f, start: ev.target.value }))} /></Field>
           <Field label="End" htmlFor={`e-${e.id}`}><input id={`e-${e.id}`} type="date" className={INPUT} value={form.end} onChange={(ev) => setForm((f) => ({ ...f, end: ev.target.value }))} /></Field>

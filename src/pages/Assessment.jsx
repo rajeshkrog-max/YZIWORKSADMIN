@@ -8,6 +8,7 @@ import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { getAssessment, sendAssessment } from '../services/assessmentService'
 import { errorMessage } from '../services/marketplaceApi'
 import { ANSWER_MAX, ANSWER_MIN } from '../../netlify/lib/marketplace/assessment.js'
+import { findContact } from '../../netlify/lib/fields/contact.js'
 
 function Result({ attempt, heading }) {
   return (
@@ -62,6 +63,12 @@ export default function Assessment({ kind = 'candidate' }) {
     setBadField(short)
     if (short >= 0) {
       return setError(data.items[short].type === 'choice' ? `Pick an answer for question ${short + 1}.` : `Answer ${short + 1} needs at least ${ANSWER_MIN} characters.`)
+    }
+    // Spec 0020 (AC-9): written answers hold no phone number, email address or link.
+    const withContact = data.items.findIndex((item, i) => item.type !== 'choice' && findContact(answers[i]))
+    if (withContact >= 0) {
+      setBadField(withContact)
+      return setError(`Answer ${withContact + 1}: please remove the ${findContact(answers[withContact])}.`)
     }
     setBusy(true)
     const r = await sendAssessment(kind, answers)

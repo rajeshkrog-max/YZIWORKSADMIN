@@ -151,6 +151,6 @@ test('an owner member edits the business details', async () => {
   const edited = await sam.put('/me/business', { version: made.body.business.version, data: { contactName: 'Sam K', website: 'https://sam.example' } })
   assert.equal(edited.status, 200)
   assert.equal(edited.body.business.contactName, 'Sam K')
-  const stale = await sam.put('/me/business', { version: made.body.business.version, data: { contactName: 'x' } })
+  const stale = await sam.put('/me/business', { version: made.body.business.version, data: { contactName: 'Sam Kay' } })
   assert.equal(stale.status, 409)
 })

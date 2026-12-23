@@ -24,21 +24,20 @@ import {
   unprocessable,
 } from './errors.js'
 import { dateColumn, inTransaction, textOrNull } from './shared.js'
+import { email as emailKind, indianMobile } from '../../netlify/lib/fields/kinds.js'
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export function normaliseEmail(email) {
-  const e = String(email ?? '').trim().toLowerCase()
-  if (!EMAIL.test(e) || e.length > 254) throw invalid('email')
-  return e
+/** Trimmed, lower cased and shape checked by the shared email rule (spec 0020, AC-7). */
+export function normaliseEmail(value) {
+  const r = emailKind.safeParse(value ?? '')
+  if (!r.success) throw invalid('email')
+  return r.data
 }
 
-/** "+91" plus 10 digits from "+91 98…", "91…" or a bare 10 digit number; anything else is invalid. */
+/** "+91" plus 10 digits by the shared indianMobile rule ("+91 98…", "91…", "098…" or 10 digits); anything else is invalid. */
 export function normaliseIndianPhone(phone) {
-  const digits = String(phone ?? '').replace(/[\s()-]/g, '')
-  const m = /^(?:\+?91)?([6-9][0-9]{9})$/.exec(digits)
-  if (!m) throw invalid('phone')
-  return `+91${m[1]}`
+  const r = indianMobile.safeParse(phone ?? '')
+  if (!r.success) throw invalid('phone')
+  return `+91${r.data}`
 }
 
 const userActor = (user) => ({ id: user.id, kind: 'user' })

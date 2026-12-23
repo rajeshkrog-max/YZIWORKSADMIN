@@ -9,6 +9,8 @@ import { applyToJob, getJob } from '../services/jobsService'
 import { getMe } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
 import { useJobSeo } from '../components/marketplace/useJobSeo'
+import { applyForm } from '../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../netlify/lib/fields/parseForm.js'
 
 const MASK = '********'
 
@@ -47,6 +49,9 @@ function ApplyForm({ job, me, onApplied, onCancel, onProfileNeeded }) {
   async function submit(e) {
     e.preventDefault()
     setError('')
+    // Spec 0020 (AC-9): the note holds no phone number, email or link (the profile carries contact details).
+    const problem = formErrors(applyForm, { note }).note
+    if (problem) return setError(problem)
     setBusy(true)
     const r = await applyToJob(job.ref, { note: note.trim() || undefined })
     setBusy(false)

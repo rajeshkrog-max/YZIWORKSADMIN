@@ -281,7 +281,7 @@ test('WhatsApp login with a typed email: works, checks the input, never grants a
   assert.match((await post('/api/sera/login', { route: 'visitor', manual: { name: '  ', email: 'a@example.com' }, phone: '9123456780' }, { 'X-Forwarded-For': '10.9.9.1' })).body.error, /your name/)
   assert.match((await typedLogin('boss@example.com')).body.error, /Google/, 'an admin email needs Google')
   assert.match((await typedLogin('demo-x@demo.yziworks.com')).body.error, /Google/)
-  assert.match((await typedLogin('bad-phone@example.com', '12345')).body.error, /WhatsApp number/)
+  assert.match((await typedLogin('bad-phone@example.com', '12345')).body.error, /10 digit mobile number|WhatsApp number/)
 })
 
 test('a typed email reopens its interview only from the same WhatsApp number', async () => {

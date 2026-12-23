@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { useOtpLaunchGuard } from '../../../hooks/useOtpLaunchGuard'
 import { loadMsg91Script, openMsg91OTP } from '../../../utils/msg91'
 import { isMockMode } from '../../../services/seraAuthService'
-
-const PHONE_PATTERN = /^[6-9]\d{9}$/
+import { indianMobile } from '../../../../netlify/lib/fields/kinds.js'
+import { phoneInput } from '../../forms/typingFilters'
 
 const WhatsAppIcon = ({ size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -77,8 +77,9 @@ function WhatsAppStep({ phone, locked, onVerified, onChange }) {
 
   const verify = async () => {
     setError(null)
-    if (!PHONE_PATTERN.test(value)) {
-      setError('Enter a valid 10-digit Indian mobile number.')
+    const checked = indianMobile.safeParse(value)
+    if (!checked.success) {
+      setError(checked.error.issues[0]?.message ?? 'Please enter a valid 10 digit mobile number')
       return
     }
     if (import.meta.env.DEV && isMockMode()) {
@@ -139,11 +140,13 @@ function WhatsAppStep({ phone, locked, onVerified, onChange }) {
           inputMode="numeric"
           aria-label="WhatsApp number"
           placeholder="WhatsApp number"
-          maxLength={10}
+          autoComplete="tel-national"
+          aria-invalid={error ? true : undefined}
+          aria-describedby="sera-phone-note"
           value={value}
           disabled={locked}
           onChange={(e) => {
-            setValue(e.target.value.replace(/\D/g, ''))
+            setValue(phoneInput(e.target.value))
             setError(null)
           }}
           onKeyDown={(e) => e.key === 'Enter' && !locked && verify()}
@@ -160,9 +163,9 @@ function WhatsAppStep({ phone, locked, onVerified, onChange }) {
         </button>
       </div>
       {error ? (
-        <p className="mt-1.5 text-xs text-left text-red-400 light:text-red-600">{error}</p>
+        <p id="sera-phone-note" role="alert" className="mt-1.5 text-xs text-left text-red-400 light:text-red-600">{error}</p>
       ) : (
-        <p className="mt-1.5 text-xs text-left text-fg/50">We'll send a one-time code to this number on WhatsApp.</p>
+        <p id="sera-phone-note" className="mt-1.5 text-xs text-left text-fg/50">We'll send a one-time code to this number on WhatsApp.</p>
       )}
       {import.meta.env.DEV && mockOpen && (
         <MockOtpPopup phone={value} onSuccess={succeed} onFailure={fail} onCancel={() => setMockOpen(false)} />

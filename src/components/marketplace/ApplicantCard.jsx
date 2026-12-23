@@ -9,6 +9,8 @@ import { adminMoveApplication, applicantResumeUrl, setApplicationStatus } from '
 import { createEngagement } from '../../services/fulfilmentService'
 import { useMe } from './useMe'
 import { errorMessage } from '../../services/marketplaceApi'
+import { applicationMoveForm } from '../../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../../netlify/lib/fields/parseForm.js'
 
 const AVAILABILITY = { available_now: 'Available now', available_from: 'Available from', not_available: 'Not available' }
 const STATUS_TONE = { applied: 'neutral', shortlisted: 'info', interviewing: 'brand', selected: 'ok', rejected: 'muted', withdrawn: 'muted' }
@@ -47,13 +49,17 @@ export default function ApplicantCard({ applicant, onChange }) {
       if (!window.confirm(`Mark ${a.name || 'this person'} as ${HR_STATUS_LABELS[status]}? This cannot be undone.`)) return
       if (status === 'rejected') reason = window.prompt('A short reason, for the recruitment team only (optional):') ?? undefined
     }
+    // Spec 0020 (AC-9, AC-11): the reason holds no contact details; the interview is from now to a year ahead.
+    const problems = formErrors(applicationMoveForm, { reason, interviewAt })
+    const problem = problems.reason ?? problems.interviewAt
+    if (problem) return setError(problem)
     setError('')
     setBusy(true)
     const r = await (admin ? adminMoveApplication(a.applicationId, { version: a.version, to: status, reason, interviewAt }) : setApplicationStatus(a.applicationId, { version: a.version, status, reason, interviewAt }))
     setBusy(false)
     if (r.status === 409) return setError('Someone changed this applicant just now. Reload to see the latest.')
     if (r.data?.field === 'interview_at' || (admin && r.data?.error === 'invalid')) return setError('Please pick the interview date and time.')
-    if (!r.ok) return setError(errorMessage(r))
+    if (!r.ok) return setError(r.data?.message || errorMessage(r))
     setAskTime(false)
     setWhen('')
     const app = r.data.application

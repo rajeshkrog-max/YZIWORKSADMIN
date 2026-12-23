@@ -32,6 +32,7 @@ const BusinessTalent = lazy(() => import('./pages/BusinessTalent'))
 const HrEngagements = lazy(() => import('./pages/HrEngagements'))
 const HrMatching = lazy(() => import('./pages/HrMatching'))
 const HrUsage = lazy(() => import('./pages/HrUsage'))
+const HrDataCheck = lazy(() => import('./pages/HrDataCheck'))
 const HrWebApplications = lazy(() => import('./pages/HrWebApplications'))
 const HrAlerts = lazy(() => import('./pages/HrAlerts'))
 
@@ -97,6 +98,7 @@ function App() {
           <Route path="/recruitment/engagements" element={<HrEngagements />} />
           <Route path="/recruitment/matching" element={<HrMatching />} />
           <Route path="/recruitment/usage" element={<HrUsage />} />
+          <Route path="/recruitment/data-check" element={<HrDataCheck />} />
           <Route path="/recruitment/web-applications" element={<HrWebApplications />} />
           <Route path="/recruitment/alerts" element={<HrAlerts />} />
           <Route path="*" element={<NotFound />} />

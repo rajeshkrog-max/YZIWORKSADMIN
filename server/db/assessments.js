@@ -116,7 +116,7 @@ const AI_FAILED = () => new MarketplaceError(502, { error: 'ai_failed', message:
 /** Answer all the questions in one go. → the scored attempt, with how many tries are left. */
 export async function takeAssessment(prisma, viewer, { kind, answers }, { llmCall, log = console.error } = {}) {
   const parsed = readAnswers(kind, answers)
-  if (!parsed.ok) throw invalid(parsed.field)
+  if (!parsed.ok) throw parsed.message ? new MarketplaceError(422, { error: 'invalid', field: parsed.field, message: parsed.message }) : invalid(parsed.field)
   const row = await start(prisma, viewer, kind, parsed.value)
 
   let result = null

@@ -11,7 +11,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## Epics
 
-- [Hardening](hardening.md): make what is already built work every time. 9 enrolled, 1 done, 11 planned or in progress (adds 12, BigRock migration verification).
+- [Hardening](hardening.md): make what is already built work every time. 9 enrolled, 1 done, 12 planned or in progress (adds 12, BigRock migration verification, and 41, field validation on every form).
 - [Work marketplace](marketplace.md): the 23 Nov Phase 1 and Phase 2 plan plus Jira epic YW-4. 13 planned, 15 in progress (13, data store, spec 0005; 14, data model, spec 0006; 39, Jira YW-4, spec 0007, which also covers 15, 17 and 19; 16, 18 and 21 to 24, candidate side, spec 0008; 25 and 26, intake and job management, spec 0009; 40, locations by PIN code and HR lists, spec 0011).
 
 **Jira first (owner, 29 Nov).** Cards on the YW Jira board go before the scope order below, and where a card and the scope disagree, the card wins.
@@ -33,6 +33,7 @@ Rows are in recommended build order: launch readiness and marketplace first, the
 | I | Deploy and sync checks | Hardening · Existing | in-progress |
 | 1 | Reliable backend runtime | Hardening · Foundation | done |
 | 12 | BigRock migration verification | Hardening · Launch readiness | in-progress |
+| 41 | Field validation on every form | Hardening · Data quality | in-progress |
 | 13 | Marketplace data store | Marketplace · Foundation | in-progress |
 | 5 | Backups of server data | Hardening · Foundation | planned |
 | 14 | Marketplace data model | Marketplace · Foundation | in-progress |

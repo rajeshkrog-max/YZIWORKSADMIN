@@ -7,6 +7,8 @@ import { generateDraftFromInput } from '../../netlify/lib/openai.js'
 import { MarketplaceError } from '../db/errors.js'
 import { draftFromJd, getJdFile, searchEmployers } from '../db/intake.js'
 import { attentionCounts, changeJobStatus, getApplicationForHr, jobHistory, listApplicationsForHr } from '../db/hrManage.js'
+import { reasonForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 
 const limits = {
   intakeIp: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 60 }), // spec 0010: an office shares one IP
@@ -69,6 +71,7 @@ export const HR_ROUTES = [
     async handler(ctx) {
       hit(limits.status, ctx.viewer.userId)
       const body = await readJson(ctx.req)
+      marketplaceFields(reasonForm(500), body) // spec 0020 (AC-9)
       ctx.send(200, { job: await changeJobStatus(ctx.prisma, ctx.viewer, { ref: Number(ctx.params[0]), version: body.version, to: body.to, reason: body.reason }) })
     },
   },

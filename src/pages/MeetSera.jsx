@@ -6,7 +6,6 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import SeraNetworkBackground from '../components/sera/SeraNetworkBackground'
 import SeraLanding from '../components/sera/SeraLanding'
-import SeraLogin from '../components/sera/login/SeraLogin'
 import SeraMemberGate from '../components/sera/login/SeraMemberGate'
 import SeraUpload from '../components/sera/SeraUpload'
 import SeraPreparing from '../components/sera/SeraPreparing'
@@ -46,6 +45,9 @@ import seraPhoneLight4 from '../assets/phone/sera-light-4.webp'
 // New User-only pay screen (route 'visitor'), loaded on demand so students never download the
 // payment code (Razorpay loader, pricing, payment service).
 const SeraPay = lazy(() => import('../components/sera/pay/SeraPay'))
+// The older sign in card (rejoin links, and the fallback when the database is down) loads on demand, so its
+// field rules (Zod, spec 0020) are not part of every page's first download.
+const SeraLogin = lazy(() => import('../components/sera/login/SeraLogin'))
 
 const SERA_DARK_SLIDES = [seraSlide1Dark, seraSlide2Dark, seraSlide3Dark, seraSlide4Dark]
 const SERA_LIGHT_SLIDES = [seraSlide1Light, seraSlide2Light, seraSlide3Light, seraSlide4Light]
@@ -298,15 +300,17 @@ function MeetSera() {
           />
         )}
         {view.screen === 'signin' && !practice?.gone && !practice?.loading && (rejoinToken || devRejoinCode || olderSignIn) && (
-          <SeraLogin
-            practice={practice}
-            key={rejoinToken ?? devRejoinCode ?? 'login'}
-            onDone={view.completeLogin}
-            onRejoin={view.resumeSession}
-            rejoinToken={rejoinToken}
-            initialCode={devRejoinCode}
-            initialTab={loginTab}
-          />
+          <Suspense fallback={null}>
+            <SeraLogin
+              practice={practice}
+              key={rejoinToken ?? devRejoinCode ?? 'login'}
+              onDone={view.completeLogin}
+              onRejoin={view.resumeSession}
+              rejoinToken={rejoinToken}
+              initialCode={devRejoinCode}
+              initialTab={loginTab}
+            />
+          </Suspense>
         )}
 
         {view.screen === 'upload' && (

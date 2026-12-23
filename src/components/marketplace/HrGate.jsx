@@ -45,7 +45,7 @@ export function HrTabs() {
     ['/recruitment/web-applications', 'Work page CVs', 'file'],
     ['/recruitment/import', 'Import', 'upload'],
     ['/recruitment/lists', 'Lists', 'layers'],
-    ...(me?.roles?.admin || me?.roles?.owner ? [['/recruitment/employers', 'Businesses', 'building'], ['/recruitment/matching', 'Matching', 'sparkles'], ['/recruitment/engagements', 'Placements', 'users'], ['/recruitment/payments', 'Payments', 'rupee'], ['/recruitment/usage', 'Usage', 'layers'], ['/recruitment/alerts', 'Alerts', 'bell']] : []),
+    ...(me?.roles?.admin || me?.roles?.owner ? [['/recruitment/employers', 'Businesses', 'building'], ['/recruitment/matching', 'Matching', 'sparkles'], ['/recruitment/engagements', 'Placements', 'users'], ['/recruitment/payments', 'Payments', 'rupee'], ['/recruitment/usage', 'Usage', 'layers'], ['/recruitment/data-check', 'Data check', 'check'], ['/recruitment/alerts', 'Alerts', 'bell']] : []),
     ...(me?.roles?.owner ? [['/recruitment/team', 'Team', 'shield']] : []),
   ]
   const current = (to) => pathname.startsWith(to) || (to === '/recruitment/import' && pathname.startsWith('/recruitment/imports'))

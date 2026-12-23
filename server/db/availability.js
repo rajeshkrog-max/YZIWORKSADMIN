@@ -2,6 +2,8 @@
 // The full profile form can change it too; this is the small, always allowed path.
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { isStale, readAvailabilityInput } from '../../netlify/lib/marketplace/availability.js'
+import { availabilityForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 import { actorOf, logChanges } from './activity.js'
 import { forbidden, invalid, unprocessable } from './errors.js'
 import { dateColumn, inTransaction, scalarsOf } from './shared.js'
@@ -35,6 +37,12 @@ export async function setAvailability(prisma, viewer, body, { today = indiaToday
     if (user.erasureRequestedAt) throw unprocessable('erasure_pending')
     const before = user.candidateProfile
     if (!before) throw unprocessable('profile_required')
+    // Spec 0020 (AC-11, AC-12): today to a year ahead, unless the stored date is sent back unchanged.
+    // availableFrom counts only with 'available_from', as the reader above treats it.
+    marketplaceFields(availabilityForm, { ...body, availableFrom: body?.availability === 'available_from' ? body.availableFrom : null }, {
+      today,
+      before: { availability: before.availability, availableFrom: before.availableFrom ? before.availableFrom.toISOString().slice(0, 10) : null },
+    })
     const after = await updateVersioned(tx, 'candidateProfile', {
       id: before.id,
       version: before.version,

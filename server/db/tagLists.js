@@ -3,10 +3,10 @@
 // its name, switch it off and on, approve it, and merge a duplicate into the skill it should have been.
 // It shows counts, never which candidates use a skill. Every change is logged (entity tag).
 import { canManageJobs } from '../../netlify/lib/marketplace/projections.js'
-import { cleanNewTagLabel } from '../../netlify/lib/marketplace/jdDraft.js'
+import { newTagLabel } from '../../netlify/lib/fields/forms.js'
 import { nameKey, tagSlug } from '../../netlify/lib/marketplace/names.js'
 import { actorOf, logChanges } from './activity.js'
-import { conflictNamed, forbidden, invalid, notFound } from './errors.js'
+import { MarketplaceError, conflictNamed, forbidden, invalid, notFound } from './errors.js'
 import { inTransaction, scalarsOf } from './shared.js'
 
 export const LIST_VIEWS = ['all', 'not_approved', 'off']
@@ -95,8 +95,10 @@ async function nameTaken(tx, label, exceptId) {
 /** Change what a skill is called. Its address (slug) stays; the old name is kept as an alias. */
 export async function renameSkill(prisma, viewer, { id, label }) {
   requireHr(viewer)
-  const clean = cleanNewTagLabel(label)
-  if (!clean) throw invalid('label')
+  // Spec 0020 (AC-5): HR Lists refuses to rename to a name that breaks the skill rule.
+  const rule = newTagLabel('skill', label)
+  if (!rule.ok) throw new MarketplaceError(422, { error: 'invalid', field: 'label', message: rule.message })
+  const clean = rule.label
   await inTransaction(prisma, async (tx) => {
     const before = await loadSkill(tx, id)
     if (before.mergedIntoId) throw conflictNamed('merged')
@@ -132,6 +134,9 @@ export async function approveSkill(prisma, viewer, { id }) {
     const before = await loadSkill(tx, id)
     if (before.mergedIntoId) throw conflictNamed('merged')
     if (before.approvedAt) return
+    // Spec 0020 (AC-5): a name that breaks the skill rule is not offered to everyone; rename it first.
+    const rule = newTagLabel('skill', before.label)
+    if (!rule.ok) throw new MarketplaceError(422, { error: 'invalid', field: 'label', message: `${rule.message}. Rename it before approving.` })
     const after = await tx.tag.update({ where: { id: before.id }, data: { approvedAt: new Date() } })
     await logChanges(tx, { actor: actorOf(viewer), entityType: 'tag', entityId: before.id, before: scalarsOf(before), after: scalarsOf(after) })
   })
@@ -154,6 +159,9 @@ export async function mergeSkills(prisma, viewer, { fromId, intoId }) {
     const into = await loadSkill(tx, intoId)
     if (from.mergedIntoId) throw conflictNamed('merged')
     if (into.mergedIntoId || !into.active) throw invalid('into_id')
+    // Spec 0020 (AC-5): never merge into a skill whose own name breaks the rule.
+    const intoRule = newTagLabel('skill', into.label)
+    if (!intoRule.ok) throw new MarketplaceError(422, { error: 'invalid', field: 'into_id', message: `${intoRule.message}. Rename it before merging into it.` })
 
     // Profiles
     const profileRows = await tx.profileTag.findMany({ where: { tagId: from.id }, select: { id: true, profileId: true } })

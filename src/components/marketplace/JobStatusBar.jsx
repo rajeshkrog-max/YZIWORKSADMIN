@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { BTN_GHOST, BTN_PRIMARY, Badge, Field, INPUT, Notice, Section } from './ui'
 import { changeJobStatus } from '../../services/hrJobsService'
 import { errorMessage } from '../../services/marketplaceApi'
+import { reasonForm } from '../../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../../netlify/lib/fields/parseForm.js'
 
 const STATUS_LABEL = { submitted: 'From a business', rejected: 'Rejected', draft: 'Draft', open: 'Open', paused: 'Paused', filled: 'Filled', closed: 'Closed' }
 const STATUS_TONE = { submitted: 'warn', rejected: 'muted', draft: 'info', open: 'ok', paused: 'warn', filled: 'brand', closed: 'muted' }
@@ -25,6 +27,9 @@ export default function JobStatusBar({ job, onChange }) {
   const moves = MOVES[job.status] ?? []
 
   async function run(move, why) {
+    // Spec 0020 (AC-9): a reason holds no phone number, email or link.
+    const problem = formErrors(reasonForm(500), { reason: why }).reason
+    if (problem) return setError(problem)
     setError('')
     setBusy(true)
     const r = await changeJobStatus(job.ref, { version: job.version, to: move[0], reason: why || undefined })
@@ -34,7 +39,7 @@ export default function JobStatusBar({ job, onChange }) {
       const code = r.data?.error
       if (code === 'employer_not_approved') return setError('This employer is pending or suspended, so the job cannot go live.')
       if (code === 'reason_required') return setError('Please give a short reason.')
-      return setError(errorMessage(r))
+      return setError(r.data?.message || errorMessage(r))
     }
     setPending(null)
     setReason('')

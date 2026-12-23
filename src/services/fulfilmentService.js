@@ -32,3 +32,6 @@ export function listPeople({ availability = '', stale = false } = {}) {
 
 /** Daily counts from our own database (admins and owners). */
 export const getUsage = (days = 30) => mpFetch(`/api/marketplace/hr/usage?days=${Number(days)}`)
+
+/** Saved records that break a field rule (admins and owners, spec 0020 AC-14). Read only. */
+export const getDataCheck = () => mpFetch('/api/marketplace/hr/data-check')

@@ -109,7 +109,10 @@ import { createShutdown, installProcessHandlers } from './shutdown.js'
 import { MAX_REPORT_ATTEMPTS, canClaimReport, createRecovery } from './recovery.js'
 import { roundsFor } from '../src/config/seraRounds.js'
 import * as store from './store.js'
-import { formsStatus, matchFormRoute, missingEnv, runFormHandler } from './formEndpoints.js'
+import { formsStatus, logOnly, matchFormRoute, missingEnv, runFormHandler } from './formEndpoints.js'
+import { seraLoginForm } from '../netlify/lib/fields/forms.js'
+import { parseForm } from '../netlify/lib/fields/parseForm.js'
+import { enforceOrLog } from './fieldRules.js'
 import { authorizeUpload, storeUpload, UPLOAD_PATH } from './applicationUploads.js'
 // Marketplace database (spec 0005). This import loads no database code: pg, Prisma and the generated
 // client are imported on first use, so the database can never stop Sera from starting.
@@ -843,6 +846,15 @@ const server = http.createServer(async (req, res) => {
       if (route !== 'visitor' && route !== 'student') {
         return sendJson(res, 200, { ok: false, error: 'Please choose New User or Student.' })
       }
+      // Spec 0020 (AC-15, AC-16): the shared field rules for what was typed. A typed email that already has an
+      // interview is a stored identity, so its name and email skip the new rules (rejoin keeps working).
+      {
+        const typedEmail = !google && manual != null ? String(manual.email ?? '').trim().toLowerCase() : ''
+        const stored = typedEmail ? await store.findSessionByEmail(typedEmail).catch(() => null) : null
+        const fields = { phone: String(phone ?? ''), ...(route === 'student' && studentCode && practiceJobId == null ? { studentCode } : {}), ...(typedEmail && !stored ? { name: manual.name ?? '', email: manual.email ?? '' } : {}) }
+        const checked = parseForm(seraLoginForm, fields)
+        if (enforceOrLog(logOnly(), 'sera', 'login', checked)) return sendJson(res, 200, { ok: false, error: checked.message, field: checked.key })
+      }
 
       // Identity comes from Google; without Google (`manual`), from a typed name and email that are not verified.
       const typed = !google && manual != null
@@ -969,6 +981,11 @@ const server = http.createServer(async (req, res) => {
       const limited = demoLimiter.hit(clientIp(req.headers, req.socket.remoteAddress))
       if (!limited.allowed) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Please wait a few minutes and try again.' })
 
+      // Spec 0020 (AC-15): the demo name, when given, is a person's name; the code follows the code rule.
+      {
+        const checked = parseForm(seraLoginForm, { code: String(body.code ?? ''), ...(body.name ? { name: String(body.name) } : {}) })
+        if (enforceOrLog(logOnly(), 'sera', 'demo-login', checked)) return sendJson(res, 200, { ok: false, error: checked.message, field: checked.key })
+      }
       const code = String(body.code ?? '').trim().toUpperCase()
       const entry = await store.getDemoCode(code)
       if (!entry) return sendJson(res, 200, { ok: false, error: "That demo code isn't valid." })

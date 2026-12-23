@@ -127,6 +127,23 @@ spec [0004](../specs/0004-bigrock-migration-verification/index.md) · code in `s
 - [ ] Review it (fresh model): `/check review bigrock migration verification`
 - [ ] Document it: `/document bigrock migration verification`
 
+## Data quality
+
+### 41. Field validation on every form · in-progress
+Every form field accepts only what it should (names are letters, phones are real Indian mobiles, a skill is never a phone number), checked in the browser and again on the server, with a read only owner report of old records that break a rule. Triggered on 2026-12-23 by a phone number approved as a skill.
+**Done when:** every field in spec 0020's inventory follows its rule in the browser and on the server, the Early forms, contact form and Sera login still work end to end, `/hr/data-check` lists old failing records, and the log only switch has been emptied after its first week.
+spec [0020](../specs/0020-field-validation-standard/index.md) · code in `netlify/lib/fields/`, `src/components/forms/`, every form page, `netlify/functions/`, `server/`
+- [x] Design it (spec): `/architect field validation on every form`
+- [ ] Build it: `/develop field validation on every form`
+  - [x] Zod, the shared field kinds, contact detector, `parseForm` and the browser form hook (AC-1 to AC-12)
+  - [x] Profile, sign in, skills, HR, business and import forms on browser and server, AI draft flags (AC-1, AC-4 to AC-13)
+  - [x] Early forms, contact form and Sera login with the pre OTP check and the log only switch (AC-15, AC-16)
+  - [ ] Owner report page, lint rule and route contract test, then one deploy (AC-1, AC-14) (built and tested locally 23 Dec; the deploy waits for the owner)
+- [ ] Verify it: `/check verify field validation on every form`
+- [ ] Test it: `/test field validation on every form`
+- [x] Review it (fresh model): `/check review field validation on every form` (23 Dec, Sonnet: 4 majors, 2 fixed in code, 2 settled by the pre deploy checks; see docs/reviews/2026-12-23-feat-sera-vapi-squad.md)
+- [x] Document it: `/document field validation on every form` (release note docs/releases/2026-12-23-field-validation.md)
+
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
 - **Personal data retention and deletion**: delete old résumés and transcripts on a schedule and remove one person's data on request · needs a decision · GA

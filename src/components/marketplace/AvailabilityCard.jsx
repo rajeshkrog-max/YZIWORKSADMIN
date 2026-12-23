@@ -4,6 +4,8 @@ import { formatDate } from './format'
 import { getAvailability, saveAvailability } from '../../services/myWorkService'
 import { errorMessage } from '../../services/marketplaceApi'
 import { AVAILABILITY_OPTIONS } from '../../../netlify/lib/marketplace/availability.js'
+import { availabilityForm } from '../../../netlify/lib/fields/forms.js'
+import { formErrors } from '../../../netlify/lib/fields/parseForm.js'
 
 /** One tap availability on My Work (scope 34). Shows nothing until the person has a profile. */
 export default function AvailabilityCard() {
@@ -24,11 +26,14 @@ export default function AvailabilityCard() {
   if (!current) return null
 
   async function save(availability, availableFrom) {
-    setBusy(true)
     setError('')
+    // Spec 0020 (AC-11): the same rule as the server; a stored date sent back unchanged still passes.
+    const problem = formErrors(availabilityForm, { availability, availableFrom }, { before: current }).availableFrom
+    if (problem) return setError(problem)
+    setBusy(true)
     const r = await saveAvailability({ availability, availableFrom })
     setBusy(false)
-    if (!r.ok) return setError(r.data?.field === 'available_from' ? 'Pick a date from today onwards.' : errorMessage(r))
+    if (!r.ok) return setError(r.data?.message || (r.data?.field === 'available_from' ? 'Pick a date from today onwards.' : errorMessage(r)))
     setCurrent(r.data.availability)
     setPicking(false)
   }

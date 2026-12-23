@@ -1,3 +1,5 @@
+import { codeInput } from '../../forms/typingFilters'
+
 const CapIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M22 10 12 5 2 10l10 5 10-5z" />
@@ -59,7 +61,8 @@ function StudentCodeStep({ code, status, locked, onCodeChange }) {
           type="text"
           value={code}
           disabled={locked}
-          onChange={(e) => onCodeChange(e.target.value.toUpperCase())}
+          onChange={(e) => onCodeChange(codeInput(e.target.value))}
+          maxLength={40}
           placeholder="Student code"
           autoComplete="off"
           spellCheck={false}

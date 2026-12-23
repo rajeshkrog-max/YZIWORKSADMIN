@@ -5,8 +5,13 @@
 // rows keep their number but are skipped quietly. A failure reason names the column and the rule, never
 // the cell's value (AC-6).
 import { parse } from 'csv-parse/sync'
+import { formErrors } from '../fields/parseForm.js'
+import { jobForm, newTagLabel } from '../fields/forms.js'
+
 import { cleanBlock, cleanLine, looseKey, nameKey } from './names.js'
 import { ALL_HEADERS, IMPORT_LIMITS, MANDATORY_HEADERS } from './jobImportRules.js'
+
+const IMPORT_COLUMN = { title: 'title', companyName: 'company_name', description: 'description', payMinPaise: 'pay_min', payMaxPaise: 'pay_max', openings: 'openings', experienceMinYears: 'experience_min_years', durationValue: 'duration_value', startDate: 'start_date', applyBy: 'apply_by' }
 
 export class ImportFileError extends Error {
   /** code: file_type, file_encoding, file_empty, file_no_rows, file_too_many_rows, too_many_columns, missing_headers, duplicate_headers */
@@ -279,6 +284,24 @@ export function validateRows(rows, lookups) {
           }
           skills.push(found ? { id: found.id } : { newKey: nameKey(label), label })
         }
+      }
+    }
+
+    // Spec 0020 (AC-13): the same field rules as the HR job editor; the reason names the column, never the value.
+    const ruleValues = { title, companyName: company, description, payMinPaise, payMaxPaise, openings, experienceMinYears, durationValue, startDate, applyBy }
+    const present = Object.keys(ruleValues).filter((k) => ruleValues[k] != null && ruleValues[k] !== '')
+    const ruleErrors = formErrors(jobForm, ruleValues, { keys: present })
+    for (const [k, message] of Object.entries(ruleErrors)) errors.push(`${IMPORT_COLUMN[k] ?? k}: ${message}`)
+    if (city?.newKey) {
+      const rule = newTagLabel('city', city.label)
+      if (!rule.ok) errors.push(`city: ${rule.message}`)
+    }
+    for (const sk of skills) {
+      if (!sk.newKey) continue
+      const rule = newTagLabel('skill', sk.label)
+      if (!rule.ok) {
+        errors.push(`skills: ${rule.message}`)
+        break
       }
     }
 

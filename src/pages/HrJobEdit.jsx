@@ -13,6 +13,10 @@ import { jdFileUrl } from '../services/hrJobsService'
 import { createHrJob, getHrJob, listApplicants, listTags, updateHrJob } from '../services/hrJobsService'
 import { errorMessage } from '../services/marketplaceApi'
 import { switchError } from '../components/marketplace/hrErrors'
+import FieldError from '../components/forms/FieldError'
+import { badClass, numberInput, useFieldForm } from '../components/forms/useFieldForm'
+import { jobScreen } from '../../netlify/lib/fields/forms.js'
+import { skillName } from '../../netlify/lib/fields/kinds.js'
 
 const WORK_MODES = [
   ['on_site', 'On site'],
@@ -162,7 +166,12 @@ const FIELD_NAMES = {
   new_cities: 'City (2 to 40 letters, numbers, spaces, &, - or .)',
 }
 
+// Server field codes → this page's keys, so a refused save shows under its field (spec 0020).
+const CODE_TO_KEY = { title: 'title', company_name: 'companyName', description: 'description', responsibilities: 'responsibilities', qualifications: 'qualifications', workHours: 'workHours', perks: 'perks', payMinPaise: 'payMin', payMaxPaise: 'payMax', openings: 'openings', experienceMinYears: 'experienceMinYears', durationValue: 'durationValue', start_date: 'startDate', apply_by: 'applyBy' }
+const NUMBER_KEYS = new Set(['payMin', 'payMax', 'openings', 'experienceMinYears', 'durationValue'])
+
 function saveError(r) {
+  if (r.data?.error === 'invalid' && r.data.message) return r.data.message
   if (r.data?.error === 'invalid') return `Please check: ${FIELD_NAMES[r.data.field] ?? r.data.field}.`
   if (r.data?.error === 'employer_not_approved') return 'That company is waiting for approval, so jobs cannot be added for it yet.'
   return switchError(r)
@@ -249,6 +258,16 @@ export function Editor({ jobRef, intake = null }) {
   const location = useLocation()
   const [saved, setSaved] = useState(() => location.state?.notice ?? '') // carried over from Add job
   const [busy, setBusy] = useState(false)
+  // Spec 0020 (AC-13): drafted skill names that break the skill rule; HR fixes or removes each before saving.
+  const [flaggedSkills, setFlaggedSkills] = useState(() => intake?.matches?.skillsFlagged ?? [])
+  // A draft has no stored row, so every drafted value must pass (AC-13); an edit compares against the saved job (AC-12).
+  const [initialForm, setInitialForm] = useState(null)
+  const fv = useFieldForm(jobScreen, initialForm)
+  // AC-13: a drafted field that breaks a rule shows its error as soon as the draft opens.
+  const { checkAll } = fv
+  useEffect(() => {
+    if (intake) checkAll(fromIntake(intake), { focus: false })
+  }, [intake, checkAll])
 
   const loadTags = () =>
     Promise.all(['engagement_type', 'city', 'skill'].map((k) => listTags(k))).then(([e, c, s]) => {
@@ -266,14 +285,22 @@ export function Editor({ jobRef, intake = null }) {
       }
       setJob(r.data.job)
       setForm(fromJob(r.data.job))
+      setInitialForm(fromJob(r.data.job))
       setState('ready')
     })
   }, [jobRef, isNew])
 
   const set = (k) => (e) => {
     setSaved('')
-    setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }))
+    let v = e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e
+    if (NUMBER_KEYS.has(k)) v = numberInput(v) // AC-2: letters never get in, a decimal stays visible
+    setForm((f) => {
+      const next = { ...f, [k]: v }
+      fv.change(k, v, next)
+      return next
+    })
   }
+  const check = (k) => fv.blur(k, form)
 
   const [skillHint, setSkillHint] = useState(() =>
     (intake?.matches?.skillsNew?.length ?? 0) > MAX_NEW_SKILLS ? `The first ${MAX_NEW_SKILLS} new skills are ticked. You can add up to ${MAX_NEW_SKILLS} in one save.` : '',
@@ -297,8 +324,8 @@ export function Editor({ jobRef, intake = null }) {
       // Already a skill: just tick it.
       setForm((f) => ({ ...f, skillTagIds: f.skillTagIds.includes(existing.id) ? f.skillTagIds : [...f.skillTagIds, existing.id] }))
       setSkillHint('')
-    } else if (!/^[\p{L}\p{N} &.-]{2,40}$/u.test(name)) {
-      return setSkillHint('Use 2 to 40 letters, numbers, spaces, &, - or . for a skill.')
+    } else if (!skillName.safeParse(name).success) {
+      return setSkillHint(skillName.safeParse(name).error.issues[0].message) // spec 0020 (AC-5)
     } else if (![...newSkills, ...typedSkills].some((x) => x.toLowerCase() === name.toLowerCase())) {
       if (newSkillCount >= MAX_NEW_SKILLS) return setSkillHint(TOO_MANY_SKILLS)
       setTypedSkills((all) => [...all, name])
@@ -311,6 +338,9 @@ export function Editor({ jobRef, intake = null }) {
     e.preventDefault()
     setError('')
     setSaved('')
+    // Spec 0020 (AC-3, AC-13): every field checked, and no flagged AI skill left.
+    if (!fv.checkAll(form)) return setError('Please fix the fields marked in red.')
+    if (flaggedSkills.length) return setError('Please fix or remove the skills marked in red.')
     setBusy(true)
     let body = toBody(form)
     if (intake) {
@@ -353,6 +383,7 @@ export function Editor({ jobRef, intake = null }) {
         )
       }
       if (r.data?.error === 'employer_not_approved') return setError('This employer is pending or suspended. Pick another, or ask an admin.')
+      fv.fromServer(r, CODE_TO_KEY)
       return setError(saveError(r))
     }
     if (isNew) {
@@ -362,6 +393,7 @@ export function Editor({ jobRef, intake = null }) {
     }
     setJob(r.data.job)
     setForm(fromJob(r.data.job))
+    setInitialForm(fromJob(r.data.job))
     setNewCity('')
     setNewSkills([])
     setTypedSkills([])
@@ -408,14 +440,14 @@ export function Editor({ jobRef, intake = null }) {
         <div className="space-y-6">
           <Section title="Basics" description="What the job is and where it happens.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Field label="Title" htmlFor="f-title"><input id="f-title" className={INPUT} value={form.title} onChange={set('title')} maxLength={120} required /></Field></div>
+              <div className="sm:col-span-2"><Field label="Title" htmlFor="f-title"><input id="f-title" className={`${INPUT} ${badClass(fv, 'title')}`} value={form.title} onChange={set('title')} maxLength={120} required onBlur={check('title')} {...fv.props('title')} /><FieldError fv={fv} name="title" /></Field></div>
               {intake ? (
                 <div className="sm:col-span-2">
                   <span className="mb-1.5 block text-sm font-medium text-fg/85">Employer</span>
                   <EmployerPicker value={employer} onChange={setEmployer} suggested={intake.draft.companyName} />
                 </div>
               ) : (
-                <div className="sm:col-span-2"><Field label="Company name" hint="Shown as ******** to visitors who are not signed in while Masked is on." htmlFor="f-company"><input id="f-company" className={INPUT} value={form.companyName} onChange={set('companyName')} maxLength={120} required /></Field></div>
+                <div className="sm:col-span-2"><Field label="Company name" hint="Shown as ******** to visitors who are not signed in while Masked is on." htmlFor="f-company"><input id="f-company" className={`${INPUT} ${badClass(fv, 'companyName')}`} value={form.companyName} onChange={set('companyName')} maxLength={120} required onBlur={check('companyName')} {...fv.props('companyName')} /><FieldError fv={fv} name="companyName" /></Field></div>
               )}
               <Field label="Engagement type" htmlFor="f-type">
                 <select id="f-type" className={SELECT} value={form.engagementTypeTagId} onChange={set('engagementTypeTagId')} required>
@@ -440,22 +472,22 @@ export function Editor({ jobRef, intake = null }) {
                   }}
                 />
               </Field>
-              <Field label="Openings" htmlFor="f-openings"><input id="f-openings" className={INPUT} inputMode="numeric" value={form.openings} onChange={set('openings')} /></Field>
+              <Field label="Openings" htmlFor="f-openings"><input id="f-openings" className={`${INPUT} ${badClass(fv, 'openings')}`} inputMode="numeric" value={form.openings} onChange={set('openings')} onBlur={check('openings')} {...fv.props('openings')} /><FieldError fv={fv} name="openings" /></Field>
             </div>
           </Section>
 
           <Section title="Description" description="Plain words work best. Line breaks are kept.">
             <div className="space-y-4">
-              <Field label="Description" htmlFor="f-desc"><textarea id="f-desc" className={`${INPUT} min-h-32 resize-y`} value={form.description} onChange={set('description')} maxLength={10000} required /></Field>
-              <Field label="What they will do" optional htmlFor="f-resp"><textarea id="f-resp" className={`${INPUT} min-h-24 resize-y`} value={form.responsibilities} onChange={set('responsibilities')} maxLength={5000} /></Field>
-              <Field label="What they need" optional htmlFor="f-qual"><textarea id="f-qual" className={`${INPUT} min-h-24 resize-y`} value={form.qualifications} onChange={set('qualifications')} maxLength={5000} /></Field>
+              <Field label="Description" htmlFor="f-desc"><textarea id="f-desc" className={`${INPUT} min-h-32 resize-y ${badClass(fv, 'description')}`} value={form.description} onChange={set('description')} maxLength={10000} required onBlur={check('description')} {...fv.props('description')} /><FieldError fv={fv} name="description" /></Field>
+              <Field label="What they will do" optional htmlFor="f-resp"><textarea id="f-resp" className={`${INPUT} min-h-24 resize-y ${badClass(fv, 'responsibilities')}`} value={form.responsibilities} onChange={set('responsibilities')} maxLength={5000} onBlur={check('responsibilities')} {...fv.props('responsibilities')} /><FieldError fv={fv} name="responsibilities" /></Field>
+              <Field label="What they need" optional htmlFor="f-qual"><textarea id="f-qual" className={`${INPUT} min-h-24 resize-y ${badClass(fv, 'qualifications')}`} value={form.qualifications} onChange={set('qualifications')} maxLength={5000} onBlur={check('qualifications')} {...fv.props('qualifications')} /><FieldError fv={fv} name="qualifications" /></Field>
             </div>
           </Section>
 
           <Section title="Pay and dates">
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Pay from (₹)" htmlFor="f-pmin"><input id="f-pmin" className={INPUT} inputMode="numeric" value={form.payMin} onChange={set('payMin')} /></Field>
-              <Field label="Pay to (₹)" htmlFor="f-pmax"><input id="f-pmax" className={INPUT} inputMode="numeric" value={form.payMax} onChange={set('payMax')} /></Field>
+              <Field label="Pay from (₹)" htmlFor="f-pmin"><input id="f-pmin" className={`${INPUT} ${badClass(fv, 'payMin')}`} inputMode="numeric" value={form.payMin} onChange={set('payMin')} onBlur={check('payMin')} {...fv.props('payMin')} /><FieldError fv={fv} name="payMin" /></Field>
+              <Field label="Pay to (₹)" htmlFor="f-pmax"><input id="f-pmax" className={`${INPUT} ${badClass(fv, 'payMax')}`} inputMode="numeric" value={form.payMax} onChange={set('payMax')} onBlur={check('payMax')} {...fv.props('payMax')} /><FieldError fv={fv} name="payMax" /></Field>
               <Field label="Pay per" htmlFor="f-punit">
                 <select id="f-punit" className={SELECT} value={form.payUnit} onChange={set('payUnit')}>
                   <option value="">Not applicable</option>
@@ -467,9 +499,9 @@ export function Editor({ jobRef, intake = null }) {
               </label>
             </div>
             <div className="mt-5 grid gap-4 border-t border-fg/[0.07] pt-5 sm:grid-cols-2">
-              <Field label="Start date" htmlFor="f-start"><input id="f-start" type="date" className={INPUT} value={form.startDate} onChange={set('startDate')} /></Field>
-              <Field label="Apply by" hint="After this day (India time) the job shows as expired." htmlFor="f-applyby"><input id="f-applyby" type="date" className={INPUT} value={form.applyBy} onChange={set('applyBy')} /></Field>
-              <Field label="Duration" htmlFor="f-dur"><input id="f-dur" className={INPUT} inputMode="numeric" value={form.durationValue} onChange={set('durationValue')} /></Field>
+              <Field label="Start date" htmlFor="f-start"><input id="f-start" type="date" className={`${INPUT} ${badClass(fv, 'startDate')}`} value={form.startDate} onChange={set('startDate')} onBlur={check('startDate')} {...fv.props('startDate')} /><FieldError fv={fv} name="startDate" /></Field>
+              <Field label="Apply by" hint="After this day (India time) the job shows as expired." htmlFor="f-applyby"><input id="f-applyby" type="date" className={`${INPUT} ${badClass(fv, 'applyBy')}`} value={form.applyBy} onChange={set('applyBy')} onBlur={check('applyBy')} {...fv.props('applyBy')} /><FieldError fv={fv} name="applyBy" /></Field>
+              <Field label="Duration" htmlFor="f-dur"><input id="f-dur" className={`${INPUT} ${badClass(fv, 'durationValue')}`} inputMode="numeric" value={form.durationValue} onChange={set('durationValue')} onBlur={check('durationValue')} {...fv.props('durationValue')} /><FieldError fv={fv} name="durationValue" /></Field>
               <Field label="Duration unit" htmlFor="f-dunit">
                 <select id="f-dunit" className={SELECT} value={form.durationUnit} onChange={set('durationUnit')}>
                   <option value="">None</option>
@@ -481,9 +513,9 @@ export function Editor({ jobRef, intake = null }) {
 
           <Section title="Candidate and extras">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Experience (years, minimum)" htmlFor="f-exp"><input id="f-exp" className={INPUT} inputMode="numeric" value={form.experienceMinYears} onChange={set('experienceMinYears')} /></Field>
-              <Field label="Hours" optional htmlFor="f-hours"><input id="f-hours" className={INPUT} value={form.workHours} onChange={set('workHours')} maxLength={500} /></Field>
-              <div className="sm:col-span-2"><Field label="Perks" optional htmlFor="f-perks"><input id="f-perks" className={INPUT} value={form.perks} onChange={set('perks')} maxLength={500} /></Field></div>
+              <Field label="Experience (years, minimum)" htmlFor="f-exp"><input id="f-exp" className={`${INPUT} ${badClass(fv, 'experienceMinYears')}`} inputMode="numeric" value={form.experienceMinYears} onChange={set('experienceMinYears')} onBlur={check('experienceMinYears')} {...fv.props('experienceMinYears')} /><FieldError fv={fv} name="experienceMinYears" /></Field>
+              <Field label="Hours" optional htmlFor="f-hours"><input id="f-hours" className={`${INPUT} ${badClass(fv, 'workHours')}`} value={form.workHours} onChange={set('workHours')} maxLength={500} onBlur={check('workHours')} {...fv.props('workHours')} /><FieldError fv={fv} name="workHours" /></Field>
+              <div className="sm:col-span-2"><Field label="Perks" optional htmlFor="f-perks"><input id="f-perks" className={`${INPUT} ${badClass(fv, 'perks')}`} value={form.perks} onChange={set('perks')} maxLength={500} onBlur={check('perks')} {...fv.props('perks')} /><FieldError fv={fv} name="perks" /></Field></div>
               <div className="sm:col-span-2">
                 <span className="mb-2 block text-sm font-medium text-fg/85">Skills</span>
                 <div className="flex flex-wrap gap-2">
@@ -506,6 +538,21 @@ export function Editor({ jobRef, intake = null }) {
                     </Chip>
                   ))}
                 </div>
+                {flaggedSkills.length > 0 && (
+                  <div className="mt-3 space-y-2" data-field="flaggedSkills">
+                    <p className="text-xs text-red-500">These drafted skills cannot be saved as written. Fix or remove each one.</p>
+                    {flaggedSkills.map((f) => (
+                      <div key={`flag-${f.name}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/5 px-3 py-2 text-sm">
+                        <span className="font-medium">{f.name}</span>
+                        <span className="text-xs text-red-500">{f.message}</span>
+                        <span className="ml-auto flex gap-2">
+                          <button type="button" className={`${BTN_TEXT} text-xs`} onClick={() => { setSkillDraft(f.name); setFlaggedSkills((all) => all.filter((x) => x !== f)) }}>Fix</button>
+                          <button type="button" className={`${BTN_TEXT} text-xs`} onClick={() => setFlaggedSkills((all) => all.filter((x) => x !== f))}>Remove</button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-3 flex gap-2">
                   <label htmlFor="f-skill-new" className="sr-only">Add a skill</label>
                   <input
@@ -513,7 +560,7 @@ export function Editor({ jobRef, intake = null }) {
                     className={`${INPUT} max-w-xs py-2 text-sm`}
                     placeholder="Add a skill, for example Forklift"
                     value={skillDraft}
-                    maxLength={40}
+                    maxLength={60}
                     onChange={(e) => setSkillDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter') return

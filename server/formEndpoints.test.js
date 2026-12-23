@@ -110,7 +110,7 @@ test('forms: send-contact validates before sending any email', async () => {
   assert.equal((await call(app, '/.netlify/functions/send-contact', { body: { ...valid, phone: '12345' } })).status, 400)
   const long = await call(app, '/.netlify/functions/send-contact', { body: { ...valid, message: 'x'.repeat(3001) } })
   assert.equal(long.status, 400)
-  assert.match(long.body.error, /too long/i)
+  assert.match(long.body.error, /too long|under 2000 characters/i) // spec 0020: the shared message
 })
 
 test('forms: send-otp rejects a bad phone number before calling MSG91', async () => {

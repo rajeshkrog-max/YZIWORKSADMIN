@@ -4,6 +4,8 @@
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { PROFILE_CONSENT_VERSION } from '../../netlify/lib/marketplace/consentText.js'
 import { PROFILE_LIMITS, currentProfileConsent, profileMissing, readProfileInput } from '../../netlify/lib/marketplace/profileRules.js'
+import { profileForm } from '../../netlify/lib/fields/forms.js'
+import { marketplaceFields } from '../fieldRules.js'
 import { actorOf, logChanges, logCreate } from './activity.js'
 import { MarketplaceError, StaleVersionError, forbidden, invalid, isUniqueViolation, notFound, unprocessable } from './errors.js'
 import { CANDIDATE_USER_INCLUDE } from './includes.js'
@@ -107,6 +109,24 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
       if (user.erasureRequestedAt) throw unprocessable('erasure_pending')
       const before = user.candidateProfile
       if (before) requireVersion(body?.version)
+      // Spec 0020 (AC-1, AC-12): the shared field rules; a stored value sent back unchanged still passes.
+      // availableFrom counts only with 'available_from', as readProfileInput treats it.
+      marketplaceFields(profileForm, { ...body, availableFrom: body?.availability === 'available_from' ? body.availableFrom : null }, {
+        today,
+        before: {
+          name: user.name,
+          birthDate: iso(user.birthDate),
+          headline: before?.headline,
+          about: before?.about,
+          hoursPerWeek: before?.hoursPerWeek,
+          expectedPayPaise: before?.expectedPayPaise,
+          expectedPayUnit: before?.expectedPayUnit,
+          workMode: before?.workMode,
+          availability: before?.availability,
+          availableFrom: iso(before?.availableFrom),
+          cityTagId: before?.cityTagId,
+        },
+      })
 
       // Consent first: without it nothing is written (AC-7, AC-8).
       const hasCurrent = Boolean(currentProfileConsent(user.consents))

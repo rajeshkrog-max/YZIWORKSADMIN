@@ -57,9 +57,10 @@ test('a draft with many and punctuated AI skills offers only names that save', a
     { text: 'Developer wanted' },
     { storage, llmCall: answer(['C++', 'MS Office/Excel', 'COBOL', 'React', 'Node', 'SQL', 'Git', 'Docker', 'Linux', 'Testing']), today: TODAY },
   )
-  assert.deepEqual(out.matches.skillsNew, ['React', 'Node', 'SQL', 'Git', 'Docker', 'Linux', 'Testing'])
+  // Spec 0020 (AC-5): C++ and MS Office/Excel are valid skill names now; COBOL is a switched off skill.
+  assert.deepEqual(out.matches.skillsNew, ['C++', 'MS Office/Excel', 'React', 'Node', 'SQL', 'Git', 'Docker', 'Linux', 'Testing'])
   assert.deepEqual(out.matches.skillTagIds, [])
-  assert.match(out.notes.join(' '), /left out.*C\+\+, MS Office\/Excel, COBOL/)
+  assert.match(out.notes.join(' '), /left out.*COBOL/)
 
   // What the form sends: the first five new skills, plus a new city, which is counted on its own.
   const job = await createJob(t.prisma, s.hr, { ...base(), workMode: 'on_site', newCities: ['Hinjewadi'], newSkills: out.matches.skillsNew.slice(0, 5) }, { today: TODAY })
