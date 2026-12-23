@@ -14,6 +14,7 @@ Pure, unit tested logic for Meet Sera and the work marketplace. For Sera: offers
 | seraResume/ | Résumé profile read at upload (level, years, brief), contact redaction; used by offers, call variables and the report |
 | seraReport/ | Scoring, report assembly, truth checks, PDF render (`pdfAssets.node.js` loads logo and Noto fonts) |
 | seraLogin/, seraCall/ | Login rules, first name cleanup, per round variables and summaries |
+| fields/ | Field rules for every form (spec 0020), browser safe: Zod kinds (`kinds.js`), form schemas (`forms.js`), `parseForm` and `formErrors` (old saved values that are unchanged still pass), contact detail detector for free text, route to schema map (`routes.js`), owner data check rules (`dataCheck.js`). `mobile.js` and `dates.js` load no Zod |
 | seraPractice/ | Practice, a paid interview for one real job from the feed: the job snapshot, its own reservation key, the single offer |
 | marketplace/ | Work marketplace rules: projections (who sees which field), status moves, profile and age rules, job import, JD drafts, filters, matching labels, consent wording, session cookie |
 | fixtures/ | Sample transcripts, offers and résumé used by tests and the sample PDF |
@@ -44,6 +45,7 @@ npm run sample:pdf        # render docs/samples/sera-report-sample.pdf from fixt
 ## Related specs
 
 - [docs/specs/0006-marketplace-data-model](../../docs/specs/0006-marketplace-data-model/index.md) (projections, statuses, personal fields)
+- [docs/specs/0020-field-validation-standard](../../docs/specs/0020-field-validation-standard/index.md) (field kinds, error answers, log only switch)
 - [docs/sera-report-spec.md](../../docs/sera-report-spec.md)
 - [docs/sera-interview-contract.md](../../docs/sera-interview-contract.md)
 - [docs/sera-vapi.md](../../docs/sera-vapi.md)

@@ -13,6 +13,7 @@
 | server/db/ | Marketplace repositories on Prisma. See [db/AGENTS.md](db/AGENTS.md) |
 | server/formEndpoints.js | Runs the four website form handlers (send-otp, verify-otp and send-contact from `netlify/functions/`, r2-create-upload written in `applicationUploads.js`) with per IP rate limits and a 503 when their keys are missing |
 | server/formPhones.js | Phone numbers that already applied on the Early Builder or Partner form (keyed hashes in `server/data/form_phones.json`, fails open). Used by `check-phone` and `verify-otp` in `formEndpoints.js`; a number is remembered only when MSG91 proves the code for it |
+| server/fieldRules.js | Server side of the field rules (spec 0020): turns a refusal into each route family's answer (marketplace 422 `{error:'invalid', field, message}`, form handlers 400 `{error, field}`, Sera login 200 `{ok:false, error, field}`), the cached email domain check and the log only switch. Never logs or returns a submitted value |
 | server/applicationUploads.js | Signed upload links for the application forms (HMAC with the R2 secret, 15 minute lifetime, size and type fixed in the link) and the check that a PUT matches its link |
 | server/alert.js | Owner alert emails through the local Postfix (`sendmail -t`), off unless `SERA_ALERT_EMAIL` is set. Used when a report fails twice |
 | server/store.js | File store in `server/data/` (sessions, orders, reservations, student codes). Set `SERA_DATA_DIR` to relocate it |
@@ -49,6 +50,7 @@ On the VPS restart with `sudo systemctl restart yzi-backend` (graceful stop), no
 - Reserve the one interview per email slot before creating the Vapi call, and release it if Vapi fails. A payment is marked used only after the call exists.
 - `GET /api/sera/diagnostics` with `Authorization: Bearer <VAPI_WEBHOOK_SECRET>` checks OpenAI, R2, Vapi, Razorpay and login config.
 - `VAPI_PRIVATE_KEY` (server `.env` only) is used for one thing: reading a finished call back (`GET /call/{id}`) after a restart. `/api/sera/diagnostics` shows `vapi.privateKey`.
+- `FIELD_RULES_LOG_ONLY` (comma list of `sera`, `early`, `contact`) makes those families log a field rule refusal (`[field-rules] log only: ...`, no value) instead of refusing. Read once per process, so restart after changing it. Unset means enforced.
 - Every file the server imports at run time must be in the `RUNTIME` list of `scripts/deploy-yzivps.sh`, or the VPS cannot start after a deploy.
 - Tests use `node --test` (no framework). `SERA_SKIP_DOTENV` and `SERA_ROUND_TIME_SCALE` exist for tests.
 

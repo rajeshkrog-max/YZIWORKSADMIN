@@ -134,13 +134,13 @@ Every form field accepts only what it should (names are letters, phones are real
 **Done when:** every field in spec 0020's inventory follows its rule in the browser and on the server, the Early forms, contact form and Sera login still work end to end, `/hr/data-check` lists old failing records, and the log only switch has been emptied after its first week.
 spec [0020](../specs/0020-field-validation-standard/index.md) · code in `netlify/lib/fields/`, `src/components/forms/`, every form page, `netlify/functions/`, `server/`
 - [x] Design it (spec): `/architect field validation on every form`
-- [ ] Build it: `/develop field validation on every form`
+- [x] Build it: `/develop field validation on every form`
   - [x] Zod, the shared field kinds, contact detector, `parseForm` and the browser form hook (AC-1 to AC-12)
   - [x] Profile, sign in, skills, HR, business and import forms on browser and server, AI draft flags (AC-1, AC-4 to AC-13)
   - [x] Early forms, contact form and Sera login with the pre OTP check and the log only switch (AC-15, AC-16)
   - [x] Owner report page, lint rule and route contract test, then one deploy (AC-1, AC-14) (deployed live 23 Dec, build 4d38d82, log only switch on for sera, early, contact)
 - [ ] Verify it: `/check verify field validation on every form`
-- [ ] Test it: `/test field validation on every form`
+- [x] Test it: `/test field validation on every form` (tests beside the code in `netlify/lib/fields/` and `server/`: kinds, forms, parseForm, contact, field rules, guards, typing filters, data check, lint rule)
 - [x] Review it (fresh model): `/check review field validation on every form` (23 Dec, Sonnet: 4 majors, 2 fixed in code, 2 settled by the pre deploy checks; see docs/reviews/2026-12-23-feat-sera-vapi-squad.md)
 - [x] Document it: `/document field validation on every form` (release note docs/releases/2026-12-23-field-validation.md)
 

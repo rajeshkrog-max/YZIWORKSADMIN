@@ -15,6 +15,7 @@ Repositories for the work marketplace on PostgreSQL through Prisma. `server/mark
 | candidateProfile.js, resumes.js, applications.js, consents.js | Candidate profile, résumé (file in R2), applications, consents |
 | status.js, versioned.js, activity.js, tags.js, errors.js | The shared rules below |
 | tagLists.js | The HR Lists screen for skills: list with use counts, rename (old name kept as an alias), switch off and on, approve, merge. Cities wait for spec 0011's PIN and State data |
+| dataCheck.js | Owner data check (spec 0020, AC-14): reads users, profiles, tags, jobs, employers and requirements in batches and lists rows that break a field rule, admin only, personal values never returned |
 | testDb.js | One in process PGlite per test file |
 | generated/ | Prisma client, not in git (`npm run db:generate`) |
 
@@ -45,7 +46,7 @@ Local sign in without Google: run `npm run dev` and set `SERA_ALLOW_MOCK_LOGIN=1
 
 ## Related specs
 
-- [0005 data store](../../docs/specs/0005-marketplace-data-store/index.md), [0006 data model](../../docs/specs/0006-marketplace-data-model/index.md), [0007 HR jobs and visibility](../../docs/specs/0007-hr-jobs-visibility/index.md), [0008 candidate side](../../docs/specs/0008-candidate-side/index.md), [0009 intake and job management](../../docs/specs/0009-requirement-intake-job-management/index.md), [0011 PIN, State, City and lists](../../docs/specs/0011-pin-state-city-tag-lists/index.md) (accepted, not built yet)
+- [0005 data store](../../docs/specs/0005-marketplace-data-store/index.md), [0006 data model](../../docs/specs/0006-marketplace-data-model/index.md), [0007 HR jobs and visibility](../../docs/specs/0007-hr-jobs-visibility/index.md), [0008 candidate side](../../docs/specs/0008-candidate-side/index.md), [0009 intake and job management](../../docs/specs/0009-requirement-intake-job-management/index.md), [0011 PIN, State, City and lists](../../docs/specs/0011-pin-state-city-tag-lists/index.md) (accepted, not built yet), [0020 field validation](../../docs/specs/0020-field-validation-standard/index.md)
 - [ops/postgres/RUNBOOK.md](../../ops/postgres/RUNBOOK.md) (server database)
 
 _Drafted by /sync from the introducing change, worth a quick human pass._
