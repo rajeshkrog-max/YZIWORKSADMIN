@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BTN_GHOST, CARD, CompanyAvatar, EmptyState, Notice, Skeleton } from './ui'
 import ShareButton from './ShareButton'
-import { postedLabel } from './format'
+import { feedLocationLabel, postedLabel } from './format'
 import { listSavedFeedJobs } from '../../services/feedJobsService'
 import { errorMessage } from '../../services/marketplaceApi'
 
@@ -55,7 +55,7 @@ export default function SavedJobsCard() {
                     </div>
                   </div>
                   <p className="mt-3 text-sm text-fg/60">
-                    {[job.salaryText, [job.locationText, job.remote ? 'Remote' : ''].filter(Boolean).join(' · '), postedLabel(job.postedAt)].filter(Boolean).join(' · ')}
+                    {[job.salaryText, feedLocationLabel(job), postedLabel(job.postedAt)].filter(Boolean).join(' · ')}
                   </p>
                 </div>
               </li>

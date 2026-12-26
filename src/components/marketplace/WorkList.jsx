@@ -10,7 +10,7 @@ import { JobCard, MASK } from './OwnJobCard'
 import Icon from './icons'
 import FeedApplyDialog from './FeedApplyDialog'
 import ShareButton from './ShareButton'
-import { postedLabel } from './format'
+import { feedLocationLabel, postedLabel } from './format'
 import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
 import { getFeedFacets, getFeedJob, listFeedApplications, listFeedJobs, listSavedFeedJobs, saveFeedJob, unsaveFeedJob } from '../../services/feedJobsService'
@@ -134,9 +134,7 @@ function feedShareProps(job, tab) {
 }
 
 function FeedCard({ job, tab, onOpen, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst, index = 0 }) {
-  const where = [job.locationText, job.remote && !/remote/i.test(job.locationText || '') ? 'Remote' : '']
-    .filter((v, i, a) => v && a.indexOf(v) === i)
-    .join(' · ')
+  const where = feedLocationLabel(job)
   const shareProps = feedShareProps(job, tab)
   return (
     <li
@@ -244,7 +242,7 @@ function FeedDetail({ id, tab, onClose, saved, onToggleSave, saving, applied, on
             <h2 className="mt-1 text-2xl font-bold leading-snug">{job.title}</h2>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
               <Meta icon="briefcase">{job.jobType ? TYPE_LABELS[job.jobType] : ''}</Meta>
-              <Meta icon="pin">{[job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')}</Meta>
+              <Meta icon="pin">{feedLocationLabel(job)}</Meta>
             </div>
             {job.salaryText && <p className="mt-3 text-[15px] font-semibold">{job.salaryText}</p>}
             <p className="mt-1 text-xs text-fg/45">{postedLabel(job.postedAt)} · {job.categoryLabel}</p>

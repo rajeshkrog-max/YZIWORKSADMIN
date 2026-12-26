@@ -5,6 +5,15 @@ export const EXPIRED_LABEL = 'Oops, you just missed this opportunity.'
 const WORK_MODES = { on_site: 'On site', remote: 'Remote', hybrid: 'Hybrid', any: 'Any' }
 export const workModeLabel = (m) => WORK_MODES[m] ?? ''
 
+/** Location line for a feed job without repeating "Remote" when the source text already says it. */
+export function feedLocationLabel(job) {
+  const location = job?.locationText?.trim() || ''
+  if (!job?.remote) return location
+  if (!location) return 'Remote'
+  if (/\b(remote|work from home|wfh)\b/i.test(location)) return location
+  return `${location} · Remote`
+}
+
 const UNIT_WORDS = { hour: 'hour', day: 'day', week: 'week', month: 'month', year: 'year', project: 'project', task: 'task', shift: 'shift' }
 
 const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
