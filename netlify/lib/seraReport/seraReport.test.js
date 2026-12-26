@@ -165,6 +165,15 @@ test('PDF name: Latin part only, "Candidate" when there is none', async () => {
   assert.equal(pdfName(''), 'Candidate')
 })
 
+test('fine print: the made-up offers note only when the interview was not for a picked opportunity', async () => {
+  const { reportFinePrint } = await import('../../../src/shared/seraReportSchema.js')
+  const note = 'Company names and offers are practice examples'
+  assert.ok(reportFinePrint({ chosenOffer: { company: 'Tidewell', role: 'Analyst' } }).includes(note))
+  assert.ok(reportFinePrint({ chosenOffer: null }).includes(note))
+  assert.ok(!reportFinePrint({ chosenOffer: { company: 'Undisclosed', role: 'Lead', practice: true } }).includes(note))
+  assert.ok(!reportFinePrint({ chosenOffer: null, offerFit: { practice: true } }).includes(note))
+})
+
 // ── Level, evidence and resume (29 Oct 2026) ────────────────────────────────
 const RESUME = 'Data Analyst Intern at Meridale Home Stores. Built a Power BI dashboard showing sales by region. priya@example.com +91 98765 43210'
 

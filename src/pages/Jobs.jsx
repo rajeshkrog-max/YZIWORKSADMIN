@@ -19,7 +19,7 @@ export default function Jobs() {
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">fits you</span>
           </h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
-            Real openings on YZI Works and from across the web, newest first. Prepare for any job with Sera, save it for later, or apply when you are ready.
+            Real opportunities on YZI Works and from across the web, newest first. Prepare for any interview with Sera, save it for later, or apply when you are ready.
           </p>
         </div>
       </section>

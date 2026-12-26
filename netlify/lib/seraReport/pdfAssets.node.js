@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const FILES = {
-  logoPng: 'src/assets/logo.png',
+  logoPng: 'src/assets/logo_pdf_light.png',
   regular: 'src/assets/fonts/NotoSans-Regular.ttf',
   bold: 'src/assets/fonts/NotoSans-Bold.ttf',
   italic: 'src/assets/fonts/NotoSans-Italic.ttf',

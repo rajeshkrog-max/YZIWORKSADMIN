@@ -37,7 +37,7 @@ export async function downloadReport(sessionId, { report } = {}) {
     const [{ renderReportPdf, reportFilename }, ...urls] = await Promise.all([
       import('../../netlify/lib/seraReport/renderReportPdf.js'),
       ...[
-        import('../assets/logo.png'),
+        import('../assets/logo_pdf_light.png'),
         import('../assets/fonts/NotoSans-Regular.ttf?url'),
         import('../assets/fonts/NotoSans-Bold.ttf?url'),
         import('../assets/fonts/NotoSans-Italic.ttf?url'),

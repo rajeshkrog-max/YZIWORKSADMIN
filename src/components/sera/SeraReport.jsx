@@ -1,7 +1,7 @@
 import SeraWave from './SeraWave'
 import GlassCard from './glass/GlassCard'
 import GlassBlobs from './login/GlassBlobs'
-import { REPORT_FINE_PRINT, reportSections, validate } from '../../shared/seraReportSchema'
+import { reportFinePrint, reportSections, validate } from '../../shared/seraReportSchema'
 import ReportHeader from './report/ReportHeader'
 import ScoreSummary from './report/ScoreSummary'
 import RoundScores from './report/RoundScores'
@@ -106,7 +106,7 @@ function SeraReport({ report, sessionId, incomplete, error, onDone }) {
 
       <div className="mt-2 flex flex-col items-center gap-5 text-center">
         <DownloadReportButton onDownload={onDownload} className="items-center" />
-        <p className="max-w-2xl text-xs text-fg/45 leading-relaxed">{REPORT_FINE_PRINT}</p>
+        <p className="max-w-2xl text-xs text-fg/45 leading-relaxed">{reportFinePrint(report)}</p>
       </div>
     </div>
   )
