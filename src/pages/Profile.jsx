@@ -4,7 +4,6 @@ import LinkGoogleCard from '../components/marketplace/LinkGoogleCard'
 import MpShell from '../components/marketplace/MpShell'
 import BackLink from '../components/BackLink'
 import { BTN_GHOST, BTN_PRIMARY, Badge, Chip, Field, INPUT, Notice, PageHeader, SELECT, Section, Spinner, Switch } from '../components/marketplace/ui'
-import Icon from '../components/marketplace/icons'
 import { formatDate } from '../components/marketplace/format'
 import { safeNext, useMe } from '../components/marketplace/useMe'
 import { isBusinessOnly } from '../components/marketplace/menuRules'
@@ -15,6 +14,7 @@ import { MISSING_LABELS, PAY_UNITS } from '../../netlify/lib/marketplace/profile
 import { PROFILE_CONSENT_TEXT, SHARE_CONSENT_TEXT } from '../../netlify/lib/marketplace/consentText.js'
 import ResumeBlock from '../components/marketplace/ResumeBlock'
 import LocationPicker from '../components/marketplace/LocationPicker'
+import SkillsPicker from '../components/marketplace/SkillsPicker'
 import FieldError from '../components/forms/FieldError'
 import { badClass, numberInput, useFieldForm } from '../components/forms/useFieldForm'
 import { profileScreen } from '../../netlify/lib/fields/forms.js'
@@ -22,7 +22,6 @@ import { usePageSeo } from '../hooks/usePageSeo'
 import { privatePageSeo } from '../config/seo'
 
 const PROFILE_SEO = privatePageSeo('My profile', '/profile')
-import { skillName } from '../../netlify/lib/fields/kinds.js'
 
 const WORK_MODES = [
   ['on_site', 'On site'],
@@ -161,7 +160,6 @@ function Editor() {
   const [data, setData] = useState(null)
   const [form, setForm] = useState(null)
   const [tags, setTags] = useState({ engagement_type: [], city: [], skill: [] })
-  const [skillQ, setSkillQ] = useState('')
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
   const [saved, setSaved] = useState('')
@@ -184,7 +182,7 @@ function Editor() {
       setData(r.data)
     })
   const loadTags = () =>
-    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { limit: k === 'city' ? 500 : 100 }))).then(([e, c, s]) =>
+    Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { limit: k === 'engagement_type' ? 100 : 500 }))).then(([e, c, s]) =>
       setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
     )
   usePageSeo(PROFILE_SEO)
@@ -209,17 +207,6 @@ function Editor() {
     setForm((f) => ({ ...f, [k]: f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id] }))
   }
   const needsConsent = data && !hasCurrentConsent(data)
-  const skills = useMemo(() => {
-    const q = skillQ.trim().toLowerCase()
-    return tags.skill.filter((t) => form?.skillTagIds.includes(t.id) || !q || t.label.toLowerCase().includes(q))
-  }, [tags.skill, skillQ, form?.skillTagIds])
-
-  const newSkillName = skillQ.trim().replace(/\s+/g, ' ')
-  const canAddSkill =
-    skillName.safeParse(newSkillName).success &&
-    !tags.skill.some((t) => t.label.toLowerCase() === newSkillName.toLowerCase()) &&
-    !form?.newSkills.some((x) => x.toLowerCase() === newSkillName.toLowerCase()) &&
-    (form?.newSkills.length ?? 0) < 5
 
   async function save(e) {
     e.preventDefault()
@@ -383,37 +370,22 @@ function Editor() {
             </div>
           </Section>
 
-          <Section title="Skills" description="Pick what you are good at. Up to 30.">
-            <label className="relative mb-3 block sm:max-w-xs">
-              <span className="sr-only">Find a skill</span>
-              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
-              <input type="search" className={`${INPUT} pl-10`} placeholder="Find a skill" maxLength={40} value={skillQ} onChange={(e) => setSkillQ(e.target.value)} />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {skills.map((t) => (
-                <Chip key={t.id} on={form.skillTagIds.includes(t.id)} onClick={() => toggle('skillTagIds', t.id)}>{t.label}</Chip>
-              ))}
-              {form.newSkills.map((name) => (
-                <Chip key={`new-${name}`} on onClick={() => setForm((f) => ({ ...f, newSkills: f.newSkills.filter((x) => x !== name) }))}>
-                  {name} (new)
-                </Chip>
-              ))}
-              {/* Spec 0010 AC-3: a skill that is not suggested can be added (checked again on the server). */}
-              {canAddSkill && (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/25 px-3 py-1.5 text-sm text-fg/80 hover:border-fg/45"
-                  onClick={() => {
-                    setSaved('')
-                    setForm((f) => ({ ...f, newSkills: [...f.newSkills, skillQ.trim().replace(/\s+/g, ' ')] }))
-                    setSkillQ('')
-                  }}
-                >
-                  <Icon name="plus" className="h-4 w-4" /> Add "{skillQ.trim()}"
-                </button>
-              )}
-              {skills.length === 0 && !canAddSkill && form.newSkills.length === 0 && <span className="text-sm text-fg/50">Type a skill to find it or add it.</span>}
-            </div>
+          <Section title="Skills" description="Search and pick what you are good at, or add a skill that isn't listed yet.">
+            <SkillsPicker
+              tags={tags.skill}
+              selectedIds={form.skillTagIds}
+              selectedFallback={data.profile?.skills ?? []}
+              newSkills={form.newSkills}
+              onToggleId={(id) => toggle('skillTagIds', id)}
+              onAddNew={(name) => {
+                setSaved('')
+                setForm((f) => ({ ...f, newSkills: [...f.newSkills, name] }))
+              }}
+              onRemoveNew={(name) => {
+                setSaved('')
+                setForm((f) => ({ ...f, newSkills: f.newSkills.filter((x) => x !== name) }))
+              }}
+            />
           </Section>
 
           <ResumeBlock hasProfile={Boolean(data.version)} resume={data.resume} onChange={refreshKeepingEdits} />
