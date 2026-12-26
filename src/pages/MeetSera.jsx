@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSeraInterview } from '../hooks/useSeraInterview'
 import HeroSlider from '../components/HeroSlider'
@@ -20,7 +20,7 @@ import { roundsFor } from '../config/seraRounds'
 import { getDevTestSession } from '../services/seraAuthService'
 import { clearSessionId } from '../services/seraRestoreService'
 import { getFeedJob } from '../services/feedJobsService'
-import { signOut } from '../services/marketplaceAuthService'
+import { currentMe, onMeChange } from '../services/marketplaceAuthService'
 import { isDevMock } from '../services/seraMockCall'
 import SeraDevPanel from '../components/sera/dev/SeraDevPanel'
 import { getChosenOffer } from '../shared/seraSession'
@@ -217,6 +217,26 @@ function MeetSera() {
   // page never looks cut off. It is left off while a call is being set up, live or ending (22 Dec 2026).
   const showSiteBar = view.screen !== 'hero' && !SIGN_OUT_HIDDEN_ON.includes(view.screen)
 
+  // Signing out from the site header's profile menu ends the Sera tab session too and returns to the landing.
+  const screenRef = useRef(view.screen)
+  const resetRef = useRef(view.reset)
+  useEffect(() => {
+    screenRef.current = view.screen
+    resetRef.current = view.reset
+  })
+  useEffect(() => {
+    let hadMe = Boolean(currentMe())
+    return onMeChange((u) => {
+      if (u) {
+        hadMe = true
+        return
+      }
+      if (!hadMe) return
+      hadMe = false
+      if (!SIGN_OUT_HIDDEN_ON.includes(screenRef.current)) resetRef.current()
+    })
+  }, [])
+
   const topControls = (
     <>
       {/* AnnouncementBar (src/components/AnnouncementBar.jsx) is a global
@@ -224,32 +244,17 @@ function MeetSera() {
           mobile (measured, not assumed). top-16 (64px) clears it on both
           with margin — top-6 (24px) used to sit entirely inside that band,
           so the marquee's far higher z-index just won the overlap outright. */}
-      <div className={`fixed left-6 z-50 flex items-center gap-3 ${showSiteBar ? 'top-[7.5rem] md:top-32' : 'top-16'}`}>
-        {/* With the site bar on, its logo is the way home; without it (a call is live) the plain link stays. */}
-        {!showSiteBar && (
+      {!showSiteBar && (
+        <div className="fixed left-6 top-16 z-50 flex items-center gap-3">
+          {/* With the site bar on, its logo is the way home; without it (a call is live) the plain link stays. */}
           <Link
             to="/"
             className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
           >
             ← Back to YZI Works
           </Link>
-        )}
-        {/* Sign out = end the site sign in, forget this tab's session id and return to the landing. Hidden while a
-            call is being set up or running, so it never leaves a live Vapi call behind. */}
-        {view.session && !SIGN_OUT_HIDDEN_ON.includes(view.screen) && (
-          <button
-            type="button"
-            onClick={async () => {
-              // One account: signing out here signs out of Find Work too, so the next start asks again.
-              await signOut()
-              view.reset()
-            }}
-            className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
-          >
-            Sign Out
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <FloatingThemeToggle />
     </>
