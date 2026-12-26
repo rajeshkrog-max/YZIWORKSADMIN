@@ -173,7 +173,7 @@ function FeedCard({ job, tab, onOpen, saved, onToggleSave, saving, applied, onAp
       </div>
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-3.5 sm:pt-4 text-sm">
         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
-          <span className="block truncate font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Pay on the listing</span>}</span>
+          <span className="block truncate font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Undisclosed CTC</span>}</span>
           <span className="mt-0.5 block text-xs text-fg/45 sm:mt-0">{postedLabel(job.postedAt)}</span>
         </div>
         {/* On mobile, Share + Save sit cleanly beside pay/date so primary CTAs get one balanced row below. */}

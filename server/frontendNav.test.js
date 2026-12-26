@@ -43,7 +43,7 @@ test('22 Dec 2026: Navbar, its phone menu and the marketplace header all use mai
   const navbar = read('src/components/Navbar.jsx')
   assert.equal(navbar.match(/links\.map\(/g)?.length, 2, 'desktop and phone menus both come from the shared list')
   assert.match(navbar, /import \{ mainLinks \}/)
-  assert.match(read('src/components/marketplace/MpShell.jsx'), /mainLinks\(me\)/)
+  assert.match(read('src/components/marketplace/MpShell.jsx'), /<Navbar\b/, 'marketplace pages reuse the site Navbar')
   for (const file of ['src/components/Navbar.jsx', 'src/components/marketplace/MpShell.jsx', 'src/components/marketplace/AccountMenu.jsx', 'src/components/marketplace/HrGate.jsx']) {
     const text = read(file)
     assert.doesNotMatch(text, />\s*HR( workspace)?\s*</, `${file} has no "HR" label`)
@@ -75,7 +75,8 @@ test('spec 0008 AC-1: both headers use the shared account menu, with Dashboard, 
   assert.match(navbar, /import AccountMenu from '\.\/marketplace\/AccountMenu'/)
   assert.equal(navbar.match(/<AccountMenu /g)?.length, 2, 'desktop and phone both show the account menu')
   const shell = read('src/components/marketplace/MpShell.jsx')
-  assert.match(shell, /import AccountMenu from '\.\/AccountMenu'/)
+  assert.match(shell, /import Navbar from '\.\.\/Navbar'/, 'MpShell renders the shared Navbar')
+  assert.doesNotMatch(shell, /<header\b/, 'no second copy of the header')
   assert.doesNotMatch(shell, /function AccountMenu/, 'no second copy of the menu')
 })
 

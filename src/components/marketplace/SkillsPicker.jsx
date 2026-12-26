@@ -1,18 +1,20 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { INPUT } from './ui'
 import Icon from './icons'
 import { skillName } from '../../../netlify/lib/fields/kinds.js'
 import { PROFILE_LIMITS } from '../../../netlify/lib/marketplace/profileRules.js'
 
 const MAX_NEW_PER_SAVE = 5
-const MAX_DROPDOWN = 12
-const QUICK_SUGGESTIONS = 6
+const PAGE_SIZE = 10
+
+const compareAsc = (a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
 
 /**
- * Compact skills picker for Edit Profile:
- * - Selected skills sit cleanly in their own removable tray at the top (never mixed into search results).
- * - Search-first combobox finds unselected skills (prefix matches first) and offers "+ Add" for new ones.
- * - No wall of 100+ pills by default: shows a small toggleable browser inside a scrollable box.
+ * Searchable paginated dropdown for skills (Edit Profile):
+ * - Selected skills sit in their own removable tray at the top.
+ * - Dropdown opens with the top 10 matching skills in ascending alphabetical order.
+ * - Search runs immediately on every character typed, resets to 10, and lets you load 10 more at a time.
+ * - Offers "+ Add" inside the dropdown when the typed skill isn't listed yet.
  */
 export default function SkillsPicker({
   tags = [],
@@ -26,10 +28,11 @@ export default function SkillsPicker({
 }) {
   const listId = useId()
   const boxRef = useRef(null)
-  const inputRef = useRef(null)
-  const [query, setQuery] = useState('')
+  const triggerRef = useRef(null)
+  const searchRef = useRef(null)
   const [open, setOpen] = useState(false)
-  const [browseOpen, setBrowseOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [active, setActive] = useState(0)
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
@@ -49,15 +52,16 @@ export default function SkillsPicker({
   )
 
   const available = useMemo(
-    () => tags.filter((t) => !selectedSet.has(t.id)),
+    () => tags.filter((t) => !selectedSet.has(t.id)).sort(compareAsc),
     [tags, selectedSet],
   )
 
   const cleaned = query.trim().replace(/\s+/g, ' ')
   const needle = cleaned.toLowerCase()
 
-  let matches = []
-  let totalMatches = 0
+  // Prefix matches first (ascending), then substring matches (ascending).
+  // When empty, all available skills appear in ascending order.
+  let allMatches = available
   if (needle) {
     const prefix = []
     const rest = []
@@ -66,10 +70,12 @@ export default function SkillsPicker({
       if (lower.startsWith(needle)) prefix.push(t)
       else if (lower.includes(needle)) rest.push(t)
     }
-    const all = [...prefix, ...rest]
-    matches = all.slice(0, MAX_DROPDOWN)
-    totalMatches = all.length
+    allMatches = [...prefix, ...rest]
   }
+
+  const visibleMatches = allMatches.slice(0, visibleCount)
+  const remaining = Math.max(0, allMatches.length - visibleMatches.length)
+  const nextBatch = Math.min(PAGE_SIZE, remaining)
 
   const exactExists = needle
     ? tags.some((t) => t.label.toLowerCase() === needle) ||
@@ -81,45 +87,89 @@ export default function SkillsPicker({
   const canAddNew = validNewName && !exactExists && !atLimit && newSkills.length < MAX_NEW_PER_SAVE
   const newLimitHit = validNewName && !exactExists && !atLimit && newSkills.length >= MAX_NEW_PER_SAVE
 
-  const options = matches.map((t) => ({ kind: 'tag', tag: t }))
+  const options = visibleMatches.map((t) => ({ kind: 'tag', tag: t }))
   if (canAddNew) options.push({ kind: 'new', name: cleaned })
-
-  const showDropdown = open && needle.length > 0
   const safeActive = options.length ? Math.min(active, options.length - 1) : 0
 
+  useEffect(() => {
+    if (!open) return
+    searchRef.current?.focus()
+    const onPointerDown = (e) => {
+      if (!boxRef.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [open])
+
+  const openDropdown = () => {
+    if (atLimit) return
+    setVisibleCount(PAGE_SIZE)
+    setActive(0)
+    setOpen(true)
+  }
+
+  const closeDropdown = () => {
+    setOpen(false)
+    setQuery('')
+    setVisibleCount(PAGE_SIZE)
+    setActive(0)
+  }
+
   const pickOption = (opt) => {
-    if (!opt) return
+    if (!opt || atLimit) return
+    const willHitLimit = totalSelected + 1 >= max
     if (opt.kind === 'tag') {
-      if (atLimit) return
       onToggleId(opt.tag.id)
     } else if (canAddNew) {
       onAddNew(opt.name)
+      setQuery('')
+      setVisibleCount(PAGE_SIZE)
     }
-    setQuery('')
     setActive(0)
-    setOpen(false)
-    inputRef.current?.focus()
+    if (willHitLimit) {
+      closeDropdown()
+      triggerRef.current?.focus()
+    } else {
+      searchRef.current?.focus()
+    }
   }
 
-  const onKeyDown = (e) => {
+  const onSearchChange = (e) => {
+    setQuery(e.target.value)
+    setVisibleCount(PAGE_SIZE)
+    setActive(0)
+  }
+
+  const onSearchKeyDown = (e) => {
     if (e.key === 'Escape') {
+      e.preventDefault()
       setOpen(false)
+      triggerRef.current?.focus()
       return
     }
-    if (e.key === 'ArrowDown' && showDropdown && options.length) {
+    if (e.key === 'ArrowDown' && options.length) {
       e.preventDefault()
       setActive((i) => (i + 1) % options.length)
-    } else if (e.key === 'ArrowUp' && showDropdown && options.length) {
+    } else if (e.key === 'ArrowUp' && options.length) {
       e.preventDefault()
       setActive((i) => (i + options.length - 1) % options.length)
-    } else if (e.key === 'Enter' && needle) {
-      // Never submit the whole Profile form when pressing Enter in the skill search box.
+    } else if (e.key === 'Enter') {
+      // Never submit the whole Profile form when pressing Enter inside the dropdown search.
       e.preventDefault()
       if (options.length) pickOption(options[safeActive])
     }
   }
 
-  const quickSuggestions = available.slice(0, QUICK_SUGGESTIONS)
+  const onTriggerKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (open) setOpen(false)
+      else openDropdown()
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault()
+      setOpen(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -133,7 +183,7 @@ export default function SkillsPicker({
         </div>
         {selectedTags.length === 0 && newSkills.length === 0 ? (
           <p className="rounded-xl border border-dashed border-fg/12 bg-fg/[0.02] px-3.5 py-2.5 text-sm text-fg/45">
-            No skills added yet. Search below to pick what you know.
+            No skills added yet. Choose from the dropdown below.
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -142,7 +192,7 @@ export default function SkillsPicker({
                 key={t.id}
                 className="inline-flex items-center gap-1.5 rounded-full border border-yzi-orange/50 bg-yzi-orange/12 py-1 pl-3 pr-1.5 text-sm text-fg"
               >
-                <span className="truncate max-w-[14rem]">{t.label}</span>
+                <span className="max-w-[14rem] truncate">{t.label}</span>
                 <button
                   type="button"
                   onClick={() => onToggleId(t.id)}
@@ -158,7 +208,7 @@ export default function SkillsPicker({
                 key={`new-${name}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-yzi-orange/60 bg-yzi-orange/10 py-1 pl-3 pr-1.5 text-sm text-fg"
               >
-                <span className="truncate max-w-[12rem]">{name}</span>
+                <span className="max-w-[12rem] truncate">{name}</span>
                 <span className="rounded-full bg-fg/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fg/60">new</span>
                 <button
                   type="button"
@@ -179,68 +229,98 @@ export default function SkillsPicker({
         )}
       </div>
 
-      {/* Search combobox */}
-      <div
-        ref={boxRef}
-        className="relative"
-        onBlur={(e) => {
-          if (!boxRef.current?.contains(e.relatedTarget)) setOpen(false)
-        }}
-      >
-        <div className="relative">
-          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
-          <input
-            ref={inputRef}
-            type="text"
-            role="combobox"
-            aria-label="Search or add a skill"
-            aria-expanded={showDropdown}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={showDropdown && options.length ? `${listId}-${safeActive}` : undefined}
-            className={`${INPUT} pl-10 ${query ? 'pr-9' : ''}`}
-            placeholder={atLimit ? `Limit of ${max} skills reached` : 'Search or add a skill (e.g. Excel, Sales, React)'}
-            maxLength={40}
-            value={query}
-            disabled={atLimit}
-            autoComplete="off"
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setActive(0)
-              setOpen(true)
-            }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={onKeyDown}
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('')
-                setActive(0)
-                inputRef.current?.focus()
-              }}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-fg/45 transition hover:bg-fg/10 hover:text-fg"
-            >
-              <Icon name="x" className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+      {/* Paginated searchable dropdown */}
+      <div ref={boxRef} className="relative">
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={atLimit}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => (open ? setOpen(false) : openDropdown())}
+          onKeyDown={onTriggerKeyDown}
+          className={`${INPUT} flex items-center justify-between gap-2 text-left ${atLimit ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+        >
+          <span className={`flex min-w-0 items-center gap-2.5 truncate ${atLimit ? 'text-fg/45' : 'text-fg/65'}`}>
+            <Icon name="search" className="h-4 w-4 shrink-0 text-fg/40" />
+            <span className="truncate">
+              {atLimit ? `Limit of ${max} skills reached` : 'Select or add a skill…'}
+            </span>
+          </span>
+          <Icon name="chevronDown" className={`h-4 w-4 shrink-0 text-fg/45 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
 
-        {showDropdown && (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label="Matching skills"
-            className="absolute left-0 right-0 z-30 mt-2 max-h-60 overflow-y-auto rounded-2xl border border-fg/10 bg-card py-1.5 shadow-2xl shadow-black/40 light:shadow-black/10"
-          >
-            {options.map((opt, i) => {
-              const isAct = i === safeActive
-              if (opt.kind === 'new') {
+        {open && (
+          <div className="absolute left-0 right-0 z-30 mt-2 overflow-hidden rounded-2xl border border-fg/10 bg-card shadow-2xl shadow-black/40 light:shadow-black/10">
+            {/* Search input — filters immediately on every character */}
+            <div className="relative border-b border-fg/10 p-2">
+              <Icon name="search" className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg/40" />
+              <input
+                ref={searchRef}
+                type="text"
+                role="combobox"
+                aria-label="Search or add a skill"
+                aria-expanded={open}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={options.length ? `${listId}-${safeActive}` : undefined}
+                className="w-full rounded-xl border border-fg/10 bg-fg/[0.03] py-2 pl-9 pr-8 text-sm text-fg placeholder:text-fg/40 focus:border-yzi-orange/60 focus:outline-none"
+                placeholder="Type to search or add a skill…"
+                maxLength={40}
+                value={query}
+                autoComplete="off"
+                onChange={onSearchChange}
+                onKeyDown={onSearchKeyDown}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('')
+                    setVisibleCount(PAGE_SIZE)
+                    setActive(0)
+                    searchRef.current?.focus()
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-4 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-fg/45 transition hover:bg-fg/10 hover:text-fg"
+                >
+                  <Icon name="x" className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Results list (10 at a time, ascending order) */}
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="Available skills"
+              className="max-h-72 overflow-y-auto py-1"
+            >
+              {options.map((opt, i) => {
+                const isAct = i === safeActive
+                if (opt.kind === 'new') {
+                  return (
+                    <li
+                      key={`add-${opt.name}`}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={isAct}
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        pickOption(opt)
+                      }}
+                      onMouseEnter={() => setActive(i)}
+                      className={`flex cursor-pointer items-center gap-2 border-t border-fg/[0.07] px-3.5 py-2.5 text-sm ${isAct ? 'bg-yzi-orange/12 text-fg' : 'text-accent-orange-fg'}`}
+                    >
+                      <Icon name="plus" className="h-4 w-4 shrink-0" />
+                      <span>Add <strong>"{opt.name}"</strong> as a new skill</span>
+                    </li>
+                  )
+                }
                 return (
                   <li
-                    key={`add-${opt.name}`}
+                    key={opt.tag.id}
                     id={`${listId}-${i}`}
                     role="option"
                     aria-selected={isAct}
@@ -249,46 +329,46 @@ export default function SkillsPicker({
                       pickOption(opt)
                     }}
                     onMouseEnter={() => setActive(i)}
-                    className={`flex cursor-pointer items-center gap-2 border-t border-fg/[0.07] px-3.5 py-2.5 text-sm ${isAct ? 'bg-yzi-orange/12 text-fg' : 'text-accent-orange-fg'}`}
+                    className={`flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-sm ${isAct ? 'bg-fg/[0.07] text-fg' : 'text-fg/80'}`}
                   >
-                    <Icon name="plus" className="h-4 w-4 shrink-0" />
-                    <span>Add <strong>"{opt.name}"</strong> as a new skill</span>
+                    <span className="truncate">{opt.tag.label}</span>
+                    <Icon name="plus" className="h-3.5 w-3.5 shrink-0 text-fg/35" />
                   </li>
                 )
-              }
-              return (
-                <li
-                  key={opt.tag.id}
-                  id={`${listId}-${i}`}
-                  role="option"
-                  aria-selected={isAct}
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    pickOption(opt)
-                  }}
-                  onMouseEnter={() => setActive(i)}
-                  className={`flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-sm ${isAct ? 'bg-fg/[0.07] text-fg' : 'text-fg/80'}`}
-                >
-                  <span className="truncate">{opt.tag.label}</span>
-                  <Icon name="plus" className="h-3.5 w-3.5 shrink-0 text-fg/35" />
+              })}
+
+              {options.length === 0 && (
+                <li className="px-3.5 py-3 text-sm text-fg/55">
+                  {exactExists
+                    ? `"${cleaned}" is already added.`
+                    : newLimitHit
+                      ? `You can add up to ${MAX_NEW_PER_SAVE} new skills per save. Save your profile to add more.`
+                      : needle
+                        ? 'No matching skills. Use 2 to 40 letters, numbers, spaces, &, - or .'
+                        : 'All available skills are already selected.'}
                 </li>
-              )
-            })}
-            {totalMatches > matches.length && (
-              <li className="px-3.5 py-1.5 text-xs text-fg/45">
-                Showing {matches.length} of {totalMatches} matches — keep typing to narrow.
-              </li>
+              )}
+            </ul>
+
+            {/* Footer: Load 10 more + count */}
+            {allMatches.length > 0 && (
+              <div className="flex items-center justify-between gap-2 border-t border-fg/10 bg-fg/[0.02] px-3.5 py-2">
+                <span className="text-xs tabular-nums text-fg/45">
+                  Showing {visibleMatches.length} of {allMatches.length}
+                </span>
+                {remaining > 0 && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
+                    className="rounded-full border border-fg/15 bg-card px-3 py-1 text-xs font-medium text-fg/80 transition hover:border-yzi-orange/50 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60"
+                  >
+                    Load {nextBatch} more
+                  </button>
+                )}
+              </div>
             )}
-            {options.length === 0 && (
-              <li className="px-3.5 py-2.5 text-sm text-fg/55">
-                {exactExists
-                  ? `"${cleaned}" is already added.`
-                  : newLimitHit
-                    ? `You can add up to ${MAX_NEW_PER_SAVE} new skills per save. Save your profile to add more.`
-                    : 'No matching skills. Use 2 to 40 letters, numbers, spaces, &, - or .'}
-              </li>
-            )}
-          </ul>
+          </div>
         )}
       </div>
 
@@ -296,54 +376,6 @@ export default function SkillsPicker({
         <p className="text-xs text-amber-400 light:text-amber-700">
           You have picked the maximum of {max} skills. Remove one above to add another.
         </p>
-      )}
-
-      {/* Compact suggestions + collapsible browser (no wall of 100+ pills) */}
-      {!atLimit && !needle && available.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-fg/45">Suggestions:</span>
-            {quickSuggestions.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onToggleId(t.id)}
-                className="inline-flex items-center gap-1 rounded-full border border-fg/12 bg-fg/[0.03] px-3 py-1 text-xs text-fg/75 transition hover:border-fg/30 hover:bg-fg/[0.06] hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60"
-              >
-                <Icon name="plus" className="h-3 w-3 text-fg/40" />
-                {t.label}
-              </button>
-            ))}
-            {available.length > QUICK_SUGGESTIONS && (
-              <button
-                type="button"
-                aria-expanded={browseOpen}
-                onClick={() => setBrowseOpen((v) => !v)}
-                className="ml-auto text-xs font-medium text-fg/60 underline-offset-4 transition hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60"
-              >
-                {browseOpen ? 'Hide all' : `Browse all (${available.length})`}
-              </button>
-            )}
-          </div>
-
-          {browseOpen && (
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-fg/10 bg-fg/[0.02] p-3">
-              <div className="flex flex-wrap gap-2">
-                {available.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => onToggleId(t.id)}
-                    className="inline-flex items-center gap-1 rounded-full border border-fg/12 bg-card/70 px-3 py-1 text-xs text-fg/75 transition hover:border-yzi-orange/40 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60"
-                  >
-                    <Icon name="plus" className="h-3 w-3 text-fg/35" />
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
       )}
     </div>
   )

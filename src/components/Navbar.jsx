@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import Logo from './Logo'
 import ChoiceModal from './ChoiceModal'
 import ThemeToggle from '../theme/ThemeToggle'
@@ -25,11 +25,23 @@ const IDLE = 'after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-
 const navLink = ({ isActive }) => `${NAV_LINK_CLASS} ${isActive ? 'text-fg after:scale-x-100' : IDLE}`
 const mobileLink = ({ isActive }) => `block py-2 ${isActive ? 'font-medium text-fg' : 'text-fg/90'}`
 
-function Navbar() {
+const isLinkActive = (to, isActive, pathname) =>
+  isActive ||
+  (to.startsWith('/recruitment') && pathname.startsWith('/recruitment')) ||
+  (to === '/business/requirements' && pathname.startsWith('/business/requirements')) ||
+  (to === '/business' && pathname.startsWith('/business/talent'))
+
+function Navbar({ onSignOut, keepReturnTo = false }) {
   const [isChoiceOpen, setIsChoiceOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const location = useLocation()
   const { me } = useMe()
   const links = mainLinks(me)
+  const handleSignOut = onSignOut || (() => signOut())
+  const onSignIn = location.pathname === '/signin'
+  const signInTo = keepReturnTo && !onSignIn
+    ? `/signin?next=${encodeURIComponent(location.pathname + location.search)}`
+    : '/signin'
 
   return (
     <>
@@ -40,14 +52,23 @@ function Navbar() {
           
           {/* Logo */}
           <div className="flex items-center">
-            <Logo className="h-10 md:h-12" />
+            <Link to="/" aria-label="YZI Works home" className="flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60">
+              <Logo className="h-10 md:h-12" />
+            </Link>
           </div>
 
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8 text-sm text-fg/80">
-            {/* Spec 0008 AC-1: the same items, in the same order, as the marketplace header (MpShell). */}
+            {/* Spec 0008 AC-1: one shared menu across the whole site (MpShell renders this Navbar too). */}
             {links.map(([to, label]) => (
-              <NavLink key={to} to={to} end={to === '/business'} className={navLink}>{label}</NavLink>
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/business'}
+                className={({ isActive }) => navLink({ isActive: isLinkActive(to, isActive, location.pathname) })}
+              >
+                {label}
+              </NavLink>
             ))}
           </div>
 
@@ -55,9 +76,9 @@ function Navbar() {
               signed in people. */}
           <div className="hidden md:flex items-center gap-4">
           {me ? (
-            <AccountMenu me={me} onSignOut={() => signOut()} />
+            <AccountMenu me={me} onSignOut={handleSignOut} />
           ) : (
-            <Link to="/signin" className={`${NAV_LINK_CLASS} ${IDLE} text-sm text-fg/80`}>Sign in</Link>
+            <Link to={signInTo} className={`${NAV_LINK_CLASS} ${IDLE} text-sm text-fg/80`}>Sign in</Link>
           )}
           {!me && (
             <button
@@ -72,7 +93,7 @@ function Navbar() {
           {/* Mobile: theme toggle, the account menu when signed in, and the hamburger */}
           <div className="md:hidden flex items-center gap-3">
             <ThemeToggle variant="compact" />
-            {me && <AccountMenu me={me} onSignOut={() => signOut()} />}
+            {me && <AccountMenu me={me} onSignOut={handleSignOut} />}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-expanded={isMobileMenuOpen}
@@ -102,12 +123,12 @@ function Navbar() {
                 to={to}
                 end={to === '/business'}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className={mobileLink}
+                className={({ isActive }) => mobileLink({ isActive: isLinkActive(to, isActive, location.pathname) })}
               >
                 {label}
               </NavLink>
             ))}
-            {!me && <Link to="/signin" onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">Sign in</Link>}
+            {!me && <Link to={signInTo} onClick={() => setIsMobileMenuOpen(false)} className="block text-fg/90 py-2">Sign in</Link>}
             <div className="flex items-center justify-between py-2">
               <span className="text-fg/90">Theme</span>
               <ThemeToggle variant="inline" />
