@@ -12,6 +12,10 @@ import { signInWithGoogle as googlePopup } from '../utils/googleAuth'
 import { loadMsg91Script, openMsg91OTP } from '../utils/msg91'
 import { getDemoStatus, signInWithDemoEmail, signInWithEmail, signInWithGoogleToken, signInWithPhone } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { privatePageSeo } from '../config/seo'
+
+const SIGNIN_SEO = privatePageSeo('Sign in', '/signin')
 
 const MOCK = import.meta.env.DEV // the developer sign in shows only on `npm run dev`
 
@@ -69,9 +73,7 @@ export default function SignIn() {
   const [demoEmail, setDemoEmail] = useState('')
   const [demoOpen, setDemoOpen] = useState(false)
 
-  useEffect(() => {
-    document.title = 'Sign in · YZI Works'
-  }, [])
+  usePageSeo(SIGNIN_SEO)
   useEffect(() => {
     getDemoStatus().then((r) => setDemoOn(Boolean(r.ok && r.data?.enabled)))
   }, [])

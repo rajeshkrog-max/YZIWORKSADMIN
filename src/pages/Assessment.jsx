@@ -9,6 +9,11 @@ import { getAssessment, sendAssessment } from '../services/assessmentService'
 import { errorMessage } from '../services/marketplaceApi'
 import { ANSWER_MAX, ANSWER_MIN } from '../../netlify/lib/marketplace/assessment.js'
 import { findContact } from '../../netlify/lib/fields/contact.js'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { privatePageSeo } from '../config/seo'
+
+const EMPLOYER_ASSESSMENT_SEO = privatePageSeo('Hiring readiness check', '/business/assessment')
+const CANDIDATE_ASSESSMENT_SEO = privatePageSeo('Work readiness check', '/assessment')
 
 function Result({ attempt, heading }) {
   return (
@@ -39,9 +44,7 @@ export default function Assessment({ kind = 'candidate' }) {
   const back = kind === 'employer' ? { to: '/business', label: 'Back to my business' } : { to: '/dashboard', label: 'Back to Dashboard' }
   const path = kind === 'employer' ? '/business/assessment' : '/assessment'
 
-  useEffect(() => {
-    document.title = `${kind === 'employer' ? 'Hiring readiness' : 'Work readiness'} check · YZI Works`
-  }, [kind])
+  usePageSeo(kind === 'employer' ? EMPLOYER_ASSESSMENT_SEO : CANDIDATE_ASSESSMENT_SEO)
   useEffect(() => {
     if (!loading && !me) navigate(`/signin?next=${encodeURIComponent(path)}`, { replace: true })
     else if (kind === 'candidate' && isBusinessOnly(me)) navigate('/business', { replace: true })

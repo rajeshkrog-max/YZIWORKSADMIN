@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /recruitment
+Disallow: /dashboard
 Disallow: /hr
 Disallow: /my-work
 Disallow: /profile

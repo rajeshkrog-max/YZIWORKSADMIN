@@ -87,8 +87,8 @@ export async function startTestApp({ owner = 'owner@app.test', llmCall = null, s
     return { ...person, profileId: profile.id }
   }
 
-  const guest = async (path) => {
-    const r = await fetch(`${base}/api/marketplace${path}`)
+  const guest = async (path, { method = 'GET' } = {}) => {
+    const r = await fetch(`${base}/api/marketplace${path}`, { method })
     const text = await r.text()
     let body = null
     try {

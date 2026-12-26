@@ -18,6 +18,10 @@ import CityPicker from '../components/marketplace/CityPicker'
 import FieldError from '../components/forms/FieldError'
 import { badClass, numberInput, useFieldForm } from '../components/forms/useFieldForm'
 import { profileScreen } from '../../netlify/lib/fields/forms.js'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { privatePageSeo } from '../config/seo'
+
+const PROFILE_SEO = privatePageSeo('My profile', '/profile')
 import { skillName } from '../../netlify/lib/fields/kinds.js'
 
 const WORK_MODES = [
@@ -179,8 +183,8 @@ function Editor() {
     Promise.all(['engagement_type', 'city', 'skill'].map((k) => listPublicTags(k, { limit: k === 'city' ? 500 : 100 }))).then(([e, c, s]) =>
       setTags({ engagement_type: e.data?.items ?? [], city: c.data?.items ?? [], skill: s.data?.items ?? [] }),
     )
+  usePageSeo(PROFILE_SEO)
   useEffect(() => {
-    document.title = 'My profile · YZI Works'
     load()
     loadTags()
   }, [])

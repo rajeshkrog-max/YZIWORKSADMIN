@@ -1,13 +1,14 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { privatePageSeo } from '../config/seo'
+
+const NOT_FOUND_SEO = { ...privatePageSeo('Page not found', '/'), canonical: null }
 
 /** Any address the site does not know (spec 0010 AC-8): the site bar, a plain message, and ways back. */
 export default function NotFound() {
-  useEffect(() => {
-    document.title = 'Page not found · YZI Works'
-  }, [])
+  usePageSeo(NOT_FOUND_SEO)
   return (
     <div className="min-h-screen bg-surface text-fg flex flex-col">
       <Navbar />

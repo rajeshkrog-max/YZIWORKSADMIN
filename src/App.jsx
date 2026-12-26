@@ -8,8 +8,11 @@ import Policies from './pages/Policies'
 import NotFound from './pages/NotFound'
 import AnnouncementBar from './components/AnnouncementBar'
 
-// Marketplace (spec 0007): loaded on demand so the existing pages stay as light as before.
-const Jobs = lazy(() => import('./pages/Jobs'))
+import Jobs from './pages/Jobs'
+import Business from './pages/Business'
+
+// Marketplace (spec 0007): auth/HR pages load on demand so the public pages stay light;
+// Jobs (/work) and Business (/business) stay eager so crawlers and visitors never see a blank fallback shell.
 const JobDetail = lazy(() => import('./pages/JobDetail'))
 const SignIn = lazy(() => import('./pages/SignIn'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -24,7 +27,6 @@ const HrIntake = lazy(() => import('./pages/HrIntake'))
 const HrApplications = lazy(() => import('./pages/HrApplications'))
 const HrPayments = lazy(() => import('./pages/HrPayments'))
 const Assessment = lazy(() => import('./pages/Assessment'))
-const Business = lazy(() => import('./pages/Business'))
 const BusinessRequirement = lazy(() => import('./pages/BusinessRequirement'))
 const BusinessRequirements = lazy(() => import('./pages/BusinessRequirements'))
 const HrEmployers = lazy(() => import('./pages/HrEmployers'))

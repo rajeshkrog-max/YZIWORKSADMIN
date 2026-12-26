@@ -1,14 +1,13 @@
-import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
 import WorkList from '../components/marketplace/WorkList'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
 // Find Work (spec 0016, 0019): two tabs, "On YZI Works" and "Around the Web" (/work?feed=web), newest first, with the same filters.
 export default function Jobs() {
   const [params, setParams] = useSearchParams()
-  useEffect(() => {
-    document.title = 'Find Work · YZI Works'
-  }, [])
+  usePageSeo(PUBLIC_ROUTES_SEO['/work'])
   return (
     <MpShell>
       <section className="relative motion-safe:animate-rise">

@@ -7,8 +7,11 @@ import PoweredBy from '../components/PoweredBy'
 import AIAdvantage from '../components/AIAdvantage'
 import FinalCTA from '../components/FinalCTA'
 import Footer from '../components/Footer'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
 function Home() {
+  usePageSeo(PUBLIC_ROUTES_SEO['/'])
   return (
     <div className="min-h-screen bg-yzi-black text-fg">
       <Navbar />

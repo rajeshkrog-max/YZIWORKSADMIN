@@ -13,6 +13,8 @@ import { isBusinessOnly } from '../components/marketplace/menuRules'
 import { getMyBusiness, saveMyBusiness, signUpBusiness } from '../services/businessService'
 import { getMe } from '../services/marketplaceAuthService'
 import { errorMessage } from '../services/marketplaceApi'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
 const digitsOf = (v) => String(v ?? '').replace(/\D/g, '').slice(-10)
 
@@ -117,9 +119,7 @@ function Details({ business, onSaved }) {
 export default function Business() {
   const { me, loading } = useMe()
   const [business, setBusiness] = useState(undefined)
-  useEffect(() => {
-    document.title = 'Find People · YZI Works'
-  }, [])
+  usePageSeo(PUBLIC_ROUTES_SEO['/business'])
   const userId = me?.id
   useEffect(() => {
     if (!userId) return
@@ -127,7 +127,7 @@ export default function Business() {
   }, [userId])
 
   const header = <PageHeader title="Find the right people" subtitle="Tell us who you need. We find, check and send you good candidates." />
-  if (loading) return <MpShell><Spinner /></MpShell>
+  if (loading) return <MpShell>{header}<div className="mt-8"><Spinner /></div></MpShell>
   if (!me) {
     return (
       <MpShell>

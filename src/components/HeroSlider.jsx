@@ -28,6 +28,13 @@ const HOME_LIGHT_PHONE_SLIDES = [phoneLight1, phoneLight2, phoneLight3, phoneLig
 const SWIPE_THRESHOLD = 45 // px — how far a touch must move to count as a swipe, not a tap
 const AUTOPLAY_MS = 10000  // desktop-only autoplay speed (10 s, 22 Dec 2026 request; the dots and swipe still work by hand)
 
+const HOME_SLIDE_ALTS = [
+  'YZI Works — AI-powered flexible work platform connecting talent and businesses',
+  'Find flexible full-time, part-time, freelance, and project opportunities across India',
+  'Hire verified, matched talent faster for your business requirements',
+  'Prepare for your next opportunity with Meet AI Sera',
+]
+
 // Home and Meet Sera share this slider (same frame, height, dots, autoplay,
 // swipe and full-screen viewer); only the slide sets differ.
 // Pass darkSlides/lightSlides as module-level arrays so they stay stable.
@@ -38,6 +45,7 @@ function HeroSlider({
   lightPhoneSlides = HOME_LIGHT_PHONE_SLIDES,
   phoneAspect = 'aspect-[900/1180]', // the shape of the phone images (a full class name, for Tailwind)
   altLabel = 'YZI Works slide',
+  altTexts = HOME_SLIDE_ALTS,
 }) {
   const { isDark } = useTheme()
   const slides = isDark ? darkSlides : lightSlides
@@ -141,7 +149,7 @@ function HeroSlider({
                   <source media="(max-width: 767px)" srcSet={phoneSlides[index]} />
                   <img
                     src={slide}
-                    alt={`${altLabel} ${index + 1}`}
+                    alt={altTexts[index] ?? `${altLabel} ${index + 1}`}
                     className="w-full h-full object-cover md:object-contain md:object-center"
                   />
                 </picture>
@@ -182,7 +190,7 @@ function HeroSlider({
 
       {/* ===== Full Image Viewer (Mobile only) ===== */}
       {isViewerOpen && (
-        <SlideViewer src={phoneSlides[current]} alt={`${altLabel} ${current + 1}`} onClose={closeViewer} />
+        <SlideViewer src={phoneSlides[current]} alt={altTexts[current] ?? `${altLabel} ${current + 1}`} onClose={closeViewer} />
       )}
     </>
   )

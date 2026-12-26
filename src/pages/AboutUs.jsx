@@ -5,6 +5,8 @@ import OurVerticals from '../components/OurVerticals'
 import PhotoWall from '../components/PhotoWall'
 import aboutHero from '../assets/aboutus/aboutushero.webp'
 import onceImage from '../assets/aboutus/once.webp'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
 const testimonials = [
   {
@@ -35,6 +37,7 @@ const testimonials = [
 ]
 
 function AboutUs() {
+  usePageSeo(PUBLIC_ROUTES_SEO['/about'])
   return (
     <div className="min-h-screen bg-surface text-fg">
       {/* Spec 0008 AC-1: the same navigation bar as every other page (owner, 4 Dec 2026). */}

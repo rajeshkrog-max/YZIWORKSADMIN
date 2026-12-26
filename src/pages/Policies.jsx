@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import Footer from '../components/Footer'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
 import BackLink from '../components/BackLink'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
 const UPDATED = '22 December 2026'
 const CONTACT_EMAIL = 'support@yziworks.com'
@@ -119,6 +121,7 @@ const PAGES = {
 }
 
 function Policies({ page }) {
+  usePageSeo(PUBLIC_ROUTES_SEO[page === 'terms' ? '/terms' : '/refund-policy'])
   const { title, sections } = PAGES[page]
   return (
     <div className="min-h-screen bg-surface text-fg">

@@ -14,6 +14,10 @@ import { listMyApplications, listMyMatches } from '../services/myWorkService'
 import { listMyFeedApplications } from '../services/feedJobsService'
 import { errorMessage } from '../services/marketplaceApi'
 import { MISSING_LABELS } from '../../netlify/lib/marketplace/profileRules.js'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { privatePageSeo } from '../config/seo'
+
+const DASHBOARD_SEO = privatePageSeo('Dashboard', '/dashboard')
 
 const STATUS_TONE = { applied: 'neutral', shortlisted: 'info', submitted_to_employer: 'info', interviewing: 'brand', selected: 'ok', rejected: 'muted', withdrawn: 'muted' }
 
@@ -186,9 +190,7 @@ function Applications() {
 export default function MyWork() {
   const { me, loading } = useMe()
   const navigate = useNavigate()
-  useEffect(() => {
-    document.title = 'Dashboard · YZI Works'
-  }, [])
+  usePageSeo(DASHBOARD_SEO)
   useEffect(() => {
     if (!loading && !me) navigate('/signin?next=%2Fdashboard', { replace: true })
     // A business account has no worker dashboard: its home is My Requirements.

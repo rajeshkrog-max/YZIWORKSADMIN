@@ -1,6 +1,20 @@
 import { Suspense, lazy, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import partnerLogo from '../assets/partner1.png'
+
+const PLATFORM_LINKS = [
+  ['/work', 'Find Work'],
+  ['/business', 'Find People'],
+  ['/meet-sera', 'Meet AI Sera'],
+  ['/about', 'About Us'],
+  ['/application-process', 'Application Process'],
+]
+
+const POLICY_LINKS = [
+  ['/terms', 'Terms of Use'],
+  ['/refund-policy', 'Refund Policy'],
+]
 
 const ContactModal = lazy(() => import('./ContactModal'))
 
@@ -109,6 +123,23 @@ function Footer() {
             </div>
           </div>
         </div>
+
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center md:justify-between gap-x-6 gap-y-3 pb-8 text-sm text-fg/60">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {PLATFORM_LINKS.map(([to, label]) => (
+              <Link key={to} to={to} className="hover:text-fg transition-colors">
+                {label}
+              </Link>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {POLICY_LINKS.map(([to, label]) => (
+              <Link key={to} to={to} className="hover:text-fg transition-colors">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </nav>
 
         <div className="w-full h-px bg-fg/10" />
 

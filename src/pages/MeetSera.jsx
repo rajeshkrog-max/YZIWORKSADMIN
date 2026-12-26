@@ -24,6 +24,8 @@ import { signOut } from '../services/marketplaceAuthService'
 import { isDevMock } from '../services/seraMockCall'
 import SeraDevPanel from '../components/sera/dev/SeraDevPanel'
 import { getChosenOffer } from '../shared/seraSession'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
 import seraSlide1Dark from '../assets/sera_hero/slide1dark.webp'
 import seraSlide2Dark from '../assets/sera_hero/slide2dark.webp'
 import seraSlide3Dark from '../assets/sera_hero/slide3dark.webp'
@@ -76,7 +78,15 @@ const noop = () => {}
 // Screens where a call is starting, live or ending: no Sign Out there.
 const SIGN_OUT_HIDDEN_ON = ['preparing', 'interview', 'wrapup']
 
+const SERA_SLIDE_ALTS = [
+  'Meet AI Sera — AI-powered resume review and matching',
+  'Three short voice interview rounds with Sera, Vinit, and Sonia',
+  'Detailed PDF report highlighting interview strengths and gaps',
+  'Flexible work preparation built around your resume and goals',
+]
+
 function MeetSera() {
+  usePageSeo(PUBLIC_ROUTES_SEO['/meet-sera'])
   // Practice (spec 0016): /meet-sera?practice=<job id> opens the sign in for ONE real job from the job feed. The saved session of
   // this tab is dropped BEFORE the hook looks for it, and the address is cleaned so a refresh does not start over.
   const [practiceId] = useState(() => {
@@ -259,6 +269,7 @@ function MeetSera() {
             lightPhoneSlides={SERA_LIGHT_PHONE_SLIDES}
             phoneAspect="aspect-square"
             altLabel="Meet Sera slide"
+            altTexts={SERA_SLIDE_ALTS}
           />
           <SeraLanding
             onStart={() => { setPractice(null); setLoginTab('visitor'); view.goToSignIn() }}

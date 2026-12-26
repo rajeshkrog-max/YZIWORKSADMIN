@@ -128,10 +128,13 @@ function PoweredBy() {
             className="flex items-center gap-10 will-change-transform"
             style={{ width: 'max-content' }}
           >
-            {logos.map((partner, i) => (
+            {logos.map((partner, i) => {
+              const isClone = i >= partners.length
+              return (
               <div
                 key={i}
                 ref={(el) => (tileRefs.current[i] = el)}
+                aria-hidden={isClone || undefined}
                 className="flex-shrink-0 w-44 h-24 flex items-center justify-center
                            bg-white rounded-2xl px-4 py-3
                            border border-fg/10
@@ -141,12 +144,13 @@ function PoweredBy() {
               >
                 <img
                   src={partner.src}
-                  alt={partner.alt}
+                  alt={isClone ? '' : partner.alt}
                   className="max-h-full max-w-full w-auto h-auto object-contain"
                   draggable={false}
                 />
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </div>

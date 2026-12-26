@@ -41,6 +41,7 @@ function WallRow({ row, direction, baseIndex, spotlightIndex, onTap }) {
     <div className={`wall-row overflow-hidden ${isAnySpotlit ? 'wall-row-paused' : ''}`}>
       <div className={`wall-track flex gap-4 md:gap-5 ${direction === 'right' ? 'wall-track-right' : 'wall-track-left'}`}>
         {tiles.map((src, i) => {
+          const isClone = i >= row.length
           const globalIndex = baseIndex + (i % row.length)
           const isActive = spotlightIndex === globalIndex
           const isDimmed = isAnySpotlit && !isActive
@@ -50,13 +51,15 @@ function WallRow({ row, direction, baseIndex, spotlightIndex, onTap }) {
               key={i}
               type="button"
               onClick={() => onTap(globalIndex)}
+              aria-hidden={isClone || undefined}
+              tabIndex={isClone ? -1 : undefined}
               className={`wall-tile relative flex-shrink-0 rounded-2xl overflow-hidden focus:outline-none ${
                 isActive ? 'wall-tile-active' : ''
               } ${isDimmed ? 'wall-tile-dimmed' : ''}`}
             >
               <img
                 src={src}
-                alt=""
+                alt={isClone ? '' : `Young Zone India community event photo ${globalIndex + 1}`}
                 draggable={false}
                 className="h-56 md:h-72 lg:h-80 w-auto max-w-none object-cover"
               />
@@ -108,7 +111,7 @@ function Lightbox({ index, onClose, onPrev, onNext }) {
       <img
         key={index}
         src={photos[index]}
-        alt=""
+        alt={`Young Zone India community event photo ${index + 1}`}
         onClick={(e) => e.stopPropagation()}
         className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl shadow-2xl animate-lightbox-image"
       />
