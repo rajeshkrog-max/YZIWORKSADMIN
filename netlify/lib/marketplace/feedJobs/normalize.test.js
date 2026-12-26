@@ -56,12 +56,13 @@ test('Arbeitnow: a German city with no country named is in Germany, working stud
   assert.equal(job.postedAt.getTime(), load('arbeitnow.json').data[0].created_at * 1000)
 })
 
-test('EMT: only open jobs, Indian time, the job code is in the text, links to their careers page', () => {
+test('EMT: only open jobs, Indian time, the job code is kept once as a tag, links to their careers page', () => {
   const rows = load('oneemt.json').data
   const job = fromOneemt(rows[0], NOW)
   assert.equal(job.company, 'EMT HR Solutions')
   assert.equal(job.url, 'https://careers.oneemt.in/')
-  assert.match(job.description, /Job code: 85/)
+  assert.deepEqual(job.tags, ['Job code 85'])
+  assert.doesNotMatch(job.description, /Job code/i)
   assert.equal(job.postedAt.toISOString(), '2026-12-15T15:14:51.000Z') // 20:44:51 IST
   assert.equal(job.country, 'Japan')
   assert.equal(fromOneemt({ ...rows[0], status: 'closed' }, NOW), null)

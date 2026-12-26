@@ -139,11 +139,11 @@ export function fromArbeitnow(raw, now = Date.now()) {
 export function fromOneemt(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || (raw.status && String(raw.status).toLowerCase() !== 'open')) return null
   const code = oneLine(raw.job_code, 20)
-  const parts = [raw.overview, raw.responsibilities && `Responsibilities:\n${raw.responsibilities}`, raw.requirements && `Requirements:\n${raw.requirements}`, code && `Job code: ${code}`]
+  const parts = [raw.overview, raw.responsibilities && `Responsibilities:\n${raw.responsibilities}`, raw.requirements && `Requirements:\n${raw.requirements}`]
   const created = String(raw.created_at ?? '').trim().replace(' ', 'T')
   return finish('oneemt', {
     sourceId: raw.id,
-    url: 'https://careers.oneemt.in/', // their page has no link per job; the job code is in the text
+    url: 'https://careers.oneemt.in/', // their page has no link per job; the job code is kept in tags
     title: raw.title,
     company: 'EMT HR Solutions',
     description: parts.filter(Boolean).join('\n\n'),
