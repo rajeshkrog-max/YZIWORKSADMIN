@@ -1,104 +1,210 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSeraInterview } from '../hooks/useSeraInterview'
 import HeroSlider from '../components/HeroSlider'
+import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import SeraNetworkBackground from '../components/sera/SeraNetworkBackground'
-import SeraHero from '../components/sera/SeraHero'
-import SeraSteps from '../components/sera/SeraSteps'
-import SeraSignIn from '../components/sera/SeraSignIn'
+import SeraLanding from '../components/sera/SeraLanding'
+import SeraMemberGate from '../components/sera/login/SeraMemberGate'
 import SeraUpload from '../components/sera/SeraUpload'
 import SeraPreparing from '../components/sera/SeraPreparing'
-import SeraInterview from '../components/sera/SeraInterview'
+import InterviewRoom from '../components/sera/interview/InterviewRoom'
 import SeraWrapup from '../components/sera/SeraWrapup'
 import SeraReport from '../components/sera/SeraReport'
 import SeraBlockedScreen from '../components/sera/SeraBlockedScreen'
+import SeraConnectionLost from '../components/sera/SeraConnectionLost'
+import SeraRestart from '../components/sera/SeraRestart'
 import FloatingThemeToggle from '../theme/FloatingThemeToggle'
-import seraSlide1Dark from '../assets/sera_hero/slide1dark.png'
-import seraSlide2Dark from '../assets/sera_hero/slide2dark.png'
-import seraSlide3Dark from '../assets/sera_hero/slide3dark.png'
-import seraSlide4Dark from '../assets/sera_hero/slide4dark.png'
-import seraSlide1Light from '../assets/sera_hero/slide1light.png'
-import seraSlide2Light from '../assets/sera_hero/slide2light.png'
-import seraSlide3Light from '../assets/sera_hero/slide3light.png'
-import seraSlide4Light from '../assets/sera_hero/slide4light.png'
+import { roundsFor } from '../config/seraRounds'
+import { getDevTestSession } from '../services/seraAuthService'
+import { clearSessionId } from '../services/seraRestoreService'
+import { getFeedJob } from '../services/feedJobsService'
+import { currentMe, onMeChange } from '../services/marketplaceAuthService'
+import { isDevMock } from '../services/seraMockCall'
+import SeraDevPanel from '../components/sera/dev/SeraDevPanel'
+import { getChosenOffer } from '../shared/seraSession'
+import { usePageSeo } from '../hooks/usePageSeo'
+import { PUBLIC_ROUTES_SEO } from '../config/seo'
+import seraSlide1Dark from '../assets/sera_hero/slide1dark.webp'
+import seraSlide2Dark from '../assets/sera_hero/slide2dark.webp'
+import seraSlide3Dark from '../assets/sera_hero/slide3dark.webp'
+import seraSlide4Dark from '../assets/sera_hero/slide4dark.webp'
+import seraSlide1Light from '../assets/sera_hero/slide1light.webp'
+import seraSlide2Light from '../assets/sera_hero/slide2light.webp'
+import seraSlide3Light from '../assets/sera_hero/slide3light.webp'
+import seraSlide4Light from '../assets/sera_hero/slide4light.webp'
+import seraPhoneDark1 from '../assets/phone/sera-dark-1.webp'
+import seraPhoneDark2 from '../assets/phone/sera-dark-2.webp'
+import seraPhoneDark3 from '../assets/phone/sera-dark-3.webp'
+import seraPhoneDark4 from '../assets/phone/sera-dark-4.webp'
+import seraPhoneLight1 from '../assets/phone/sera-light-1.webp'
+import seraPhoneLight2 from '../assets/phone/sera-light-2.webp'
+import seraPhoneLight3 from '../assets/phone/sera-light-3.webp'
+import seraPhoneLight4 from '../assets/phone/sera-light-4.webp'
 
 // Same index = same slide; the theme picks the set. Always 4.
+// New User-only pay screen (route 'visitor'), loaded on demand so students never download the
+// payment code (Razorpay loader, pricing, payment service).
+const SeraPay = lazy(() => import('../components/sera/pay/SeraPay'))
+// The older sign in card (rejoin links, and the fallback when the database is down) loads on demand, so its
+// field rules (Zod, spec 0020) are not part of every page's first download.
+const SeraLogin = lazy(() => import('../components/sera/login/SeraLogin'))
+
 const SERA_DARK_SLIDES = [seraSlide1Dark, seraSlide2Dark, seraSlide3Dark, seraSlide4Dark]
 const SERA_LIGHT_SLIDES = [seraSlide1Light, seraSlide2Light, seraSlide3Light, seraSlide4Light]
+const SERA_DARK_PHONE_SLIDES = [seraPhoneDark1, seraPhoneDark2, seraPhoneDark3, seraPhoneDark4]
+const SERA_LIGHT_PHONE_SLIDES = [seraPhoneLight1, seraPhoneLight2, seraPhoneLight3, seraPhoneLight4]
 
 // DEV ONLY — design review of the flow screens without sign-in, upload or a call:
-//   /meet-sera?preview=signin|upload|preparing|interview|wrapup|report|blocked
+//   /meet-sera?preview=signin|upload|preparing|pay|interview|wrapup|report|blocked|lost
 //   extras: &error=1 (signin/upload error line), &file=1 (upload: file chosen),
-//           &muted=1 (interview), &variant=incomplete|error (report states)
+//           &muted=1 (interview), &variant=incomplete|error|gaps (report states;
+//           gaps = a skill with no evidence + a cut-short round), &route=visitor
+//           &practice=1 (a Practice for one job)
+//           interview: &round=screening|offer|hr|final, &turn=sera-speaking|your-turn|wrapping-up,
+//                      &connecting=1 (HR → Final hand-over)
 // import.meta.env.DEV is replaced with `false` in production builds, so this
 // data and the preview branch below are removed from the shipped bundle.
 const PREVIEW = import.meta.env.DEV
   ? {
-      screens: ['signin', 'upload', 'preparing', 'interview', 'wrapup', 'report', 'blocked'],
-      profile: { name: 'Priya Sharma', email: 'priya@example.com' },
+      screens: ['signin', 'upload', 'preparing', 'pay', 'interview', 'wrapup', 'report', 'restart', 'blocked', 'lost'],
       resumeFile: { name: 'Priya_Sharma_Resume.pdf', size: 245760 },
-      resumeMeta: { originalFilename: 'Priya_Sharma_Resume.pdf', size: 245760 },
-      report: {
-        strengths: [
-          'Explains past work clearly, with concrete examples from real projects.',
-          'Calm under a follow-up question — stays on the point.',
-        ],
-        growthAreas: [
-          'Quantify results: numbers make impact easier to believe.',
-          'Shorter answers — lead with the outcome, then the detail.',
-        ],
-        seraNote: 'You clearly know your tools. Now tell the story of what changed because of your work.',
-        roadmap: [
-          { role: 'Junior Data Analyst', description: 'Where your current skills already fit today.', skills: ['Excel', 'SQL basics'] },
-          { role: 'Data Analyst', description: 'One focused step up within 6–12 months.', skills: ['Power BI', 'Python', 'Stakeholder updates'] },
-          { role: 'Analytics Lead', description: 'Where this path can go with steady growth.', skills: ['Team leading', 'Data strategy'] },
-        ],
-        resources: [
-          { topic: 'SQL', title: 'SQL for analysts — the queries you use every week', videoUrl: '#', thumbnailUrl: seraSlide1Dark },
-          { topic: 'Storytelling', title: 'How to present numbers so people remember them', videoUrl: '#', thumbnailUrl: seraSlide2Dark },
-          { topic: 'Interviews', title: 'Answering “tell me about a project” with impact', videoUrl: '#', thumbnailUrl: seraSlide3Dark },
-        ],
-      },
     }
   : null
 
 const noop = () => {}
 
+// Screens where a call is starting, live or ending: no Sign Out there.
+const SIGN_OUT_HIDDEN_ON = ['preparing', 'interview', 'wrapup']
+
+const SERA_SLIDE_ALTS = [
+  'Meet AI Sera — AI-powered resume review and matching',
+  'Three short voice interview rounds with Sera, Vinit, and Sonia',
+  'Detailed PDF report highlighting interview strengths and gaps',
+  'Flexible work preparation built around your resume and goals',
+]
+
 function MeetSera() {
+  usePageSeo(PUBLIC_ROUTES_SEO['/meet-sera'])
+  // Practice (spec 0016): /meet-sera?practice=<job id> opens the sign in for ONE real job from the job feed. The saved session of
+  // this tab is dropped BEFORE the hook looks for it, and the address is cleaned so a refresh does not start over.
+  const [practiceId] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const id = new URLSearchParams(window.location.search).get('practice')
+    if (!id) return null
+    clearSessionId()
+    window.history.replaceState(null, '', window.location.pathname)
+    return id
+  })
+  const [practice, setPractice] = useState(practiceId ? { jobId: practiceId, loading: true } : null)
+  // Back from the one sign in page: /meet-sera?start=visitor|student opens the right start at once (spec 0017).
+  const [startTab] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const v = new URLSearchParams(window.location.search).get('start')
+    if (v !== 'visitor' && v !== 'student') return null
+    clearSessionId() // a deliberate start, not a refresh: do not reopen an older tab session
+    window.history.replaceState(null, '', window.location.pathname)
+    return v
+  })
+  // The older sign in card: rejoin links and codes, and the fallback when the member service is down.
+  const [olderSignIn, setOlderSignIn] = useState(false)
   const sera = useSeraInterview()
   const location = useLocation()
+  // Which login tab the landing opened: the campus-code line opens Student.
+  const [loginTab, setLoginTab] = useState(startTab ?? 'visitor')
 
   // Dev preview overrides the screen and its data; otherwise `view` is the real hook.
   const params = new URLSearchParams(location.search)
   const previewScreen = PREVIEW?.screens.includes(params.get('preview')) ? params.get('preview') : null
-  const view = previewScreen
+  // DEV ONLY — ?testlogin=visitor|student signs in a fake profile and opens
+  // upload (mock mode on the dev server only; see getDevTestSession).
+  const testLogin = import.meta.env.DEV ? params.get('testlogin') : null
+  const { completeLogin, goToSignIn, reset } = sera
+  useEffect(() => {
+    if (startTab) goToSignIn()
+  }, [startTab, goToSignIn])
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const session = getDevTestSession(testLogin)
+    if (session) completeLogin(session)
+  }, [testLogin, completeLogin])
+
+  useEffect(() => {
+    if (!practiceId) return
+    goToSignIn()
+    let alive = true
+    getFeedJob(practiceId).then((r) => {
+      if (!alive) return
+      setPractice(r.ok ? { jobId: practiceId, title: r.data.job.title, company: r.data.job.company ?? '' } : { jobId: practiceId, gone: r.status === 404, unavailable: r.status !== 404 })
+    })
+    return () => {
+      alive = false
+    }
+  }, [practiceId, goToSignIn])
+
+  // Rejoin after a dropped call: /meet-sera?rejoin=TOKEN (visitor link from
+  // WhatsApp) opens the login with a "Continue your interview" banner.
+  // DEV ONLY — ?rejoincode=CODE pre-fills the Student tab with a rejoin code.
+  const rejoinToken = params.get('rejoin')
+  const devRejoinCode = import.meta.env.DEV ? params.get('rejoincode') : null
+  useEffect(() => {
+    if (!rejoinToken && !devRejoinCode) return
+    reset()
+    goToSignIn()
+  }, [rejoinToken, devRejoinCode, reset, goToSignIn])
+
+  // DEV ONLY — the preview's sample data is loaded on demand, so the fixtures
+  // never reach the production bundle.
+  const [previewModule, setPreviewModule] = useState(null)
+  useEffect(() => {
+    if (!import.meta.env.DEV || !previewScreen) return
+    import('../services/seraMockPreview').then((mod) => setPreviewModule(mod))
+  }, [previewScreen])
+
+  const view = previewScreen && previewModule
     ? {
         ...sera,
         screen: previewScreen,
-        profile: PREVIEW.profile,
+        // DEV ONLY — sample session + report built by the real pipeline (seraMockPreview).
+        session: {
+          ...previewModule.previewSession({
+            route: params.get('route') === 'visitor' ? 'visitor' : 'student',
+            variant: params.get('variant'),
+          }),
+          // &practice=1: a Practice for one job (spec 0016)
+          ...(params.has('practice') ? { practice: { jobId: 'preview', title: 'Senior React Developer', company: 'Acme Labs' } } : {}),
+        },
         resumeFile: params.has('file') ? PREVIEW.resumeFile : null,
-        resumeMeta: PREVIEW.resumeMeta,
-        report: params.get('variant') === 'error' ? null : PREVIEW.report,
         incomplete: params.get('variant') === 'incomplete',
         error: params.has('error') || params.get('variant') === 'error'
           ? 'Sample error — this is how a problem message looks.'
           : null,
         busy: false,
-        sessionSecondsLeft: 187,
-        phase: 'skills',
-        turnState: 'your-turn',
+        turnState: params.get('turn') ?? 'your-turn',
         turnElapsed: 27,
-        turnSeconds: 35,
+        turnSeconds: 45,
+        rounds: roundsFor(),
+        roundIndex: Math.max(0, roundsFor().findIndex((r) => r.id === params.get('round'))),
+        connectingTo: params.has('connecting') ? roundsFor().find((r) => r.id === 'final') : null,
+        roundSecondsLeft: 187,
+        chooseOffer: noop,
+        holdOfferTimer: noop,
+        offerSecondsLeft: 38,
         muted: params.has('muted'),
         blockedMessage: null,
         goToSignIn: noop,
-        signIn: noop,
+        completeLogin: noop,
         selectFile: noop,
         beginInterview: noop,
+        startInterview: noop,
+        onPaymentSuccess: noop,
+        changeResume: noop,
         toggleMute: noop,
         endCallEarly: noop,
         reset: noop,
+        lostInfo: { rejoinIssued: true },
+        resumeSession: noop,
       }
     : sera
 
@@ -107,6 +213,30 @@ function MeetSera() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [view.screen])
 
+  // The sign in, upload, pay, report and other flow screens carry the same site header as the landing, so the
+  // page never looks cut off. It is left off while a call is being set up, live or ending (22 Dec 2026).
+  const showSiteBar = view.screen !== 'hero' && !SIGN_OUT_HIDDEN_ON.includes(view.screen)
+
+  // Signing out from the site header's profile menu ends the Sera tab session too and returns to the landing.
+  const screenRef = useRef(view.screen)
+  const resetRef = useRef(view.reset)
+  useEffect(() => {
+    screenRef.current = view.screen
+    resetRef.current = view.reset
+  })
+  useEffect(() => {
+    let hadMe = Boolean(currentMe())
+    return onMeChange((u) => {
+      if (u) {
+        hadMe = true
+        return
+      }
+      if (!hadMe) return
+      hadMe = false
+      if (!SIGN_OUT_HIDDEN_ON.includes(screenRef.current)) resetRef.current()
+    })
+  }, [])
+
   const topControls = (
     <>
       {/* AnnouncementBar (src/components/AnnouncementBar.jsx) is a global
@@ -114,32 +244,42 @@ function MeetSera() {
           mobile (measured, not assumed). top-16 (64px) clears it on both
           with margin — top-6 (24px) used to sit entirely inside that band,
           so the marquee's far higher z-index just won the overlap outright. */}
-      <div className="fixed top-16 left-6 z-50">
-        <Link
-          to="/"
-          className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
-        >
-          ← Back to YZI Works
-        </Link>
-      </div>
+      {!showSiteBar && (
+        <div className="fixed left-6 top-16 z-50 flex items-center gap-3">
+          {/* With the site bar on, its logo is the way home; without it (a call is live) the plain link stays. */}
+          <Link
+            to="/"
+            className="px-5 py-2.5 rounded-full bg-fg/15 backdrop-blur-md border border-fg/25 text-fg text-sm hover:bg-fg/25 transition"
+          >
+            ← Back to YZI Works
+          </Link>
+        </div>
+      )}
 
       <FloatingThemeToggle />
     </>
   )
 
-  // Landing: hero slider → engine → steps → footer.
+  // Landing: hero slider → sales page (SeraLanding) → footer.
   if (view.screen === 'hero') {
     return (
       <div className="min-h-screen bg-surface text-fg">
-        {topControls}
+        {/* The landing has the site menu; the sign in and interview screens keep their own frame (spec 0008 AC-1). */}
+        <Navbar />
         <main>
           <HeroSlider
             darkSlides={SERA_DARK_SLIDES}
             lightSlides={SERA_LIGHT_SLIDES}
+            darkPhoneSlides={SERA_DARK_PHONE_SLIDES}
+            lightPhoneSlides={SERA_LIGHT_PHONE_SLIDES}
+            phoneAspect="aspect-square"
             altLabel="Meet Sera slide"
+            altTexts={SERA_SLIDE_ALTS}
           />
-          <SeraHero onStart={view.goToSignIn} />
-          <SeraSteps />
+          <SeraLanding
+            onStart={() => { setPractice(null); setLoginTab('visitor'); view.goToSignIn() }}
+            onStudent={() => { setPractice(null); setLoginTab('student'); view.goToSignIn() }}
+          />
         </main>
         <Footer />
       </div>
@@ -150,16 +290,48 @@ function MeetSera() {
     <div className="min-h-screen bg-surface text-fg flex flex-col">
       <SeraNetworkBackground className="fixed inset-0 z-0" />
 
+      {showSiteBar && <Navbar />}
       {topControls}
 
+      {/* DEV ONLY — mock-mode controls (simulated call, payment outcomes). */}
+      {import.meta.env.DEV && isDevMock() && <SeraDevPanel />}
+
       <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-28">
-        {view.screen === 'signin' && (
-          <SeraSignIn onSignIn={view.signIn} busy={view.busy} error={view.error} />
+        {view.screen === 'signin' && practice?.gone && (
+          <div className="w-full max-w-[420px] rounded-[26px] border border-white/10 light:border-white/80 bg-card/55 light:bg-white/55 backdrop-blur-[22px] p-8 text-center">
+            <h2 className="text-2xl font-bold text-fg">This job is no longer listed</h2>
+            <p className="mt-2 text-sm text-fg/60">It may have been filled or closed. Pick another job to prepare for.</p>
+            <Link to="/work" className="mt-6 inline-flex h-[46px] items-center justify-center rounded-full bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple px-6 text-sm font-semibold text-white hover:brightness-110">
+              Back to the job list
+            </Link>
+          </div>
+        )}
+        {view.screen === 'signin' && !practice?.gone && !practice?.loading && !(rejoinToken || devRejoinCode || olderSignIn) && (
+          <SeraMemberGate
+            key={`${practice?.jobId ?? loginTab}`}
+            tab={loginTab}
+            practice={practice}
+            onDone={view.completeLogin}
+            onOlderSignIn={() => setOlderSignIn(true)}
+          />
+        )}
+        {view.screen === 'signin' && !practice?.gone && !practice?.loading && (rejoinToken || devRejoinCode || olderSignIn) && (
+          <Suspense fallback={null}>
+            <SeraLogin
+              practice={practice}
+              key={rejoinToken ?? devRejoinCode ?? 'login'}
+              onDone={view.completeLogin}
+              onRejoin={view.resumeSession}
+              rejoinToken={rejoinToken}
+              initialCode={devRejoinCode}
+              initialTab={loginTab}
+            />
+          </Suspense>
         )}
 
         {view.screen === 'upload' && (
           <SeraUpload
-            profile={view.profile}
+            session={view.session}
             resumeFile={view.resumeFile}
             onSelectFile={view.selectFile}
             onBegin={view.beginInterview}
@@ -170,26 +342,50 @@ function MeetSera() {
 
         {view.screen === 'preparing' && <SeraPreparing />}
 
+        {view.screen === 'pay' && (
+          <Suspense fallback={null}>
+            <SeraPay
+              session={view.session}
+              fileName={view.resumeFile?.name ?? view.session?.resume.objectKey?.split('/').pop()}
+              onPaymentSuccess={view.onPaymentSuccess}
+              onChangeResume={view.changeResume}
+            />
+          </Suspense>
+        )}
+
         {view.screen === 'interview' && (
-          <SeraInterview
-            sessionSecondsLeft={view.sessionSecondsLeft}
-            phase={view.phase}
+          <InterviewRoom
+            rounds={view.session?.practice ? view.rounds.map((r) => (r.id === 'offer' ? { ...r, label: 'Next round' } : r)) : view.rounds}
+            practice={Boolean(view.session?.practice)}
+            roundIndex={view.roundIndex}
+            roundSecondsLeft={view.roundSecondsLeft}
             turnState={view.turnState}
             turnElapsed={view.turnElapsed}
             turnSeconds={view.turnSeconds}
             muted={view.muted}
+            offers={view.session?.offers}
+            chosenOffer={getChosenOffer(view.session)}
+            onChooseOffer={view.chooseOffer}
+            onTapOffer={view.holdOfferTimer}
+            offerSecondsLeft={view.offerSecondsLeft}
             onToggleMute={view.toggleMute}
             onEndCall={view.endCallEarly}
+            connectingTo={view.connectingTo}
           />
         )}
 
-        {view.screen === 'wrapup' && <SeraWrapup profile={view.profile} />}
+        {view.screen === 'restart' && <SeraRestart onRestart={view.startInterview} busy={view.busy} error={view.error} />}
+
+        {view.screen === 'lost' && (
+          <SeraConnectionLost session={view.session} rejoinIssued={view.lostInfo?.rejoinIssued ?? true} />
+        )}
+
+        {view.screen === 'wrapup' && <SeraWrapup session={view.session} reportReady={view.reportReady} />}
 
         {view.screen === 'report' && (
           <SeraReport
-            profile={view.profile}
-            resumeMeta={view.resumeMeta}
-            report={view.report}
+            report={view.session?.report}
+            sessionId={view.session?.sessionId}
             incomplete={view.incomplete}
             error={view.error}
             onDone={view.reset}

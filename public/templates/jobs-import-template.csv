@@ -1,0 +1,3 @@
+title,company_name,description,engagement_type,work_mode,city,masked,pay_min,pay_max,pay_unit,openings,start_date,duration_value,duration_unit,apply_by,skills,experience_min_years
+Store cashier,Example Retail Pvt Ltd,"Handle billing at the counter and help customers.",Full time,On site,Pune,Yes,18000,22000,month,2,2026-12-15,,,2026-12-31,Billing; Customer care,1
+Weekend delivery partner,Example Logistics,"Deliver parcels in your area on Saturdays and Sundays. Own two wheeler needed.",Part time,On site,Nagpur,No,600,800,day,5,,3,month,,Two wheeler driving,0

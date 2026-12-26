@@ -1,0 +1,23 @@
+# YZI Works
+
+> An AI-powered flexible work platform by Young Zone India (YZI Productions Private Limited). Connects people seeking work with businesses requiring talent across full-time, part-time, temporary, project-based, task-based, and location-specific opportunities in India.
+
+## Key Pages
+
+- [Home](https://yziworks.com/): Overview of YZI Works, Meet AI Sera, talent and employer sign-up, and platform highlights.
+- [Find Work](https://yziworks.com/work): Browse live opportunities on YZI Works and across the web, filter by type, workplace, or location, prepare with AI Sera, and apply.
+- [Find People](https://yziworks.com/business): Employer onboarding to submit hiring requirements, receive shortlisted candidates, and track placements.
+- [Meet AI Sera](https://yziworks.com/meet-sera): AI-led resume review, matched role offers, three-round voice interview (Screening with Sera, HR round with Vinit, Final round with Sonia), and a detailed PDF report.
+- [About Us](https://yziworks.com/about): Story of Young Zone India (founded 2017, DPIIT Startup India-recognised), vision, mission, ecosystem, and community impact.
+- [Application Process](https://yziworks.com/application-process): Three-stage review timeline from application fit check to result announcement.
+
+## Policies
+
+- [Terms of Use](https://yziworks.com/terms): Platform terms for talent, businesses, recruitment operations, Meet AI Sera pricing, and personal data handling under India's DPDP Act, 2023.
+- [Refund Policy](https://yziworks.com/refund-policy): Refund eligibility for duplicate, failed, or disrupted paid Meet AI Sera sessions and how to request a refund.
+
+## Contact
+
+- Support & refunds: support@yziworks.com
+- Data deletion requests: data@yziworks.com
+- Parent organization: https://www.youngzoneindia.com

@@ -1,3 +1,5 @@
+import { indianMobile } from '../lib/fields/kinds.js'
+
 export async function handler(event) {
   if (event.httpMethod !== 'POST') {
     return {
@@ -7,9 +9,11 @@ export async function handler(event) {
   }
 
   try {
-    const { phone } = JSON.parse(event.body)
+    // Spec 0020 (AC-2, AC-15): the shared indianMobile rule ('+91 98765-43210' becomes '9876543210').
+    const checked = indianMobile.safeParse(String(JSON.parse(event.body)?.phone ?? ''))
+    const phone = checked.success ? checked.data : null
 
-    if (!phone || !/^[6-9]\d{9}$/.test(phone)) {
+    if (!phone) {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: 'Invalid phone number' })
@@ -22,8 +26,10 @@ export async function handler(event) {
         'Content-Type': 'application/json',
         'authkey': process.env.MSG91_AUTH_KEY
       },
+      // MSG91's widget API takes widgetId and tokenAuth (a `widget_id` field answers "Widget Not Found").
       body: JSON.stringify({
-        widget_id: process.env.MSG91_WIDGET_ID,
+        widgetId: process.env.MSG91_WIDGET_ID,
+        tokenAuth: process.env.MSG91_TOKEN_AUTH || process.env.VITE_MSG91_TOKEN_AUTH,
         identifier: `91${phone}`
       })
     })
@@ -31,7 +37,7 @@ export async function handler(event) {
     const data = await response.json()
     console.log('MSG91 Response:', data)
 
-    if (data.hasError || data.type === 'error' || data.status === 'fail') {
+    if (!response.ok || data.error || data.hasError || data.type !== 'success') {
       console.error('MSG91 Error:', data)
       return {
         statusCode: 500,

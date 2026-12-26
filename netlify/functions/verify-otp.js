@@ -4,13 +4,15 @@ import {
   HeadObjectCommand
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { sendInternalEmail } from '../lib/internalEmail.js'
 
 const PRIVACY_NOTICE_VERSION = 'v1'
 
 const PRIVACY_CONSENT_TEXT =
   'I agree to the collection and processing of my personal data by Young Zone India for the YZI Works platform as detailed in the Privacy Notice above [DPDPA 2023].'
 
-const BUCKET_NAME = 'yzi-application-files'
+// The same bucket the uploads are stored in (server/applicationUploads.js). Read when used.
+const bucketName = () => process.env.R2_BUCKET_NAME || 'yzi-application-files'
 
 const MAX_FILES = 5
 const MAX_TOTAL_SIZE = 20 * 1024 * 1024
@@ -117,7 +119,7 @@ async function prepareAttachmentLinks(attachments, formType) {
 
       const headResult = await s3.send(
         new HeadObjectCommand({
-          Bucket: BUCKET_NAME,
+          Bucket: bucketName(),
           Key: attachment.objectKey
         })
       )
@@ -148,7 +150,7 @@ async function prepareAttachmentLinks(attachments, formType) {
   const links = await Promise.all(
     preparedAttachments.map(async (attachment) => {
       const command = new GetObjectCommand({
-        Bucket: BUCKET_NAME,
+        Bucket: bucketName(),
         Key: attachment.objectKey,
         ResponseContentDisposition:
           `inline; filename="${attachment.originalFilename.replace(/"/g, '')}"`
@@ -552,27 +554,15 @@ export async function handler(event) {
       `
     }
 
-    const emailResponse = await fetch(
-      'https://api.resend.com/emails',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: 'YZI Works <onboarding@resend.dev>',
-          to: ['admin@youngzoneindia.com'],
-          subject,
-          html: htmlContent
-        })
-      }
-    )
+    const result = await sendInternalEmail({
+      subject,
+      heading: subject,
+      html: htmlContent,
+      env: process.env
+    })
 
-    const emailData = await emailResponse.json()
-
-    if (!emailResponse.ok) {
-      console.error('Resend Error:', emailData)
+    if (!result.ok) {
+      console.error('Application email error:', result.provider, result.error)
 
       return {
         statusCode: 500,

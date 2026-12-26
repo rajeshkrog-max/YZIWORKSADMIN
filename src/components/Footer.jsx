@@ -1,6 +1,22 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import partnerLogo from '../assets/partner1.png'
+
+const PLATFORM_LINKS = [
+  ['/work', 'Find Work'],
+  ['/business', 'Find People'],
+  ['/meet-sera', 'Meet AI Sera'],
+  ['/about', 'About Us'],
+  ['/application-process', 'Application Process'],
+]
+
+const POLICY_LINKS = [
+  ['/terms', 'Terms of Use'],
+  ['/refund-policy', 'Refund Policy'],
+]
+
+const ContactModal = lazy(() => import('./ContactModal'))
 
 const FacebookIcon = (props) => (
   <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
@@ -43,7 +59,7 @@ const socials = [
   {
     icon: InstagramIcon,
     label: 'Instagram',
-    href: 'https://www.instagram.com/youngzoneindia'
+    href: 'https://www.instagram.com/yziworks'
   },
   {
     icon: WhatsAppIcon,
@@ -53,112 +69,12 @@ const socials = [
   {
     icon: LinkedInIcon,
     label: 'LinkedIn',
-    href: 'https://in.linkedin.com/company/youngzoneindia'
+    href: 'https://www.linkedin.com/in/yziworks'
   }
 ]
 
 function Footer() {
   const [isContactOpen, setIsContactOpen] = useState(false)
-
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    subject: '',
-    message: ''
-  })
-
-  const [sending, setSending] = useState(false)
-  const [sent, setSent] = useState(false)
-  const [statusMessage, setStatusMessage] = useState('')
-
-  const handleChange = (e) => {
-    const { name, value } = e.target
-
-    setForm(prev => ({
-      ...prev,
-      [name]: value
-    }))
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-
-    const name = form.name.trim()
-    const email = form.email.trim()
-    const phone = form.phone.trim()
-    const subject = form.subject.trim()
-    const message = form.message.trim()
-
-    if (!name || !email || !phone || !subject || !message) {
-      setStatusMessage('Please fill all fields')
-      return
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStatusMessage('Please enter a valid email address')
-      return
-    }
-
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      setStatusMessage('Please enter a valid 10-digit Indian phone number')
-      return
-    }
-
-    setSending(true)
-    setStatusMessage('')
-
-    try {
-      const response = await fetch('/.netlify/functions/send-contact', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          phone,
-          subject,
-          message
-        })
-      })
-
-      const data = await response.json()
-
-      if (response.ok && data.success) {
-        setSent(true)
-        setForm({
-          name: '',
-          email: '',
-          phone: '',
-          subject: '',
-          message: ''
-        })
-      } else {
-        setStatusMessage(data.error || 'Failed to send message. Please try again.')
-      }
-    } catch (err) {
-      console.error('Contact form error:', err)
-      setStatusMessage('Something went wrong. Please try again.')
-    } finally {
-      setSending(false)
-    }
-  }
-
-  const closeContactModal = () => {
-    setIsContactOpen(false)
-    setSent(false)
-    setStatusMessage('')
-
-    setForm({
-      name: '',
-      email: '',
-      phone: '',
-      subject: '',
-      message: ''
-    })
-  }
-
   return (
     <footer className="relative bg-surface pt-20 pb-10 overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-orange-500/60 to-transparent" />
@@ -166,179 +82,9 @@ function Footer() {
 
       <div className="relative max-w-7xl mx-auto px-6">
         {isContactOpen && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-            <div className="relative w-full max-w-4xl bg-surface-2 border border-fg/10 rounded-3xl overflow-hidden shadow-2xl">
-              <button
-                onClick={closeContactModal}
-                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-fg/10 hover:bg-fg/20 flex items-center justify-center text-fg z-10"
-                aria-label="Close contact form"
-              >
-                ✕
-              </button>
-
-              {sent ? (
-                <div className="py-24 px-8 text-center">
-                  <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-4 text-3xl">
-                    ✓
-                  </div>
-
-                  <h3 className="text-2xl font-bold mb-2">Message Sent</h3>
-
-                  <p className="text-fg/60 mb-6">
-                    Thank you. Our team will get back to you soon.
-                  </p>
-
-                  <button
-                    onClick={closeContactModal}
-                    className="px-7 py-3 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white font-semibold hover:scale-[1.02] transition"
-                  >
-                    Close
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2">
-                  <div className="p-8 md:p-10">
-                    <h3 className="text-2xl font-bold mb-1">Contact Us</h3>
-                    <p className="text-fg/50 text-sm mb-8">
-                      We usually reply within 24 hours.
-                    </p>
-
-                    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                      <div>
-                        <label htmlFor="contact-name" className="text-sm text-fg/60 mb-1.5 block">
-                          Name
-                        </label>
-
-                        <input
-                          id="contact-name"
-                          name="name"
-                          type="text"
-                          value={form.name}
-                          onChange={handleChange}
-                          autoComplete="name"
-                          placeholder="Your full name"
-                          maxLength="100"
-                          className="w-full bg-pure/40 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="contact-email" className="text-sm text-fg/60 mb-1.5 block">
-                          Email Address
-                        </label>
-
-                        <input
-                          id="contact-email"
-                          name="email"
-                          type="email"
-                          value={form.email}
-                          onChange={handleChange}
-                          autoComplete="email"
-                          inputMode="email"
-                          placeholder="you@example.com"
-                          maxLength="254"
-                          className="w-full bg-pure/40 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="contact-phone" className="text-sm text-fg/60 mb-1.5 block">
-                          Phone / WhatsApp
-                        </label>
-
-                        <input
-                          id="contact-phone"
-                          name="phone"
-                          type="tel"
-                          value={form.phone}
-                          onChange={handleChange}
-                          autoComplete="tel"
-                          inputMode="numeric"
-                          placeholder="10-digit number"
-                          maxLength="10"
-                          className="w-full bg-pure/40 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="contact-subject" className="text-sm text-fg/60 mb-1.5 block">
-                          Subject
-                        </label>
-
-                        <input
-                          id="contact-subject"
-                          name="subject"
-                          type="text"
-                          value={form.subject}
-                          onChange={handleChange}
-                          autoComplete="off"
-                          placeholder="How can we help?"
-                          maxLength="150"
-                          className="w-full bg-pure/40 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="contact-message" className="text-sm text-fg/60 mb-1.5 block">
-                          Message
-                        </label>
-
-                        <textarea
-                          id="contact-message"
-                          name="message"
-                          value={form.message}
-                          onChange={handleChange}
-                          rows="5"
-                          maxLength="3000"
-                          placeholder="Tell us how we can help..."
-                          className="w-full bg-pure/40 border border-fg/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500 resize-none"
-                          required
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={sending}
-                        className="w-full py-3.5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white font-semibold hover:scale-[1.02] transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {sending ? 'Sending...' : 'Send Message'}
-                      </button>
-
-                      {statusMessage && (
-                        <p
-                          className={`text-sm text-center mt-3 ${
-                            statusMessage.includes('successfully')
-                              ? 'text-green-400 light:text-green-700'
-                              : 'text-red-400 light:text-red-600'
-                          }`}
-                        >
-                          {statusMessage}
-                        </p>
-                      )}
-                    </form>
-                  </div>
-
-                  <div className="hidden md:flex relative bg-gradient-to-br from-orange-500/20 via-pink-500/10 to-purple-500/20 items-center justify-center p-10">
-                    <div className="text-center">
-                      <h3 className="text-3xl font-bold mb-4 leading-tight">
-                        We’re here
-                        <br />
-                        to help
-                      </h3>
-
-                      <p className="text-fg/60 text-sm max-w-xs mx-auto">
-                        Have a question, partnership idea, or feedback? Reach out and our team will respond soon.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <Suspense fallback={null}>
+            <ContactModal onClose={() => setIsContactOpen(false)} />
+          </Suspense>
         )}
 
         <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-12 pb-12">
@@ -346,8 +92,10 @@ function Footer() {
             {/* h-28 + my-2 = the old h-32 img with py-2: same 112px logo, same 128px footprint */}
             <Logo className="h-28 my-2" />
 
-            <p className="text-fg/50 text-sm max-w-xs leading-relaxed">
-              A flexible work and opportunity platform by Young Zone India, connecting people, businesses and service providers to discover, collaborate and grow through a better way of working.
+            <p className="text-fg/50 text-sm max-w-xl leading-relaxed">
+              An AI-Powered Flexible Work Platform by{' '}
+              <a href="https://www.youngzoneindia.com" target="_blank" rel="noreferrer" className="font-semibold text-sky-500 underline underline-offset-2 hover:text-sky-400">Young Zone India</a>.
+              We connect people seeking work with businesses requiring people across full-time, part-time, temporary, project-based, task-based and location-specific workforce requirements. Our platform combines recruitment support, candidate screening, document verification, requirement-based matching, human-supported coordination and SERA, our AI-powered workforce intelligence layer. We also support company-focused Hiring Intelligence &amp; institutional Career Intelligence discussions.
             </p>
           </div>
 
@@ -375,6 +123,23 @@ function Footer() {
             </div>
           </div>
         </div>
+
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center md:justify-between gap-x-6 gap-y-3 pb-8 text-sm text-fg/60">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {PLATFORM_LINKS.map(([to, label]) => (
+              <Link key={to} to={to} className="hover:text-fg transition-colors">
+                {label}
+              </Link>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {POLICY_LINKS.map(([to, label]) => (
+              <Link key={to} to={to} className="hover:text-fg transition-colors">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </nav>
 
         <div className="w-full h-px bg-fg/10" />
 

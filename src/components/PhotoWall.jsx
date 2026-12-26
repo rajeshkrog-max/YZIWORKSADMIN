@@ -5,8 +5,11 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
  * add, remove or rename files in that folder and this list updates itself,
  * no import list to maintain by hand.
  */
+// 22 Dec 2026: photos with the founders and team in them are left out (the negative pattern keeps them out of
+// the build as well). The files stay in the folder, so putting one back is deleting its name from this list:
+// 2.jpeg and 4.jpeg (team photos) and 11.jpeg and 12.jpeg (the two posters with the team as host).
 const photoModules = import.meta.glob(
-  '../assets/aboutus/photos/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}',
+  ['../assets/aboutus/photos/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}', '!../assets/aboutus/photos/{2,4,11,12}.jpeg'],
   { eager: true, import: 'default' }
 )
 
@@ -38,6 +41,7 @@ function WallRow({ row, direction, baseIndex, spotlightIndex, onTap }) {
     <div className={`wall-row overflow-hidden ${isAnySpotlit ? 'wall-row-paused' : ''}`}>
       <div className={`wall-track flex gap-4 md:gap-5 ${direction === 'right' ? 'wall-track-right' : 'wall-track-left'}`}>
         {tiles.map((src, i) => {
+          const isClone = i >= row.length
           const globalIndex = baseIndex + (i % row.length)
           const isActive = spotlightIndex === globalIndex
           const isDimmed = isAnySpotlit && !isActive
@@ -47,13 +51,15 @@ function WallRow({ row, direction, baseIndex, spotlightIndex, onTap }) {
               key={i}
               type="button"
               onClick={() => onTap(globalIndex)}
+              aria-hidden={isClone || undefined}
+              tabIndex={isClone ? -1 : undefined}
               className={`wall-tile relative flex-shrink-0 rounded-2xl overflow-hidden focus:outline-none ${
                 isActive ? 'wall-tile-active' : ''
               } ${isDimmed ? 'wall-tile-dimmed' : ''}`}
             >
               <img
                 src={src}
-                alt=""
+                alt={isClone ? '' : `Young Zone India community event photo ${globalIndex + 1}`}
                 draggable={false}
                 className="h-56 md:h-72 lg:h-80 w-auto max-w-none object-cover"
               />
@@ -105,7 +111,7 @@ function Lightbox({ index, onClose, onPrev, onNext }) {
       <img
         key={index}
         src={photos[index]}
-        alt=""
+        alt={`Young Zone India community event photo ${index + 1}`}
         onClick={(e) => e.stopPropagation()}
         className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl shadow-2xl animate-lightbox-image"
       />

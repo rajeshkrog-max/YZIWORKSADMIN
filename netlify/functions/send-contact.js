@@ -1,3 +1,6 @@
+import { CONTACT_RECIPIENT, sendInternalEmail } from '../lib/internalEmail.js'
+import { email as emailKind, indianMobile } from '../lib/fields/kinds.js'
+
 function escapeHtml(value) {
   if (value === null || value === undefined) {
     return ''
@@ -51,7 +54,7 @@ export async function handler(event) {
       }
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!emailKind.safeParse(cleanEmail).success) { // spec 0020: the shared email rule
       return {
         statusCode: 400,
         body: JSON.stringify({
@@ -60,7 +63,7 @@ export async function handler(event) {
       }
     }
 
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    if (!indianMobile.safeParse(cleanPhone).success) { // spec 0020: the shared indianMobile rule
       return {
         statusCode: 400,
         body: JSON.stringify({
@@ -102,26 +105,7 @@ export async function handler(event) {
       timeStyle: 'medium'
     })
 
-    const response = await fetch(
-      'https://api.resend.com/emails',
-      {
-        method: 'POST',
-
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-
-        body: JSON.stringify({
-          from: 'YZI Works <onboarding@resend.dev>',
-
-          to: ['admin@youngzoneindia.com'],
-
-          reply_to: cleanEmail,
-
-          subject: `Contact Form: ${cleanSubject}`,
-
-          html: `
+    const html = `
             <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #0B0B14; color: #ffffff; padding: 30px; border-radius: 12px;">
 
               <p style="font-size: 16px; margin-top: 0;">
@@ -231,14 +215,18 @@ export async function handler(event) {
 
             </div>
           `
-        })
-      }
-    )
 
-    const data = await response.json()
+    const result = await sendInternalEmail({
+      subject: `Contact Form: ${cleanSubject}`,
+      heading: 'New contact form message',
+      html,
+      to: process.env.CONTACT_EMAIL_TO || CONTACT_RECIPIENT,
+      replyTo: cleanEmail,
+      env: process.env
+    })
 
-    if (!response.ok) {
-      console.error('Resend Error:', data)
+    if (!result.ok) {
+      console.error('Contact email error:', result.provider, result.error)
 
       return {
         statusCode: 500,
