@@ -4,7 +4,7 @@
 
 const FRIENDLY = 'Something went wrong. Please try again.'
 
-export async function mpFetch(path, { method = 'GET', json, raw, rawType = 'application/octet-stream', headers: extra } = {}) {
+export async function mpFetch(path, { method = 'GET', json, raw, rawType = 'application/octet-stream', headers: extra, signal, cache = 'no-store' } = {}) {
   const headers = { ...extra }
   let body
   if (method !== 'GET') headers['X-YZI-Client'] = 'web'
@@ -16,10 +16,11 @@ export async function mpFetch(path, { method = 'GET', json, raw, rawType = 'appl
     body = raw
   }
   try {
-    const res = await fetch(path, { method, headers, body, credentials: 'same-origin', cache: 'no-store' })
+    const res = await fetch(path, { method, headers, body, credentials: 'same-origin', cache, signal })
     const data = res.headers.get('content-type')?.includes('application/json') ? await res.json().catch(() => null) : null
     return { ok: res.ok, status: res.status, data }
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') return { ok: false, status: 0, aborted: true, data: null }
     return { ok: false, status: 0, data: { error: 'network', message: "We couldn't reach the server. Check your connection and try again." } }
   }
 }

@@ -120,22 +120,48 @@ export function feedWhere(filters = {}, now = Date.now()) {
   return { AND: and }
 }
 
+const FEED_LIST_SELECT = {
+  id: true,
+  source: true,
+  url: true,
+  title: true,
+  company: true,
+  locationText: true,
+  country: true,
+  remote: true,
+  jobType: true,
+  category: true,
+  tags: true,
+  salaryText: true,
+  postedAt: true,
+}
+
 /** One page, newest first. `total` is counted on the first page only. → { items, nextCursor, total } */
 export async function listFeedJobs(prisma, { filters = {}, limit = 20, cursor = null, now = Date.now() } = {}) {
   const where = feedWhere(filters, now)
   // `cursor` is the id of the last job of the page before; the page after it starts right behind that job.
-  const rows = await prisma.feedJob.findMany({
-    where,
-    orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-  })
+  // Run the page fetch and total count in parallel, and omit full 6 KB descriptions from the main scan.
+  const [rows, total] = await Promise.all([
+    prisma.feedJob.findMany({
+      where,
+      select: FEED_LIST_SELECT,
+      orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    }),
+    cursor ? null : prisma.feedJob.count({ where }),
+  ])
   const more = rows.length > limit
   const items = rows.slice(0, limit)
+  const ids = items.map((r) => r.id)
+  const snippetRows = ids.length
+    ? await prisma.$queryRaw`SELECT id, left(description, 1000) AS description FROM "feed_jobs" WHERE id = ANY(${ids}::uuid[])`
+    : []
+  const byId = new Map(snippetRows.map((r) => [r.id, r.description]))
   return {
-    items: items.map((r) => feedJobOut(r)),
+    items: items.map((r) => feedJobOut({ ...r, description: byId.get(r.id) ?? '' })),
     nextCursor: more ? items[items.length - 1].id : null,
-    total: cursor ? null : await prisma.feedJob.count({ where }),
+    total,
   }
 }
 
@@ -147,23 +173,36 @@ export async function getFeedJob(prisma, id) {
 }
 
 // Counts for the filter lists. Cached for 5 minutes: a filter list does not need to be to the second.
+// Coalesce concurrent cold-cache requests onto a single DB round-trip.
 let facetCache = { at: 0, value: null }
+let facetInFlight = null
 export async function feedFacets(prisma, { now = Date.now(), ttlMs = 5 * 60 * 1000 } = {}) {
   if (facetCache.value && now - facetCache.at < ttlMs) return facetCache.value
+  if (facetInFlight) return facetInFlight
   const by = (field) => prisma.feedJob.groupBy({ by: [field], where: { active: true }, _count: { _all: true } })
-  const [source, category, jobType, country, remote] = await Promise.all([by('source'), by('category'), by('jobType'), by('country'), by('remote')])
-  const rows = (list, field) => list.filter((r) => r[field]).map((r) => ({ value: r[field], count: r._count._all })).sort((a, b) => b.count - a.count)
-  const value = {
-    sources: WEB_SOURCES.map((key) => ({ value: key, label: SOURCES[key].label, count: source.find((r) => r.source === key)?._count._all ?? 0 })),
-    categories: rows(category, 'category').map((r) => ({ ...r, label: CATEGORY_LABELS[r.value] ?? r.value })),
-    types: rows(jobType, 'jobType'),
-    countries: rows(country, 'country').slice(0, 20),
-    workplace: { remote: remote.find((r) => r.remote === true)?._count._all ?? 0, onsite: remote.find((r) => r.remote === false)?._count._all ?? 0 },
+  const run = Promise.all([by('source'), by('category'), by('jobType'), by('country'), by('remote')]).then(([source, category, jobType, country, remote]) => {
+    const rows = (list, field) => list.filter((r) => r[field]).map((r) => ({ value: r[field], count: r._count._all })).sort((a, b) => b.count - a.count)
+    const value = {
+      sources: WEB_SOURCES.map((key) => ({ value: key, label: SOURCES[key].label, count: source.find((r) => r.source === key)?._count._all ?? 0 })),
+      categories: rows(category, 'category').map((r) => ({ ...r, label: CATEGORY_LABELS[r.value] ?? r.value })),
+      types: rows(jobType, 'jobType'),
+      countries: rows(country, 'country').slice(0, 20),
+      workplace: { remote: remote.find((r) => r.remote === true)?._count._all ?? 0, onsite: remote.find((r) => r.remote === false)?._count._all ?? 0 },
+    }
+    facetCache = { at: now, value }
+    return value
+  })
+  facetInFlight = run
+  try {
+    return await run
+  } finally {
+    if (facetInFlight === run) facetInFlight = null
   }
-  facetCache = { at: now, value }
-  return value
 }
-export const resetFeedFacetCache = () => { facetCache = { at: 0, value: null } }
+export const resetFeedFacetCache = () => {
+  facetCache = { at: 0, value: null }
+  facetInFlight = null
+}
 
 // ---- feed status ------------------------------------------------------------------------------------------------
 

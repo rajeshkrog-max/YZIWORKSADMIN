@@ -30,8 +30,10 @@ const saveWrites = limiter(60, MINUTE)
 
 function publicAnswer(ctx, body) {
   ctx.res.setHeader('X-Robots-Tag', 'noindex, nofollow')
-  ctx.res.setHeader('Cache-Control', 'public, max-age=60')
-  ctx.send(200, body)
+  const headers = ctx.res.mpHeaders?.['Set-Cookie']
+    ? { 'Cache-Control': 'no-store' }
+    : { 'Cache-Control': 'public, max-age=60', Vary: 'Accept-Encoding' }
+  ctx.send(200, body, headers)
 }
 
 // Keep internal board keys out of every public response (only used here to compute `practice`).
@@ -41,6 +43,7 @@ export const FEED_ROUTES = [
   {
     method: 'GET',
     path: '/api/marketplace/feed-jobs',
+    public: true,
     async handler(ctx) {
       reads(ctx.ip)
       const parsed = parseFeedFilters(ctx.url.searchParams)
@@ -52,6 +55,7 @@ export const FEED_ROUTES = [
   {
     method: 'GET',
     path: '/api/marketplace/feed-jobs/facets',
+    public: true,
     async handler(ctx) {
       reads(ctx.ip)
       publicAnswer(ctx, await feedFacets(ctx.prisma))
@@ -60,6 +64,7 @@ export const FEED_ROUTES = [
   {
     method: 'GET',
     pattern: new RegExp(`^/api/marketplace/feed-jobs/${UUID}$`),
+    public: true,
     async handler(ctx) {
       reads(ctx.ip)
       const job = await getFeedJob(ctx.prisma, ctx.params[0])

@@ -2,11 +2,11 @@
 import { mpFetch } from './marketplaceApi'
 
 /** query: the address query string of the filters (spec 0008 AC-3), cursor: the next page. */
-export function listJobs({ cursor, query = '' } = {}) {
+export function listJobs({ cursor, query = '', signal } = {}) {
   const p = new URLSearchParams(query)
   if (cursor) p.set('cursor', cursor)
   const q = p.toString()
-  return mpFetch(`/api/marketplace/jobs${q ? `?${q}` : ''}`)
+  return mpFetch(`/api/marketplace/jobs${q ? `?${q}` : ''}`, { signal })
 }
 
 /** refSlug is the address part, e.g. "1001-cashier-pune"; the server reads the number. */

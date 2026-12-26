@@ -91,7 +91,7 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
 
   async function handleMarketplace(req, res, pathname) {
     // Real responses get the marketplace headers; the test doubles in server/db/*.test.js record sendJson.
-    const reply = (status, body) => (typeof res.writeHead === 'function' ? send(res, status, body) : sendJson(res, status, body))
+    const reply = (status, body, extraHeaders) => (typeof res.writeHead === 'function' ? send(res, status, body, extraHeaders) : sendJson(res, status, body))
     const headers = req.headers ?? {}
     res.mpHeaders = {}
 
@@ -111,9 +111,10 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
       const prisma = await db.getClient()
 
       // The session (AC-2): signed cookie → viewer, rights from the database on every request.
+      // Stateless public routes (marked `public: true`, e.g. public job feed reads) skip the DB lookup and never emit Set-Cookie.
       let viewer = GUEST_VIEWER
       let session = null
-      const raw = parseCookies(headers.cookie).get(cookieName(secure))
+      const raw = !found?.route?.public && parseCookies(headers.cookie).get(cookieName(secure))
       if (raw && key) {
         const payload = readSession(raw, key)
         if (payload) {
@@ -162,7 +163,7 @@ export function createMarketplaceHandler({ db, routes = MARKETPLACE_ROUTES, send
         payments, // the Sera orders (file store), read only
         ip: clientIp(headers, req.socket?.remoteAddress),
         sendJson,
-        send: (status, body) => reply(status, body),
+        send: (status, body, extraHeaders) => reply(status, body, extraHeaders),
         startSession({ userId, method, iat }) {
           if (!key) throw Object.assign(new Error('MARKETPLACE_SESSION_SECRET is not set'), { code: 'NO_SESSION_KEY' })
           res.mpHeaders['Set-Cookie'] = sessionCookie(signSession({ u: userId, iat, m: method, seen: iat }, key), { secure, iat, now: iat })

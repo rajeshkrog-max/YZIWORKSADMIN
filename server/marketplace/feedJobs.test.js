@@ -165,9 +165,12 @@ test('a tick with the database down does not throw', async () => {
 
 test('guests list, filter, page and open jobs; bad filters are refused; answers say noindex', async () => {
   await upsertFeedJobs(app.prisma, 'remotive', Array.from({ length: 12 }, (_, i) => job(i + 1)))
-  const first = await fetch(`${app.base}/api/marketplace/feed-jobs?limit=10`)
+  const first = await fetch(`${app.base}/api/marketplace/feed-jobs?limit=10`, { headers: { cookie: 'yzi_mp=ignored-on-public-route' } })
   assert.equal(first.status, 200)
   assert.match(first.headers.get('x-robots-tag'), /noindex/)
+  assert.equal(first.headers.get('cache-control'), 'public, max-age=60')
+  assert.equal(first.headers.get('vary'), 'Accept-Encoding')
+  assert.equal(first.headers.get('set-cookie'), null)
   const page1 = await first.json()
   assert.equal(page1.items.length, 10)
   assert.equal(page1.total, 12)
@@ -175,10 +178,34 @@ test('guests list, filter, page and open jobs; bad filters are refused; answers 
   assert.equal(page2.items.length, 2)
   assert.equal(page2.nextCursor, null)
   assert.equal((await fetch(`${app.base}/api/marketplace/feed-jobs?source=bogus`)).status, 400)
-  const one = await (await fetch(`${app.base}/api/marketplace/feed-jobs/${page1.items[0].id}`)).json()
+  const oneRes = await fetch(`${app.base}/api/marketplace/feed-jobs/${page1.items[0].id}`)
+  assert.equal(oneRes.headers.get('cache-control'), 'public, max-age=60')
+  const one = await oneRes.json()
   assert.ok(one.job.description && one.job.url.startsWith('https://'))
   assert.equal((await fetch(`${app.base}/api/marketplace/feed-jobs/0190aaaa-bbbb-7ccc-8ddd-eeeeffff0000`)).status, 404)
-  assert.equal((await fetch(`${app.base}/api/marketplace/feed-jobs/facets`)).status, 200)
+  const facetsRes = await fetch(`${app.base}/api/marketplace/feed-jobs/facets`)
+  assert.equal(facetsRes.status, 200)
+  assert.equal(facetsRes.headers.get('cache-control'), 'public, max-age=60')
+  assert.equal(facetsRes.headers.get('vary'), 'Accept-Encoding')
+})
+
+test('concurrent cold-cache feedFacets calls share one round of queries and listFeedJobs truncates long snippets safely', async () => {
+  await upsertFeedJobs(app.prisma, 'remotive', [job(1, { description: `${'alpha beta gamma '.repeat(120)}` })])
+  const longPage = await listFeedJobs(app.prisma, { limit: 10 })
+  assert.equal(longPage.total, 1)
+  assert.ok(longPage.items[0].snippet.length <= 282 && longPage.items[0].snippet.endsWith('…'))
+  let calls = 0
+  const spy = {
+    feedJob: {
+      groupBy: (args) => {
+        calls += 1
+        return app.prisma.feedJob.groupBy(args)
+      },
+    },
+  }
+  const [a, b] = await Promise.all([feedFacets(spy), feedFacets(spy)])
+  assert.deepEqual(a, b)
+  assert.equal(calls, 5, 'two concurrent cold calls should run only 5 groupBy queries total, not 10')
 })
 
 test('the feed status is for admins only', async () => {

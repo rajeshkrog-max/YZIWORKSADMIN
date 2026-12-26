@@ -27,6 +27,24 @@ const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
 const WINDOW_MS = { '24h': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }
 // YZI's own jobs name their kind of work freely, so the kind filter reads the words of that name.
 const TYPE_HINT = { full_time: /full/i, part_time: /part/i, contract: /contract/i, freelance: /freelanc|gig/i, internship: /intern/i, temporary: /temp/i }
+// Short-lived per-query feed cache (matches the server's 60s Cache-Control) so toggling back between tabs is instant.
+const FEED_CACHE_TTL_MS = 60_000
+const FEED_CACHE_MAX = 40
+const feedCache = new Map()
+function readFeedCache(cacheKey) {
+  const entry = feedCache.get(cacheKey)
+  if (!entry) return null
+  if (Date.now() - entry.at > FEED_CACHE_TTL_MS) {
+    feedCache.delete(cacheKey)
+    return null
+  }
+  return entry
+}
+function writeFeedCache(cacheKey, value) {
+  if (feedCache.has(cacheKey)) feedCache.delete(cacheKey)
+  else if (feedCache.size >= FEED_CACHE_MAX) feedCache.delete(feedCache.keys().next().value)
+  feedCache.set(cacheKey, { ...value, at: Date.now() })
+}
 
 /** Does one of YZI's own jobs pass the filters the list holds? Filters a YZI job has no data for leave it out (a field) or let it in (a country: India). */
 function ownPasses(job, f) {
@@ -282,15 +300,15 @@ export default function WorkList({ params, setParams }) {
   const openId = params.get('job')
   const [facets, setFacets] = useState(null)
   const [q, setQ] = useState(filters.q)
-  const [total, setTotal] = useState(null)
-  // The last answer, with the request it answered: a different request means the page is still loading.
-  const [got, setGot] = useState({ key: null, items: [], next: null, failed: '' })
+  // The last answer, with the request, query and tab it answered so stale data from another tab never flashes or sums.
+  const [got, setGot] = useState({ key: null, query: null, tab: null, items: [], next: null, total: null, endAt: null, failed: '' })
   // The cursor of every page opened so far (stack[page] reads that page), kept with the filters it belongs to,
   // so new filters start on page 1 without a stale request.
   const [nav, setNav] = useState({ query, stack: [null], page: 0, ends: {} })
   const { stack, page, ends } = nav.query === query ? nav : { stack: [null], page: 0, ends: {} }
   const [attempt, setAttempt] = useState(0)
   const top = useRef(null)
+  const loadedOwnScope = useRef('')
   const { me } = useMe()
   const navigate = useNavigate()
   const location = useLocation()
@@ -309,13 +327,16 @@ export default function WorkList({ params, setParams }) {
 
   useEffect(() => {
     if (tab === 'web') return undefined // the web tab has none of YZI's own jobs
+    const ownScope = `${forMe ? 'me' : 'all'}|${me?.id ?? ''}`
+    if (loadedOwnScope.current === ownScope) return undefined // already loaded for this viewer/mode; don't refetch on tab toggles
+    const controller = new AbortController()
     let alive = true
     ;(async () => {
       const all = []
       let cursor = null
       for (let i = 0; i < 5; i += 1) {
-        const r = await listJobs({ query: forMe ? 'for=me' : '', cursor })
-        if (!alive) return
+        const r = await listJobs({ query: forMe ? 'for=me' : '', cursor, signal: controller.signal })
+        if (!alive || r.aborted) return
         if (!r.ok) {
           if (forMe && (r.status === 401 || r.status === 422)) {
             const p = new URLSearchParams(window.location.search)
@@ -329,10 +350,12 @@ export default function WorkList({ params, setParams }) {
         cursor = r.data.nextCursor
         if (!cursor) break
       }
+      loadedOwnScope.current = ownScope
       setOwn({ items: all, ready: true })
     })()
     return () => {
       alive = false
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forMe, me?.id, tab])
@@ -424,7 +447,9 @@ export default function WorkList({ params, setParams }) {
   }
 
   useEffect(() => {
-    getFeedFacets().then((r) => r.ok && setFacets(r.data))
+    const controller = new AbortController()
+    getFeedFacets({ signal: controller.signal }).then((r) => r.ok && setFacets(r.data))
+    return () => controller.abort()
   }, [])
 
   const update = useCallback(
@@ -440,51 +465,87 @@ export default function WorkList({ params, setParams }) {
     [params, setParams],
   )
 
-  // Typing searches after a short pause.
+  // Typing searches after a short pause; read window.location.search when firing so switching tabs mid-debounce doesn't reset or clobber it.
   useEffect(() => {
     if (q === filters.q) return
-    const id = setTimeout(() => update({ q: q.trim() }), 350)
+    const id = setTimeout(() => {
+      const p = new URLSearchParams(window.location.search)
+      const trimmed = q.trim()
+      if (trimmed) p.set('q', trimmed)
+      else p.delete('q')
+      p.delete('job')
+      setParams(p, { replace: true })
+    }, 350)
     return () => clearTimeout(id)
-  }, [q, filters.q, update])
+  }, [q, filters.q, setParams])
 
   const cursor = stack[page] ?? null
-  const key = `${query}|${cursor}|${attempt}`
+  const cacheKey = `${query}|${cursor ?? ''}`
+  const key = `${cacheKey}|${attempt}`
+  const cachedHit = !showSaved && !forMe ? readFeedCache(cacheKey) : null
   useEffect(() => {
-    if (showSaved || forMe) return undefined
+    if (showSaved || forMe || cachedHit) return undefined
+    const controller = new AbortController()
     let alive = true
     const atPage = page
-    listFeedJobs({ query, cursor }).then((r) => {
-      if (!alive) return
+    listFeedJobs({ query, cursor, signal: controller.signal }).then((r) => {
+      if (!alive || r.aborted) return
       if (r.status === 400 && r.data?.field) {
         // A stale shared link: drop the filter the server does not know.
-        const p = new URLSearchParams(params)
+        const p = new URLSearchParams(window.location.search)
         p.delete(r.data.field)
         setParams(p, { replace: true })
         return
       }
       if (!r.ok) {
-        setGot((g) => ({ ...g, key, failed: errorMessage(r, "We couldn't load the jobs. Please try again.") }))
+        setGot({ key, query, tab, items: [], next: null, total: null, endAt: null, failed: errorMessage(r, "We couldn't load the jobs. Please try again.") })
         return
       }
-      if (r.data.total != null) setTotal(r.data.total) // only the first page counts; later pages keep it
-      setGot({ key, items: r.data.items, next: r.data.nextCursor, failed: '' })
-      // Where this page ends in time: YZI's own jobs dated inside the page are slotted in by it.
       const last = r.data.items.at(-1)
+      const endAt = last ? Date.parse(last.postedAt) : null
+      const nextEntry = {
+        key,
+        query,
+        tab,
+        items: r.data.items,
+        next: r.data.nextCursor,
+        total: r.data.total != null ? r.data.total : null,
+        endAt,
+        failed: '',
+      }
+      writeFeedCache(cacheKey, nextEntry)
+      setGot((g) => ({ ...nextEntry, total: nextEntry.total ?? (g.query === query ? g.total : null) }))
+      // Where this page ends in time: YZI's own jobs dated inside the page are slotted in by it.
       setNav((n) => {
         const base = n.query === query ? n : { query, stack: [null], page: 0, ends: {} }
-        return { ...base, ends: { ...base.ends, [atPage]: last ? Date.parse(last.postedAt) : null } }
+        return { ...base, ends: { ...base.ends, [atPage]: endAt } }
       })
     })
     return () => {
       alive = false
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  const { items, next, failed: error } = got
-  const state = got.key !== key ? 'loading' : error ? 'error' : 'ready'
+  }, [key, Boolean(cachedHit)])
+  const activeData = cachedHit ?? (got.key === key ? got : null)
+  const sameTab = activeData ? true : got.tab === tab
+  const sameQuery = activeData ? true : got.query === query
+  const items = activeData ? activeData.items : (sameTab ? got.items : [])
+  const next = activeData ? activeData.next : (sameTab ? got.next : null)
+  const total = activeData
+    ? (activeData.total ?? (got.query === query ? got.total : null) ?? readFeedCache(`${query}|`)?.total ?? null)
+    : (sameQuery ? got.total : null)
+  const error = activeData ? activeData.failed : ''
+  const state = !activeData ? 'loading' : error ? 'error' : 'ready'
 
   const goTo = (n) => {
-    setNav({ query, stack: n > page && next && stack.length <= n ? [...stack, next] : stack, page: n, ends })
+    const endAt = activeData?.endAt ?? ends[page] ?? null
+    setNav({
+      query,
+      stack: n > page && next && stack.length <= n ? [...stack, next] : stack,
+      page: n,
+      ends: endAt != null ? { ...ends, [page]: endAt } : ends,
+    })
     top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
@@ -510,7 +571,7 @@ export default function WorkList({ params, setParams }) {
   const ownLive = ownItems.filter((j) => !j.expired && ownPasses(j, filters))
   const ownClosed = ownItems.filter((j) => j.expired && ownPasses(j, filters))
   const upper = page === 0 ? Infinity : (ends[page - 1] ?? Infinity)
-  const lower = next ? (ends[page] ?? -Infinity) : -Infinity
+  const lower = next ? ((activeData?.endAt ?? ends[page]) ?? -Infinity) : -Infinity
   const ownHere = ownLive.filter((j) => {
     const t = Date.parse(j.publishedAt)
     return t > lower && t <= upper
@@ -739,7 +800,16 @@ export default function WorkList({ params, setParams }) {
         {state === 'error' && (
           <Notice tone="error">
             {error}{' '}
-            <button type="button" className="font-medium underline underline-offset-2" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2"
+              onClick={() => {
+                feedCache.delete(cacheKey)
+                setAttempt((a) => a + 1)
+              }}
+            >
+              Try again
+            </button>
           </Notice>
         )}
         {state === 'ready' && entries.length === 0 && ownClosed.length === 0 && (
