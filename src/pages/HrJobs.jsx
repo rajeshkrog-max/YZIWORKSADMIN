@@ -155,6 +155,7 @@ function JobsTable({ initialView = 'all' }) {
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge job={job} />
+                        {job.visible && job.workMode !== 'remote' && !job.pinCode && <Badge tone="warn">PIN needed</Badge>}
                         {/* Paused or Filled next to the visibility badge; Draft and Closed already say it in the badge. */}
                         {!['open', 'draft', 'closed', 'submitted', 'rejected'].includes(job.status) && <span className="text-xs capitalize text-fg/45">{job.status}</span>}
                       </div>

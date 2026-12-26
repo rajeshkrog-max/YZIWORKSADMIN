@@ -170,7 +170,7 @@ test('fine print: the made-up offers note only when the interview was not for a 
   const note = 'Company names and offers are practice examples'
   assert.ok(reportFinePrint({ chosenOffer: { company: 'Tidewell', role: 'Analyst' } }).includes(note))
   assert.ok(reportFinePrint({ chosenOffer: null }).includes(note))
-  assert.ok(!reportFinePrint({ chosenOffer: { company: 'Undisclosed', role: 'Lead', practice: true } }).includes(note))
+  assert.ok(!reportFinePrint({ chosenOffer: { company: 'Confidential Employer', role: 'Lead', practice: true } }).includes(note))
   assert.ok(!reportFinePrint({ chosenOffer: null, offerFit: { practice: true } }).includes(note))
 })
 

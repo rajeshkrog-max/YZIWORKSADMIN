@@ -6,6 +6,7 @@ import { UNDER_18_MESSAGE } from '../../netlify/lib/marketplace/consentText.js'
 import { MarketplaceError } from '../db/errors.js'
 import { getOwnProfile, saveProfile, setConsent } from '../db/candidateProfile.js'
 import { listPublicTags } from '../db/publicTags.js'
+import { listCitiesByState, listStates, lookupPin } from '../db/locations.js'
 import { listOwn } from '../db/applications.js'
 import { RESUME_MAX_BYTES, getApplicantResume, getOwnResume, removeResume, uploadResume } from '../db/resumes.js'
 import { listForSignedIn, matchContextFor } from '../db/signedInJobs.js'
@@ -62,10 +63,33 @@ async function withAgeWords(work) {
 export const CANDIDATE_ROUTES = [
   {
     method: 'GET',
+    path: '/api/marketplace/locations/states',
+    async handler(ctx) {
+      signedIn(ctx)
+      hit(limits.reads, ctx.viewer.userId)
+      ctx.send(200, { states: listStates() })
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/marketplace\/locations\/pins\/([^/]+)$/,
+    async handler(ctx) {
+      signedIn(ctx)
+      hit(limits.reads, ctx.viewer.userId)
+      ctx.send(200, await lookupPin(ctx.prisma, decodeURIComponent(ctx.params[0])))
+    },
+  },
+  {
+    method: 'GET',
     path: '/api/marketplace/tags',
     async handler(ctx) {
       hit(limits.reads, ctx.ip)
       const p = ctx.url.searchParams
+      const state = p.get('state')
+      if (p.get('kind') === 'city' && state && p.get('scope') !== 'jobs') {
+        const items = await listCitiesByState(ctx.prisma, state, { q: p.get('q') ?? '', limit: p.get('limit') ?? 1000 })
+        return ctx.send(200, { items })
+      }
       const items = await listPublicTags(ctx.prisma, ctx.viewer, { kind: p.get('kind'), q: p.get('q'), limit: p.get('limit'), scope: p.get('scope') })
       if (!items) throw new MarketplaceError(400, { error: 'invalid', field: 'kind' })
       ctx.send(200, { items })

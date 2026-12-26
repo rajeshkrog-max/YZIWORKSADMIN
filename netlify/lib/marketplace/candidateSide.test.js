@@ -12,16 +12,16 @@ const consent = (over = {}) => ({ purpose: 'profile_processing', policyVersion: 
 const ready = {
   user: { name: 'Asha Rao' },
   agePass: true,
-  profile: { workMode: 'on_site', cityTagId: 'c1' },
+  profile: { workMode: 'on_site', pinCode: '411001', cityTagId: 'c1' },
   engagementTypeCount: 1,
   consents: [consent()],
 }
 
 test('AC-11: a profile is ready only with every needed item, and lists what is missing in a fixed order', () => {
   assert.equal(isProfileReady(ready), true)
-  assert.deepEqual(profileMissing({ user: {}, agePass: false, profile: null, consents: [] }), ['name', 'birth_date', 'work_mode', 'city', 'engagement_type', 'consent'])
-  assert.deepEqual(profileMissing({ ...ready, profile: { workMode: 'remote', cityTagId: null } }), [], 'remote needs no city')
-  assert.deepEqual(profileMissing({ ...ready, profile: { workMode: 'hybrid', cityTagId: null } }), ['city'])
+  assert.deepEqual(profileMissing({ user: {}, agePass: false, profile: null, consents: [] }), ['name', 'birth_date', 'work_mode', 'pin_code', 'city', 'engagement_type', 'consent'])
+  assert.deepEqual(profileMissing({ ...ready, profile: { workMode: 'remote', cityTagId: null } }), [], 'remote needs no city or PIN')
+  assert.deepEqual(profileMissing({ ...ready, profile: { workMode: 'hybrid', cityTagId: null } }), ['pin_code', 'city'])
   assert.deepEqual(profileMissing({ ...ready, engagementTypeCount: 0 }), ['engagement_type'])
 })
 

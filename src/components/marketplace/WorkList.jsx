@@ -9,6 +9,7 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, Chip, CompanyAvatar, EmptyState, INPUT, M
 import { JobCard, MASK } from './OwnJobCard'
 import Icon from './icons'
 import FeedApplyDialog from './FeedApplyDialog'
+import ShareButton from './ShareButton'
 import { postedLabel } from './format'
 import { SERA_VISITOR_PLAN, formatRupees } from '../../config/seraPricing'
 import { errorMessage } from '../../services/marketplaceApi'
@@ -20,9 +21,8 @@ const TYPE_LABELS = { full_time: 'Full time', part_time: 'Part time', contract: 
 const POSTED = [['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']]
 const SIZES = [10, 20, 50]
 const SMALL_SELECT = `${SELECT.replace('w-full', 'w-auto')} py-2 pr-9 text-sm`
-// What each tab lists. The jobs we list as YZI's own come from one board; the rest are "around the web".
+// What each tab lists: the server maps `tab` to its internal sources so partner board names never appear in the browser.
 const TABS = [['yzi', 'On YZI Works'], ['web', 'Around the Web']]
-const TAB_SOURCES = { yzi: 'oneemt', web: 'remotive,arbeitnow,freelancer,campus' }
 const FILTER_KEYS = ['q', 'category', 'type', 'workplace', 'country', 'posted']
 const WINDOW_MS = { '24h': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }
 // YZI's own jobs name their kind of work freely, so the kind filter reads the words of that name.
@@ -52,7 +52,7 @@ function readFilters(params) {
 /** The server query for the filters (the page size always, the rest only when set). */
 function toQuery(f, tab) {
   const p = new URLSearchParams()
-  p.set('source', TAB_SOURCES[tab])
+  p.set('tab', tab)
   for (const k of FILTER_KEYS) if (f[k]) p.set(k, f[k])
   p.set('limit', String(f.limit))
   return p.toString()
@@ -71,22 +71,30 @@ function SaveButton({ saved, onToggle, busy, className = '', compact = false }) 
       aria-pressed={saved}
       aria-label={compact ? (saved ? 'Remove from saved jobs' : 'Save this job') : undefined}
       title={compact ? (saved ? 'Saved' : 'Save') : undefined}
-      className={`${BTN_GHOST} ${compact ? '!px-3' : ''} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`}
+      className={
+        compact
+          ? `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition duration-200 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-45 disabled:cursor-not-allowed ${
+              saved
+                ? 'border-yzi-orange/50 bg-yzi-orange/10 text-yzi-orange'
+                : 'border-fg/15 bg-fg/[0.03] text-fg/70 hover:border-fg/30 hover:bg-fg/[0.06] hover:text-fg'
+            } ${className}`
+          : `${BTN_GHOST} ${saved ? 'border-yzi-orange/50 text-yzi-orange' : ''} ${className}`
+      }
     >
       <span onAnimationEnd={() => setPop(false)} className={`inline-flex ${pop && saved ? 'motion-safe:animate-pop' : ''}`}>
-        <Icon name="bookmark" className={`h-4 w-4 transition-[fill] duration-200 ${saved ? 'fill-current' : ''}`} />
+        <Icon name="bookmark" className={`h-[15px] w-[15px] transition-[fill] duration-200 ${saved ? 'fill-current' : ''}`} />
       </span>
       {!compact && (saved ? 'Saved' : 'Save')}
     </button>
   )
 }
 
-function PracticeLink({ job, primary = false }) {
+function PracticeLink({ job, primary = false, className = '' }) {
   if (!job.practice) return null
   return (
     <Link
       to={`/meet-sera?practice=${encodeURIComponent(job.id)}`}
-      className={primary ? `${BTN_PRIMARY} !px-6 ring-1 ring-white/25 shadow-[0_10px_30px_-8px_rgba(255,94,0,0.8)]` : BTN_GHOST}
+      className={`${primary ? `${BTN_PRIMARY} !px-4 sm:!px-6 ring-1 ring-white/25 shadow-[0_10px_30px_-8px_rgba(255,94,0,0.8)]` : BTN_GHOST} ${className}`}
     >
       <Icon name="sparkles" className="h-4 w-4" /> Prepare
     </Link>
@@ -94,54 +102,80 @@ function PracticeLink({ job, primary = false }) {
 }
 
 /** Apply: a job we list as YZI's own takes a CV here; a job from the web opens on its own page. */
-function ApplyAction({ job, applied, onApply, signedIn, onSignInFirst }) {
+function ApplyAction({ job, applied, onApply, signedIn, onSignInFirst, className = '' }) {
   if (job.applyVia === 'yzi') {
     return applied ? (
-      <span className={`${BTN_GHOST} cursor-default text-emerald-500`}><Icon name="check" className="h-4 w-4" /> Applied</span>
+      <span className={`${BTN_GHOST} cursor-default text-emerald-500 ${className}`}><Icon name="check" className="h-4 w-4" /> Applied</span>
     ) : (
-      <button type="button" onClick={() => onApply(job.id)} className={BTN_GHOST}>Apply</button>
+      <button type="button" onClick={() => onApply(job.id)} className={`${BTN_GHOST} ${className}`}>Apply</button>
     )
   }
   if (!job.url) return null
   // Apply, like Save and Prepare, needs an account: a guest signs in first and comes back to this job.
-  if (!signedIn) return <button type="button" onClick={() => onSignInFirst(job.id)} className={BTN_GHOST}>Apply <Icon name="link" className="h-4 w-4" /></button>
+  if (!signedIn) return <button type="button" onClick={() => onSignInFirst(job.id)} className={`${BTN_GHOST} ${className}`}>Apply</button>
   return (
-    <a href={job.url} target="_blank" rel="noopener noreferrer nofollow sponsored" className={BTN_GHOST}>
-      Apply <Icon name="link" className="h-4 w-4" />
+    <a href={job.url} target="_blank" rel="noopener noreferrer nofollow sponsored" className={`${BTN_GHOST} ${className}`}>
+      Apply
     </a>
   )
 }
 
-function FeedCard({ job, onOpen, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst, index = 0 }) {
-  const where = [job.locationText, job.remote ? 'Remote' : ''].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ')
+function feedShareProps(job, tab) {
+  const params = new URLSearchParams()
+  if (tab === 'web') params.set('feed', 'web')
+  params.set('job', job.id)
+  const company = job.company && job.company !== MASK ? job.company : ''
+  return {
+    url: `/work?${params.toString()}`,
+    title: `${job.title}${company ? ` at ${company}` : ''} — YZI Works`,
+    text: `Check out this opportunity: ${job.title}${company ? ` at ${company}` : ''} on YZI Works`,
+    jobTitle: job.title,
+  }
+}
+
+function FeedCard({ job, tab, onOpen, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst, index = 0 }) {
+  const where = [job.locationText, job.remote && !/remote/i.test(job.locationText || '') ? 'Remote' : '']
+    .filter((v, i, a) => v && a.indexOf(v) === i)
+    .join(' · ')
+  const shareProps = feedShareProps(job, tab)
   return (
     <li
       style={{ '--i': Math.min(index, 9) }}
-      className={`${CARD} group flex h-full flex-col p-5 motion-safe:animate-rise transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)]`}
+      className={`${CARD} group relative flex h-full flex-col p-4 sm:p-5 motion-safe:animate-rise transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)] has-[[aria-expanded='true']]:z-30`}
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3.5 sm:gap-4">
         <CompanyAvatar name={job.company || job.title} />
         <div className="min-w-0 flex-1">
           {job.company && <p className="truncate text-sm text-fg/60">{job.company}</p>}
-          <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
+          <h3 className="mt-0.5 text-[17px] sm:text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
         </div>
       </div>
       <p className="mt-3 line-clamp-2 text-sm text-fg/55">{job.snippet}</p>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+      <div className="mt-3.5 sm:mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
         <Meta icon="briefcase">{job.jobType ? TYPE_LABELS[job.jobType] : ''}</Meta>
         <Meta icon="pin">{where}</Meta>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-4 text-sm">
-        <span className="font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Pay on the listing</span>}</span>
-        <span className="text-xs text-fg/45">{postedLabel(job.postedAt)}</span>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-3.5 sm:pt-4 text-sm">
+        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
+          <span className="block truncate font-medium text-fg/80">{job.salaryText ?? <span className="text-fg/40">Pay on the listing</span>}</span>
+          <span className="mt-0.5 block text-xs text-fg/45 sm:mt-0">{postedLabel(job.postedAt)}</span>
+        </div>
+        {/* On mobile, Share + Save sit cleanly beside pay/date so primary CTAs get one balanced row below. */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+          <ShareButton {...shareProps} />
+          <SaveButton compact saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
+        </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => onOpen(job.id)} className={BTN_GHOST}>
+      <div className="mt-3.5 sm:mt-4 flex items-center gap-2 sm:flex-wrap">
+        <button type="button" onClick={() => onOpen(job.id)} className={`${BTN_GHOST} !px-3.5 sm:!px-4 shrink-0`}>
           More <Icon name="chevronRight" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
-        <PracticeLink job={job} primary />
-        <ApplyAction job={job} applied={applied} onApply={onApply} signedIn={signedIn} onSignInFirst={onSignInFirst} />
-        <SaveButton compact saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} className="ml-auto" />
+        <PracticeLink job={job} primary className="flex-1 sm:flex-none" />
+        <ApplyAction job={job} applied={applied} onApply={onApply} signedIn={signedIn} onSignInFirst={onSignInFirst} className="!px-3.5 sm:!px-4 shrink-0" />
+        <div className="ml-auto hidden items-center gap-1.5 sm:flex">
+          <ShareButton {...shareProps} />
+          <SaveButton compact saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
+        </div>
       </div>
     </li>
   )
@@ -159,7 +193,7 @@ function CardSkeleton() {
 }
 
 /** One job in full, opened from the list (the address holds ?job=<id>, so it can be shared). */
-function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst }) {
+function FeedDetail({ id, tab, onClose, saved, onToggleSave, saving, applied, onApply, signedIn, onSignInFirst }) {
   const [job, setJob] = useState(null)
   const [state, setState] = useState('loading')
   const closeRef = useRef(null)
@@ -218,6 +252,7 @@ function FeedDetail({ id, onClose, saved, onToggleSave, saving, applied, onApply
               <PracticeLink job={job} primary />
               <ApplyAction job={job} applied={applied} onApply={onApply} signedIn={signedIn} onSignInFirst={onSignInFirst} />
               <SaveButton saved={saved} busy={saving} onToggle={() => onToggleSave(job.id)} />
+              <ShareButton {...feedShareProps(job, tab)} compact={false} align="left" />
             </div>
             {job.practice && (
               <p className="mt-2 text-xs text-fg/50">
@@ -270,6 +305,7 @@ export default function WorkList({ params, setParams }) {
   const [saved, setSaved] = useState({ items: [], ids: new Set(), ready: false })
   const [saving, setSaving] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [applied, setApplied] = useState(() => new Set()) // the jobs this person has applied for
   const signedIn = Boolean(me)
 
@@ -497,7 +533,7 @@ export default function WorkList({ params, setParams }) {
   const detail = (
     <>
       {openId && (
-        <FeedDetail id={openId} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} applied={applied.has(openId)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
+        <FeedDetail id={openId} tab={tab} onClose={close} saved={saved.ids.has(openId)} saving={saving === openId} onToggleSave={toggleSave} applied={applied.has(openId)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
       )}
       {applyId && signedIn && (
         <FeedApplyDialog key={applyId} id={applyId} onClose={closeApply} onApplied={(id) => setApplied((s) => new Set(s).add(id))} />
@@ -573,7 +609,7 @@ export default function WorkList({ params, setParams }) {
 
   return (
     <div ref={top} className="scroll-mt-32">
-      <div role="tablist" aria-label="Job lists" className="mt-6 inline-flex rounded-full border border-fg/10 bg-fg/[0.03] p-1">
+      <div role="tablist" aria-label="Job lists" className="mt-5 grid w-full grid-cols-2 rounded-full border border-fg/10 bg-fg/[0.03] p-1 sm:mt-6 sm:inline-flex sm:w-auto">
         {TABS.map(([t, name]) => (
           <button
             key={t}
@@ -581,7 +617,7 @@ export default function WorkList({ params, setParams }) {
             role="tab"
             aria-selected={tab === t}
             onClick={() => tab !== t && switchTab(t)}
-            className={`rounded-full px-5 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60 ${
+            className={`rounded-full px-3 sm:px-5 py-2 text-sm whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60 ${
               tab === t ? 'bg-card font-medium text-fg shadow-sm ring-1 ring-fg/10' : 'text-fg/60 hover:text-fg'
             }`}
           >
@@ -589,41 +625,71 @@ export default function WorkList({ params, setParams }) {
           </button>
         ))}
       </div>
-      <div className={`${CARD} mt-4 p-2 sm:p-2.5`}>
+      <div className={`${CARD} mt-3 sm:mt-4 p-1.5 sm:p-2.5`}>
         <label className="relative block">
           <span className="sr-only">Search jobs</span>
-          <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-fg/40" />
+          <Icon name="search" className="pointer-events-none absolute left-3.5 sm:left-4 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-fg/40" />
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search by role, skill or company"
             maxLength={80}
-            className={`${INPUT} border-transparent bg-transparent py-3 pl-12 text-[15px] hover:border-transparent focus:ring-0 focus:border-transparent`}
+            className={`${INPUT} border-transparent bg-transparent py-2.5 sm:py-3 pl-10 sm:pl-12 text-sm sm:text-[15px] hover:border-transparent focus:ring-0 focus:border-transparent`}
           />
         </label>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-        <select aria-label="Field" className={SMALL_SELECT} value={filters.category} onChange={(e) => update({ category: e.target.value })}>
+      {/* Compact mobile control bar: keeps Filters collapsed until tapped so job cards appear above the fold. */}
+      <div className="mt-3 flex items-center gap-2 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          className={`${BTN_GHOST} py-2 !px-3.5 ${filtersOpen || active.length > 0 ? 'border-yzi-orange/50 bg-yzi-orange/[0.08] text-fg' : ''}`}
+        >
+          <Icon name="sliders" className="h-4 w-4" />
+          Filters
+          {active.length > 0 && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-yzi-orange px-1 text-[11px] font-semibold text-white">
+              {active.length}
+            </span>
+          )}
+        </button>
+        <button type="button" onClick={() => showSavedView(true)} className={`${BTN_GHOST} py-2 !px-3.5`}>
+          <Icon name="bookmark" className="h-4 w-4" /> Saved{saved.ready ? ` (${saved.items.length})` : ''}
+        </button>
+        {filtering && (
+          <button type="button" onClick={clear} className="ml-auto text-xs font-medium text-fg/55 underline-offset-4 hover:text-fg hover:underline">
+            Clear
+          </button>
+        )}
+      </div>
+
+      <div
+        className={`${filtersOpen ? 'grid grid-cols-2' : 'hidden'} mt-3 gap-2 sm:mt-4 sm:flex sm:flex-wrap sm:items-center`}
+        role="group"
+        aria-label="Filters"
+      >
+        <select aria-label="Field" className={`${SMALL_SELECT} w-full sm:w-auto`} value={filters.category} onChange={(e) => update({ category: e.target.value })}>
           <option value="">Any field</option>
-          {facets?.categories.map((c) => <option key={c.value} value={c.value}>{c.label} ({c.count})</option>)}
+          {facets?.categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
-        <select aria-label="Kind of work" className={SMALL_SELECT} value={filters.type} onChange={(e) => update({ type: e.target.value })}>
+        <select aria-label="Kind of work" className={`${SMALL_SELECT} w-full sm:w-auto`} value={filters.type} onChange={(e) => update({ type: e.target.value })}>
           <option value="">Any kind of work</option>
           {Object.entries(TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select aria-label="Remote or on site" className={SMALL_SELECT} value={filters.workplace} onChange={(e) => update({ workplace: e.target.value })}>
+        <select aria-label="Remote or on site" className={`${SMALL_SELECT} w-full sm:w-auto`} value={filters.workplace} onChange={(e) => update({ workplace: e.target.value })}>
           <option value="">Remote or on site</option>
           <option value="remote">Remote</option>
           <option value="onsite">On site</option>
         </select>
-        <select aria-label="Country" className={SMALL_SELECT} value={filters.country} onChange={(e) => update({ country: e.target.value })}>
+        <select aria-label="Country" className={`${SMALL_SELECT} w-full sm:w-auto`} value={filters.country} onChange={(e) => update({ country: e.target.value })}>
           <option value="">Any country</option>
-          {facets?.countries.map((c) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}
+          {facets?.countries.map((c) => <option key={c.value} value={c.value}>{c.value}</option>)}
           {filters.country && !facets?.countries.some((c) => c.value === filters.country) && <option value={filters.country}>{filters.country}</option>}
         </select>
-        <select aria-label="Posted" className={SMALL_SELECT} value={filters.posted} onChange={(e) => update({ posted: e.target.value })}>
+        <select aria-label="Posted" className={`${SMALL_SELECT} col-span-2 w-full sm:col-span-1 sm:w-auto`} value={filters.posted} onChange={(e) => update({ posted: e.target.value })}>
           <option value="">Any time</option>
           {POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -632,15 +698,17 @@ export default function WorkList({ params, setParams }) {
             <Icon name="sparkles" className="h-3.5 w-3.5" /> Matches for me
           </Chip>
         ) : me ? (
-          <Link to="/profile?next=%2Fwork%3Ffor%3Dme" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg">
+          <Link to="/profile?next=%2Fwork%3Ffor%3Dme" className="col-span-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-fg/20 px-3.5 py-1.5 text-sm text-fg/65 hover:text-fg sm:col-span-1">
             <Icon name="sparkles" className="h-3.5 w-3.5" /> Complete your profile to see matches
           </Link>
         ) : null}
-        <button type="button" onClick={() => showSavedView(true)} className={`${BTN_GHOST} py-2`}>
-          <Icon name="bookmark" className="h-4 w-4" /> Saved{saved.ready ? ` (${saved.items.length})` : ''}
-        </button>
+        <span className="hidden sm:inline-flex">
+          <button type="button" onClick={() => showSavedView(true)} className={`${BTN_GHOST} py-2`}>
+            <Icon name="bookmark" className="h-4 w-4" /> Saved{saved.ready ? ` (${saved.items.length})` : ''}
+          </button>
+        </span>
         {filtering && (
-          <button type="button" onClick={clear} className="ml-1 text-sm text-fg/55 underline-offset-4 hover:text-fg hover:underline">
+          <button type="button" onClick={clear} className="ml-1 hidden text-sm text-fg/55 underline-offset-4 hover:text-fg hover:underline sm:inline">
             Clear filters
           </button>
         )}
@@ -656,15 +724,15 @@ export default function WorkList({ params, setParams }) {
       )}
 
       {!me && anyMasked && state === 'ready' && (
-        <div className={`${CARD} mt-8 flex flex-wrap items-center gap-4 p-4 sm:px-5`}>
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-fg/[0.06] text-fg/55"><Icon name="lock" className="h-5 w-5" /></span>
-          <p className="min-w-0 flex-1 text-sm text-fg/70">
-            Some companies stay private until you sign in. <span className="text-fg/50">It takes a minute, with Google or WhatsApp.</span>
+        <div className={`${CARD} mt-4 flex items-center gap-3 px-3.5 py-2.5 sm:mt-8 sm:gap-4 sm:p-4 sm:px-5`}>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-fg/[0.06] text-fg/55 sm:h-10 sm:w-10 sm:rounded-xl"><Icon name="lock" className="h-4 w-4 sm:h-5 sm:w-5" /></span>
+          <p className="min-w-0 flex-1 text-xs leading-snug text-fg/70 sm:text-sm sm:leading-normal">
+            Some companies stay private until you sign in. <span className="hidden text-fg/50 sm:inline">It takes a minute, with Google or WhatsApp.</span>
           </p>
         </div>
       )}
 
-      <div className="mt-8">
+      <div className="mt-5 sm:mt-8">
         {state === 'loading' && entries.length === 0 && (
           <ul className="grid gap-4 md:grid-cols-2" aria-label="Loading jobs">
             {[0, 1, 2, 3].map((i) => <CardSkeleton key={i} />)}
@@ -693,7 +761,7 @@ export default function WorkList({ params, setParams }) {
                 e.kind === 'own' ? (
                   <JobCard key={`own-${e.job.ref}`} index={i} job={e.job} />
                 ) : (
-                  <FeedCard key={e.job.id} index={i} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} applied={applied.has(e.job.id)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
+                  <FeedCard key={e.job.id} index={i} tab={tab} job={e.job} onOpen={openJob} saved={saved.ids.has(e.job.id)} onToggleSave={toggleSave} saving={saving === e.job.id} applied={applied.has(e.job.id)} onApply={startApply} signedIn={signedIn} onSignInFirst={(id) => goSignIn({ job: id })} />
                 ),
               )}
             </ul>

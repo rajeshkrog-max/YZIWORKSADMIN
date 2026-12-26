@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
-import { BTN_GHOST, BTN_PRIMARY, BTN_TEXT, CARD, Badge, CompanyAvatar, EmptyState, Field, INPUT, Notice, Skeleton } from '../components/marketplace/ui'
+import { BTN_PRIMARY, BTN_TEXT, CARD, Badge, CompanyAvatar, EmptyState, Field, INPUT, Notice, Skeleton } from '../components/marketplace/ui'
 import Icon from '../components/marketplace/icons'
+import ShareButton from '../components/marketplace/ShareButton'
 import { EXPIRED_LABEL, applyByLabel, daysLeft, formatDate, formatPay, jobPath, postedLabel, workModeLabel } from '../components/marketplace/format'
 import { useMe } from '../components/marketplace/useMe'
 import { applyToJob, getJob } from '../services/jobsService'
@@ -83,29 +84,6 @@ function ApplyForm({ job, me, onApplied, onCancel, onProfileNeeded }) {
       </button>
       <button type="button" onClick={onCancel} className={`${BTN_TEXT} w-full justify-center`}>Cancel</button>
     </form>
-  )
-}
-
-function ShareButton() {
-  const [copied, setCopied] = useState(false)
-  async function share() {
-    const url = window.location.href
-    try {
-      if (navigator.share) await navigator.share({ url, title: document.title })
-      else {
-        await navigator.clipboard.writeText(url)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
-      }
-    } catch {
-      // The person closed the share sheet; nothing to do.
-    }
-  }
-  return (
-    <button type="button" onClick={share} className={BTN_GHOST}>
-      <Icon name={copied ? 'check' : 'link'} className="h-4 w-4" />
-      {copied ? 'Link copied' : 'Share'}
-    </button>
   )
 }
 
@@ -280,7 +258,13 @@ export default function JobDetail() {
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-xs text-fg/50"><Icon name="shield" className="h-3.5 w-3.5" /> Posted by YZI Works</span>
                 )}
-                <ShareButton />
+                <ShareButton
+                  url={jobPath(job)}
+                  title={`${job.title}${job.company && job.company !== MASK ? ` at ${job.company}` : ''} — YZI Works`}
+                  text={`Check out this opportunity: ${job.title}${job.company && job.company !== MASK ? ` at ${job.company}` : ''} on YZI Works`}
+                  jobTitle={job.title}
+                  compact={false}
+                />
               </div>
             )}
           </aside>

@@ -82,7 +82,7 @@ export default function ApplicantCard({ applicant, onChange }) {
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg/70">
           <a className="inline-flex items-center gap-1.5 hover:text-fg hover:underline underline-offset-2" href={`mailto:${a.email}`}><Icon name="mail" className="h-3.5 w-3.5 text-fg/40" />{a.email}</a>
           {a.phone && <a className="inline-flex items-center gap-1.5 hover:text-fg hover:underline underline-offset-2" href={`tel:${a.phone}`}><Icon name="phone" className="h-3.5 w-3.5 text-fg/40" />{a.phone}</a>}
-          {p?.city && <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="h-3.5 w-3.5 text-fg/40" />{p.city.label}</span>}
+          {p?.city && <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="h-3.5 w-3.5 text-fg/40" />{p.city.label}{p.pinCode ? ` · ${p.pinCode}` : ''}</span>}
         </div>
         {p ? (
           <div className="mt-3 flex flex-wrap gap-1.5">

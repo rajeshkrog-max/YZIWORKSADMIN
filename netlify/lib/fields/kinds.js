@@ -9,6 +9,7 @@ import { cleanMobile } from './mobile.js'
 
 const line = (v) => cleanLine(v).normalize('NFC')
 const block = (v) => cleanBlock(v).normalize('NFC')
+const pinNorm = (v) => String(v ?? '').replace(/\s/g, '')
 
 // How a kind cleans a value, kept beside the schema so parseForm can tell "unchanged" (AC-12)
 // by comparing the cleaned sent value with the cleaned stored value.
@@ -108,6 +109,13 @@ export const cityName = withNorm(
         .refine((s) => letterCount(s) >= 1, 'Please use letters only in the city'),
     ),
   line,
+)
+
+export const pinCode = withNorm(
+  text('Please enter a valid 6 digit PIN code')
+    .transform(pinNorm)
+    .pipe(z.string().regex(/^[1-9][0-9]{5}$/, 'Please enter a valid 6 digit PIN code')),
+  pinNorm,
 )
 
 /** Company, business, job title, role, "Other" answers, subject (AC-6). */

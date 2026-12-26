@@ -10,6 +10,8 @@ import { jobForm, newTagLabel } from '../fields/forms.js'
 
 import { cleanBlock, cleanLine, looseKey, nameKey } from './names.js'
 import { ALL_HEADERS, IMPORT_LIMITS, MANDATORY_HEADERS } from './jobImportRules.js'
+import { canonicalState } from './indianStates.js'
+import { isValidPin, placeKey, suggestCityForPin } from './placeNames.js'
 
 const IMPORT_COLUMN = { title: 'title', companyName: 'company_name', description: 'description', payMinPaise: 'pay_min', payMaxPaise: 'pay_max', openings: 'openings', experienceMinYears: 'experience_min_years', durationValue: 'duration_value', startDate: 'start_date', applyBy: 'apply_by' }
 
@@ -229,10 +231,95 @@ export function validateRows(rows, lookups) {
     if (!modeCell) errors.push('work_mode: required')
     else if (!workMode) errors.push('work_mode: use On site, Remote, Hybrid or Any')
 
+    const rawPin = cleanLine(cells.pincode).replace(/\s/g, '')
+    let pinCode = null
+    let pinRows = null
+    let pinStates = null
+    if (rawPin) {
+      if (!isValidPin(rawPin)) {
+        errors.push('pincode: use a valid 6 digit PIN code')
+      } else if (lookups.postalCodes) {
+        const foundPin = lookups.postalCodes.get(rawPin)
+        if (!foundPin?.length) {
+          errors.push('pincode: not found in the PIN directory')
+        } else {
+          pinCode = rawPin
+          pinRows = foundPin
+          pinStates = new Set(foundPin.map((r) => r.state))
+        }
+      } else {
+        pinCode = rawPin
+      }
+    }
+
+    const rawState = cleanLine(cells.state)
+    let stateFilter = null
+    if (rawState) {
+      const canon = canonicalState(rawState)
+      if (!canon) errors.push('state: not a recognised Indian State or Union Territory')
+      else stateFilter = canon
+    }
+
+    if (pinStates && stateFilter && !pinStates.has(stateFilter)) {
+      errors.push('pincode: does not match the state column')
+    }
+
     const cityLabel = take(lineField(cells.city, 'city', LIMITS.city))
     let city = null
     let cityKey = 'remote'
-    if (!cityLabel) {
+    if (lookups.cityList) {
+      // Spec 0011 AC-6: match against official town list by name or alias; never create new cities.
+      const allowedStates = stateFilter ? new Set([stateFilter]) : pinStates
+      if (!cityLabel) {
+        if (workMode && workMode !== 'remote') {
+          if (pinRows && pinStates?.size === 1) {
+            const st = [...pinStates][0]
+            const stateCities = lookups.cityList.filter((c) => c.active && c.state === st)
+            const sug = suggestCityForPin({ pinRows, stateCities })
+            if (sug) {
+              city = { id: sug.id }
+              cityKey = sug.id
+            } else {
+              errors.push('city: required when the PIN code does not suggest a unique town')
+            }
+          } else {
+            errors.push('city: required unless work_mode is Remote')
+          }
+        }
+      } else {
+        const ck = placeKey(cityLabel)
+        let matches = lookups.cityList.filter(
+          (c) => placeKey(c.label) === ck || placeKey(c.slug) === ck || (c.searchAliases ?? []).some((a) => placeKey(a) === ck),
+        )
+        if (allowedStates) {
+          const narrowed = matches.filter((c) => c.state && allowedStates.has(c.state))
+          if (narrowed.length) matches = narrowed
+          else if (matches.length && pinStates && !stateFilter) {
+            errors.push('pincode: does not match the city state')
+            matches = []
+          } else if (matches.length && stateFilter) {
+            errors.push('city: not found in that state')
+            matches = []
+          }
+        }
+        const activeMatches = matches.filter((c) => c.active)
+        if (matches.length > 0 && activeMatches.length === 0) {
+          errors.push('city: this city is switched off in the tag list')
+        } else if (activeMatches.length === 1) {
+          const picked = activeMatches[0]
+          if (pinStates && picked.state && !pinStates.has(picked.state)) {
+            errors.push('pincode: does not match the city state')
+          } else {
+            city = { id: picked.id }
+            cityKey = picked.id
+          }
+        } else if (activeMatches.length > 1) {
+          errors.push('city: found in more than one state; add state or pincode')
+        } else if (!errors.some((e) => e.startsWith('pincode:') || e.startsWith('city:'))) {
+          errors.push('city: not in the town list')
+        }
+      }
+    } else if (!cityLabel) {
       if (workMode && workMode !== 'remote') errors.push('city: required unless work_mode is Remote')
     } else {
       const found = lookups.cities.get(nameKey(cityLabel))
@@ -347,6 +434,7 @@ export function validateRows(rows, lookups) {
         title,
         description,
         workMode,
+        pinCode,
         masked,
         payMinPaise,
         payMaxPaise,

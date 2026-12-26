@@ -14,6 +14,8 @@ export const IMPORT_LIMITS = Object.freeze({
 export const MANDATORY_HEADERS = Object.freeze(['title', 'company_name', 'description', 'engagement_type', 'work_mode', 'city'])
 export const OPTIONAL_HEADERS = Object.freeze([
   'masked',
+  'pincode',
+  'state',
   'pay_min',
   'pay_max',
   'pay_unit',

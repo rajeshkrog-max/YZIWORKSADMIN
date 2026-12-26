@@ -125,7 +125,7 @@ export function adminMoveApplication(applicationId, body) {
   return mpFetch(`/api/marketplace/hr/applications/${encodeURIComponent(applicationId)}/status`, { method: 'POST', json: body })
 }
 
-// The HR Lists screen (spec 0011, skills). `view` is all, not_approved or off.
+// The HR Lists screen (spec 0011, skills and cities).
 export function listSkillEntries({ q, view, cursor } = {}) {
   const p = new URLSearchParams({ kind: 'skill' })
   if (q) p.set('q', q)
@@ -134,7 +134,20 @@ export function listSkillEntries({ q, view, cursor } = {}) {
   return mpFetch(`/api/marketplace/hr/lists?${p}`)
 }
 
-/** One change at a time: { label } or { active } or { approved: true }. */
+export function listCityEntries({ q, state, view, cursor } = {}) {
+  const p = new URLSearchParams({ kind: 'city' })
+  if (q) p.set('q', q)
+  if (state) p.set('state', state)
+  if (view && view !== 'all') p.set('view', view)
+  if (cursor) p.set('cursor', cursor)
+  return mpFetch(`/api/marketplace/hr/lists?${p}`)
+}
+
+export function createCityEntry({ label, state }) {
+  return mpFetch('/api/marketplace/hr/lists/cities', { method: 'POST', json: { label, state } })
+}
+
+/** One change at a time: { label }, { active }, { approved: true }, or { state } (cities with no state). */
 export function changeSkillEntry(id, change) {
   return mpFetch(`/api/marketplace/hr/lists/${encodeURIComponent(id)}`, { method: 'PATCH', json: change })
 }

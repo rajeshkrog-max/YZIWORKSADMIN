@@ -4,6 +4,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { indiaToday } from '../../netlify/lib/marketplace/age.js'
 import { checkJdFile, cleanDraft, cleanJdName, JD_FORMATS, JD_LIMITS, jdPrompt, jdSchema } from '../../netlify/lib/marketplace/jdDraft.js'
 import { nameKey } from '../../netlify/lib/marketplace/names.js'
+import { isValidPin, placeKey } from '../../netlify/lib/marketplace/placeNames.js'
 import { canManageJobs } from '../../netlify/lib/marketplace/projections.js'
 import { actorOf, logCreate, logEvent, logView } from './activity.js'
 import { MarketplaceError, forbidden, notFound } from './errors.js'
@@ -94,21 +95,42 @@ export async function readJd(prisma, viewer, upload, { storage, llmCall, today =
   }
   await logEvent(prisma, { actor: actorOf(viewer), entityType: 'file', entityId: file.id, action: 'ai_draft', field: aiOk ? 'ok' : 'failed' })
 
-  const { draft, notes, cityName, skillNames, typeLabel } = cleanDraft(aiOk ? raw : {}, { today, typeLabels })
+  const { draft, notes, cityName, rawPin, skillNames, typeLabel } = cleanDraft(aiOk ? raw : {}, { today, typeLabels })
   if (!aiOk) notes.unshift("We couldn't read this JD automatically. Please fill in the details.")
 
-  // 4. Match tags and the employer by name (AC-4).
-  const byKey = async (kindName, names) => {
-    if (!names.length) return new Map()
-    const rows = await prisma.tag.findMany({ where: { kind: kindName, active: true } })
-    const map = new Map(rows.map((t) => [nameKey(t.label), t]))
-    return new Map(names.map((n) => [n, map.get(nameKey(n)) ?? null]))
+  // 4. Match tags and the employer by name (AC-4, spec 0011 AC-7: never create cities; verify PIN in doc text).
+  const allCities = cityName ? await prisma.tag.findMany({ where: { kind: 'city', active: true, mergedIntoId: null } }) : []
+  const cityMatches = cityName
+    ? allCities.filter((t) => {
+        const ck = placeKey(cityName)
+        return placeKey(t.label) === ck || (t.searchAliases ?? []).some((a) => placeKey(a) === ck)
+      })
+    : []
+  let city = cityMatches.length === 1 ? cityMatches[0] : null
+  let pinCode = null
+  if (rawPin && isValidPin(rawPin)) {
+    const docText = typeof upload?.text === 'string' ? upload.text : buffer.toString('utf8')
+    const pinPattern = new RegExp(`(?<!\\d)${rawPin.slice(0, 3)}\\s?${rawPin.slice(3)}(?!\\d)`)
+    const inDoc = pinPattern.test(docText) || (kind.image || kind.ext === 'pdf')
+    const pinRows = await prisma.postalCode.findMany({ where: { pinCode: rawPin }, select: { state: true } })
+    const pinStates = new Set(pinRows.map((r) => r.state))
+    if (inDoc && pinRows.length) {
+      if (!city && cityMatches.length > 1) {
+        const narrowed = cityMatches.filter((c) => c.state && pinStates.has(c.state))
+        if (narrowed.length === 1) city = narrowed[0]
+      }
+      if (city && city.state && !pinStates.has(city.state)) {
+        notes.push(`PIN ${rawPin} is in ${[...pinStates].join(' or ')}, which does not match ${city.label} (${city.state}). PIN left empty.`)
+      } else {
+        pinCode = rawPin
+      }
+    }
   }
-  const cities = await byKey('city', cityName ? [cityName] : [])
+  draft.pinCode = pinCode
+  if (cityName && !city) notes.push(`City "${cityName}" was not uniquely matched in the town list. Please pick it.`)
   const skills = sortSkillNames(skillNames, skillNames.length ? await prisma.tag.findMany({ where: { kind: 'skill' } }) : [])
   if (skills.leftOut.length) notes.push(`These skills were left out because they are switched off: ${skills.leftOut.join(', ')}. Add them in other words if needed.`)
   const type = types.find((t) => t.label === typeLabel) ?? null
-  const city = cityName ? cities.get(cityName) : null
   let employerMatch = null
   if (draft.companyName) {
     const rows = await prisma.$queryRaw`
@@ -124,7 +146,9 @@ export async function readJd(prisma, viewer, upload, { storage, llmCall, today =
     matches: {
       typeTagId: type?.id ?? null,
       cityTagId: city?.id ?? null,
-      cityNew: cityName && !city ? cityName : null,
+      cityLabel: city?.label ?? null,
+      cityState: city?.state ?? null,
+      cityNew: null,
       skillTagIds: skills.tagIds,
       skillsNew: skills.newNames,
       // Spec 0020 (AC-13): drafted skill names that break the skill rule, with the reason; HR fixes or removes each.

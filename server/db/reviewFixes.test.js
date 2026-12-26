@@ -62,8 +62,8 @@ test('a draft with many and punctuated AI skills offers only names that save', a
   assert.deepEqual(out.matches.skillTagIds, [])
   assert.match(out.notes.join(' '), /left out.*COBOL/)
 
-  // What the form sends: the first five new skills, plus a new city, which is counted on its own.
-  const job = await createJob(t.prisma, s.hr, { ...base(), workMode: 'on_site', newCities: ['Hinjewadi'], newSkills: out.matches.skillsNew.slice(0, 5) }, { today: TODAY })
+  // What the form sends: the first five new skills (cities come from the official list, spec 0011).
+  const job = await createJob(t.prisma, s.hr, { ...base(), newSkills: out.matches.skillsNew.slice(0, 5) }, { today: TODAY })
   assert.equal(job.skills.length, 5)
 })
 

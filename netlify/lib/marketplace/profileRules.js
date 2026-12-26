@@ -3,8 +3,8 @@
 import { PROFILE_CONSENT_VERSION } from './consentText.js'
 import { cleanBlock, cleanLine } from './names.js'
 
-/** The missing codes, in the order the form shows them (AC-11). */
-export const MISSING_CODES = ['name', 'birth_date', 'work_mode', 'city', 'engagement_type', 'consent']
+/** The missing codes, in the order the form shows them (AC-11, spec 0011 AC-4). */
+export const MISSING_CODES = ['name', 'birth_date', 'work_mode', 'pin_code', 'city', 'engagement_type', 'consent']
 
 export const WORK_MODES = ['on_site', 'remote', 'hybrid', 'any']
 export const AVAILABILITY = ['available_now', 'available_from', 'not_available']
@@ -27,6 +27,7 @@ export function profileMissing({ user, agePass, profile, engagementTypeCount = 0
   if (!cleanLine(user?.name)) missing.push('name')
   if (!agePass) missing.push('birth_date')
   if (!profile?.workMode) missing.push('work_mode')
+  if (profile?.workMode !== 'remote' && !profile?.pinCode) missing.push('pin_code')
   if (profile?.workMode !== 'remote' && !profile?.cityTagId) missing.push('city')
   if (!(engagementTypeCount > 0)) missing.push('engagement_type')
   if (!currentProfileConsent(consents)) missing.push('consent')
@@ -61,6 +62,12 @@ export function readProfileInput(body) {
   if (workMode != null && !WORK_MODES.includes(workMode)) return bad('work_mode')
   const cityTagId = b.cityTagId == null || b.cityTagId === '' ? null : b.cityTagId
   if (cityTagId != null && !isUuid(cityTagId)) return bad('city')
+  let pinCode = null
+  if (b.pinCode != null && String(b.pinCode).trim() !== '') {
+    const p = String(b.pinCode).replace(/\s/g, '')
+    if (!/^[1-9][0-9]{5}$/.test(p)) return bad('pin_code')
+    pinCode = p
+  }
   const ids = (v, max) => {
     if (v == null) return []
     if (!Array.isArray(v) || v.length > max || !v.every(isUuid)) return null
@@ -100,6 +107,7 @@ export function readProfileInput(body) {
       about: about || null,
       workMode,
       cityTagId,
+      pinCode,
       engagementTypeTagIds,
       skillTagIds,
       availability,
@@ -118,6 +126,7 @@ export const MISSING_LABELS = {
   name: 'Your full name',
   birth_date: 'Your date of birth',
   work_mode: 'How you want to work',
+  pin_code: 'Add your PIN code',
   city: 'Your city',
   engagement_type: 'At least one kind of work you want',
   consent: 'Your consent to use your profile',

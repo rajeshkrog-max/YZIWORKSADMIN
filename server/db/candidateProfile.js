@@ -12,6 +12,9 @@ import { CANDIDATE_USER_INCLUDE } from './includes.js'
 import { userMeetsAgeRuleNow } from './profiles.js'
 import { dateColumn, inTransaction, requireVersion, scalarsOf } from './shared.js'
 import { assertTag, assertTags, newTagNames, tagsFromNames } from './tags.js'
+import { validatePinWithCity } from './locations.js'
+
+const RELOAD_FOR_CITY = () => new MarketplaceError(422, { error: 'invalid', field: 'new_cities', message: 'Please reload the page and try again.' })
 
 const PROFILE_TAG_KINDS = ['engagement_type', 'skill']
 /** A user with what readiness and the profile page need. */
@@ -49,7 +52,8 @@ export async function ownProfileView(user, opts) {
       ? {
           headline: p.headline,
           about: p.about,
-          city: p.cityTag ? { id: p.cityTag.id, slug: p.cityTag.slug, label: p.cityTag.label } : null,
+          city: p.cityTag ? { id: p.cityTag.id, slug: p.cityTag.slug, label: p.cityTag.label, state: p.cityTag.state ?? null } : null,
+          pinCode: p.pinCode ?? null,
           workMode: p.workMode,
           engagementTypes: tags('engagement_type'),
           skills: tags('skill'),
@@ -101,8 +105,9 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
   const parsed = readProfileInput(body)
   if (!parsed.ok) throw invalid(parsed.field)
   const input = parsed.value
-  // Spec 0010 AC-3: a city typed when it is not in the list, and up to 5 new skills, created (or reused by name).
-  const typed = newTagNames({ newCities: typeof body?.newCity === 'string' && body.newCity.trim() ? [body.newCity] : [], newSkills: body?.newSkills })
+  // Spec 0011 AC-3: typed cities are no longer accepted; an old page left open gets a reload message.
+  if (typeof body?.newCity === 'string' && body.newCity.trim()) throw RELOAD_FOR_CITY()
+  const typed = newTagNames({ newCities: [], newSkills: body?.newSkills })
   try {
     await inTransaction(prisma, async (tx) => {
       let user = await loadOwn(tx, viewer)
@@ -125,6 +130,7 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
           availability: before?.availability,
           availableFrom: iso(before?.availableFrom),
           cityTagId: before?.cityTagId,
+          pinCode: before?.pinCode,
         },
       })
 
@@ -160,10 +166,10 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
         if (input.consentShare) await grantFresh(tx, viewer, user.id, 'share_with_employers', PROFILE_CONSENT_VERSION)
       }
 
-      await assertTag(tx, input.cityTagId, 'city', 'city')
+      const cityTag = await assertTag(tx, input.cityTagId, 'city', 'city')
       await assertTags(tx, input.engagementTypeTagIds, 'engagement_type', 'engagement_type')
       await assertTags(tx, input.skillTagIds, 'skill', 'skills')
-      if (!input.cityTagId && typed.newCities.length) input.cityTagId = (await tagsFromNames(tx, viewer, 'city', typed.newCities, 'profile'))[0].id
+      const pinCode = await validatePinWithCity(tx, { pinCode: input.pinCode, cityTag, cityField: 'city' })
       if (typed.newSkills.length) {
         const made = await tagsFromNames(tx, viewer, 'skill', typed.newSkills, 'profile')
         input.skillTagIds = [...new Set([...input.skillTagIds, ...made.map((t) => t.id)])]
@@ -174,6 +180,7 @@ export async function saveProfile(prisma, viewer, body, { today = indiaToday(), 
         headline: input.headline,
         about: input.about,
         cityTagId: input.cityTagId,
+        pinCode,
         workMode: input.workMode,
         availability: input.availability,
         availableFrom: input.availableFrom ? dateColumn(input.availableFrom, 'available_from') : null,

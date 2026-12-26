@@ -34,6 +34,9 @@ function publicAnswer(ctx, body) {
   ctx.send(200, body)
 }
 
+// Keep internal board keys out of every public response (only used here to compute `practice`).
+const publicFeedJob = ({ source, ...job }, env) => ({ ...job, practice: practiceAllowed(source, env) })
+
 export const FEED_ROUTES = [
   {
     method: 'GET',
@@ -43,7 +46,7 @@ export const FEED_ROUTES = [
       const parsed = parseFeedFilters(ctx.url.searchParams)
       if (!parsed.ok) throw new MarketplaceError(400, { error: 'invalid', field: parsed.field })
       const page = await listFeedJobs(ctx.prisma, { filters: parsed.filters, limit: parsed.limit, cursor: parsed.cursor })
-      publicAnswer(ctx, { ...page, items: page.items.map((j) => ({ ...j, practice: practiceAllowed(j.source, ctx.env) })) })
+      publicAnswer(ctx, { ...page, items: page.items.map((j) => publicFeedJob(j, ctx.env)) })
     },
   },
   {
@@ -60,7 +63,7 @@ export const FEED_ROUTES = [
     async handler(ctx) {
       reads(ctx.ip)
       const job = await getFeedJob(ctx.prisma, ctx.params[0])
-      publicAnswer(ctx, { job: { ...job, practice: practiceAllowed(job.source, ctx.env) } })
+      publicAnswer(ctx, { job: publicFeedJob(job, ctx.env) })
     },
   },
   {
@@ -72,7 +75,7 @@ export const FEED_ROUTES = [
       saveReads(ctx.viewer.userId)
       const items = await listSavedFeedJobs(ctx.prisma, ctx.viewer.userId)
       ctx.res.setHeader('Cache-Control', 'private, no-store')
-      ctx.send(200, { items: items.map((j) => ({ ...j, practice: practiceAllowed(j.source, ctx.env) })) })
+      ctx.send(200, { items: items.map((j) => publicFeedJob(j, ctx.env)) })
     },
   },
   {

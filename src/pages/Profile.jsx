@@ -14,7 +14,7 @@ import { errorMessage } from '../services/marketplaceApi'
 import { MISSING_LABELS, PAY_UNITS } from '../../netlify/lib/marketplace/profileRules.js'
 import { PROFILE_CONSENT_TEXT, SHARE_CONSENT_TEXT } from '../../netlify/lib/marketplace/consentText.js'
 import ResumeBlock from '../components/marketplace/ResumeBlock'
-import CityPicker from '../components/marketplace/CityPicker'
+import LocationPicker from '../components/marketplace/LocationPicker'
 import FieldError from '../components/forms/FieldError'
 import { badClass, numberInput, useFieldForm } from '../components/forms/useFieldForm'
 import { profileScreen } from '../../netlify/lib/fields/forms.js'
@@ -45,13 +45,14 @@ const FIELD_LABELS = {
   hours_per_week: 'Hours per week (1 to 84)',
   expected_pay: 'Expected pay (amount and unit together)',
   version: 'Your profile changed in another tab',
+  pin_code: 'PIN code (6 digits)',
   new_cities: 'The new city (2 to 40 letters, numbers, spaces, &, - or .)',
   new_skills: 'The new skills (2 to 40 letters, numbers, spaces, &, - or .)',
   new_tags: 'New skills (at most 5 in one save)',
 }
 
 // Server field codes → this page's keys, so a refused save shows under its field (spec 0020).
-const CODE_TO_KEY = { name: 'name', birth_date: 'birthDate', headline: 'headline', about: 'about', available_from: 'availableFrom', hours_per_week: 'hoursPerWeek', expected_pay: 'expectedPay', city: 'newCity' }
+const CODE_TO_KEY = { name: 'name', birth_date: 'birthDate', headline: 'headline', about: 'about', available_from: 'availableFrom', hours_per_week: 'hoursPerWeek', expected_pay: 'expectedPay', city: 'newCity', pin_code: 'pinCode' }
 const NUMBER_KEYS = new Set(['hoursPerWeek', 'expectedPay'])
 
 /** The form's values from the server's profile answer. */
@@ -63,7 +64,10 @@ function formFrom(data) {
     headline: p?.headline ?? '',
     about: p?.about ?? '',
     workMode: p?.workMode ?? '',
+    pinCode: p?.pinCode ?? '',
+    state: p?.city?.state ?? '',
     cityTagId: p?.city?.id ?? '',
+    cityLabel: p?.city?.label ?? '',
     engagementTypeTagIds: (p?.engagementTypes ?? []).map((t) => t.id),
     skillTagIds: (p?.skills ?? []).map((t) => t.id),
     availability: p?.availability ?? 'available_now',
@@ -89,6 +93,7 @@ function bodyFrom(f, version) {
     about: f.about,
     workMode: f.workMode || null,
     cityTagId: f.workMode === 'remote' ? f.cityTagId || null : f.cityTagId || null,
+    pinCode: f.pinCode || null,
     engagementTypeTagIds: f.engagementTypeTagIds,
     skillTagIds: f.skillTagIds,
     availability: f.availability,
@@ -98,7 +103,6 @@ function bodyFrom(f, version) {
     expectedPayUnit: f.expectedPayUnit || null,
     consentProfile: f.consentProfile,
     consentShare: f.consentShare,
-    newCity: f.cityTagId ? '' : f.newCity.trim(),
     newSkills: f.newSkills,
   }
 }
@@ -335,18 +339,21 @@ function Editor() {
                   {WORK_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="Your city" optional={form.workMode === 'remote'} hint={form.workMode === 'remote' ? 'Not needed for remote only work.' : undefined} htmlFor="p-city">
-                <CityPicker
-                  id="p-city"
-                  cities={tags.city}
-                  invalid={Boolean(bad('city')) || errorField === 'new_cities'}
-                  value={{ cityTagId: form.cityTagId, newCity: form.newCity }}
-                  onChange={({ cityTagId, newCity }) => {
+              <div className="sm:col-span-2">
+                <LocationPicker
+                  idPrefix="p-loc"
+                  optional={form.workMode === 'remote'}
+                  pinHint={form.workMode === 'remote' ? 'Not needed for remote only work.' : 'Fills your State and suggests a town.'}
+                  invalidPin={Boolean(bad('pin_code', 'pinCode'))}
+                  invalidCity={Boolean(bad('city')) || errorField === 'new_cities'}
+                  errorPin={errorField === 'pin_code' ? fv.errors?.pinCode || 'Please check the PIN code' : ''}
+                  value={{ pinCode: form.pinCode, state: form.state, cityTagId: form.cityTagId, cityLabel: form.cityLabel }}
+                  onChange={({ pinCode, state, cityTagId, cityLabel }) => {
                     setSaved('')
-                    setForm((f) => ({ ...f, cityTagId, newCity }))
+                    setForm((f) => ({ ...f, pinCode, state, cityTagId, cityLabel, newCity: '' }))
                   }}
                 />
-              </Field>
+              </div>
               <Field label="Availability" htmlFor="p-avail">
                 <select id="p-avail" className={`${SELECT} ${bad('availability')}`} value={form.availability} onChange={set('availability')}>
                   {AVAILABILITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

@@ -65,51 +65,51 @@ test('spec 0010 AC-1: the seed list is clean and a fresh database has every seed
   assert.equal((await cityNamed('Guwahati')).state, 'Assam')
 })
 
-test('spec 0010 AC-1: HR adds an on site job in a seeded city, and a missing city typed by hand is created once', async () => {
+test('spec 0011 AC-3: HR adds an on site job in a seeded city, and typed newCities are refused', async () => {
   const { hr, fullTime } = await setup()
   const base = { companyName: 'City Co', description: 'x', engagementTypeTagId: fullTime.id, workMode: 'on_site' }
   const indore = await cityNamed('Indore')
   const seeded = await createJob(t.prisma, hr, { ...base, title: 'Packer', cityTagId: indore.id }, { today: TODAY })
   assert.equal(seeded.city?.label ?? seeded.cityLabel, 'Indore')
-  const first = await createJob(t.prisma, hr, { ...base, title: 'Driver', newCities: ['Chakan'] }, { today: TODAY })
-  const second = await createJob(t.prisma, hr, { ...base, title: 'Loader', newCities: ['  chakan '] }, { today: TODAY })
-  assert.equal((await listTags(t.prisma, { kind: 'city' })).filter((c) => c.label.toLowerCase() === 'chakan').length, 1, 'reused by name')
-  assert.equal(first.city?.id ?? first.cityTagId, second.city?.id ?? second.cityTagId)
-  assert.equal((await httpError(createJob(t.prisma, hr, { ...base, title: 'Bad', newCities: ['<script>'] }, { today: TODAY }))).body.field, 'new_cities')
-  assert.equal((await httpError(createJob(t.prisma, hr, { ...base, title: 'Two', newCities: ['Aa', 'Bb'] }, { today: TODAY }))).body.field, 'new_tags')
+  const refused = await httpError(createJob(t.prisma, hr, { ...base, title: 'Driver', newCities: ['Chakan'] }, { today: TODAY }))
+  assert.equal(refused.status, 422)
+  assert.equal(refused.body.field, 'new_cities')
+  assert.equal(refused.body.message, 'Please reload the page and try again.')
+  assert.equal(await cityNamed('Chakan'), undefined)
 })
 
-test('spec 0010 AC-2: Edit job sets a new city and adds new skills to the ones already on the job', async () => {
+test('spec 0011 AC-3: Edit job sets an existing city and adds new skills; typed newCities are refused', async () => {
   const { hr, fullTime } = await setup()
   const job = await createJob(t.prisma, hr, { title: 'Cook', companyName: 'Edit Co', description: 'x', engagementTypeTagId: fullTime.id, workMode: 'remote', newSkills: ['Tandoor'] }, { today: TODAY })
-  const edited = await updateJob(t.prisma, hr, { ref: job.ref, version: job.version, data: { workMode: 'on_site', newCities: ['Lonavala'], newSkills: ['Bulk cooking'] } }, { today: TODAY })
-  assert.equal(edited.city?.label ?? edited.cityLabel, 'Lonavala')
+  const pune = await cityNamed('Pune')
+  const edited = await updateJob(t.prisma, hr, { ref: job.ref, version: job.version, data: { workMode: 'on_site', cityTagId: pune.id, newSkills: ['Bulk cooking'] } }, { today: TODAY })
+  assert.equal(edited.city?.label ?? edited.cityLabel, 'Pune')
   assert.deepEqual((edited.skills ?? []).map((x) => x.label ?? x).sort(), ['Bulk cooking', 'Tandoor'])
-  assert.match(edited.slug, /lonavala/)
+  assert.match(edited.slug, /pune/)
+  assert.equal((await httpError(updateJob(t.prisma, hr, { ref: edited.ref, version: edited.version, data: { newCities: ['Lonavala'] } }, { today: TODAY }))).body.field, 'new_cities')
 })
 
-test('spec 0010 AC-3: a candidate picks a seeded city or types a missing one, adds new skills, and the profile is ready', async () => {
+test('spec 0011 AC-3, AC-4: a candidate picks a seeded city with a PIN and adds new skills; typed newCity is refused', async () => {
   const { fullTime } = await setup()
   const cand = await viewerOf((await person(uniq('cand'), 'Ravi')).id)
   const body = { name: 'Ravi', birthDate: '1999-01-01', workMode: 'on_site', engagementTypeTagIds: [fullTime.id], skillTagIds: [], availability: 'available_now', consentProfile: true }
-  const typed = await saveProfile(t.prisma, cand, { ...body, newCity: 'Talegaon', newSkills: ['Forklift', 'Forklift', 'Stock taking'] }, { today: TODAY })
-  assert.equal(typed.ready, true)
-  assert.equal(typed.profile.city.label, 'Talegaon')
-  assert.deepEqual(typed.profile.skills.map((x) => x.label).sort(), ['Forklift', 'Stock taking'])
-  // A seeded city wins over a typed one, and the new skills join the picked ones.
+  const refused = await httpError(saveProfile(t.prisma, cand, { ...body, newCity: 'Talegaon' }, { today: TODAY }))
+  assert.equal(refused.status, 422)
+  assert.equal(refused.body.field, 'new_cities')
+  assert.equal(refused.body.message, 'Please reload the page and try again.')
   const nagpur = await cityNamed('Nagpur')
-  const again = await saveProfile(t.prisma, cand, { ...body, version: typed.version, cityTagId: nagpur.id, newCity: 'Ignored', skillTagIds: typed.profile.skills.map((x) => x.id), newSkills: ['Billing'] }, { today: TODAY })
-  assert.equal(again.profile.city.label, 'Nagpur')
-  assert.equal(again.profile.skills.length, 3)
-  assert.equal(await cityNamed('Ignored'), undefined)
-  assert.equal((await httpError(saveProfile(t.prisma, cand, { ...body, version: again.version, newSkills: ['a', 'b', 'c', 'd', 'e', 'f'] }, { today: TODAY }))).body.field, 'new_tags')
+  const saved = await saveProfile(t.prisma, cand, { ...body, cityTagId: nagpur.id, pinCode: '440001', newSkills: ['Forklift', 'Forklift', 'Stock taking'] }, { today: TODAY })
+  assert.equal(saved.ready, true)
+  assert.equal(saved.profile.city.label, 'Nagpur')
+  assert.deepEqual(saved.profile.skills.map((x) => x.label).sort(), ['Forklift', 'Stock taking'])
+  assert.equal((await httpError(saveProfile(t.prisma, cand, { ...body, version: saved.version, cityTagId: nagpur.id, pinCode: '440001', newSkills: ['a', 'b', 'c', 'd', 'e', 'f'] }, { today: TODAY }))).body.field, 'new_tags')
 })
 
 test('spec 0010 AC-4: Find Work lists only cities and skills on public jobs; the profile still gets every city', async () => {
   const { hr, fullTime } = await setup()
   const guest = { userId: null }
   const before = await listPublicTags(t.prisma, guest, { kind: 'city', scope: 'jobs' })
-  const job = await createJob(t.prisma, hr, { title: 'Public picker', companyName: 'Board Co', description: 'x', engagementTypeTagId: fullTime.id, workMode: 'on_site', cityTagId: (await cityNamed('Kochi')).id, newSkills: ['Picking'], visible: true }, { today: TODAY })
+  const job = await createJob(t.prisma, hr, { title: 'Public picker', companyName: 'Board Co', description: 'x', engagementTypeTagId: fullTime.id, workMode: 'on_site', cityTagId: (await cityNamed('Kochi')).id, pinCode: '682001', newSkills: ['Picking'], visible: true }, { today: TODAY })
   const cities = (await listPublicTags(t.prisma, guest, { kind: 'city', scope: 'jobs' })).map((c) => c.label)
   assert.ok(cities.includes('Kochi') && cities.length === before.length + 1, 'only cities with public jobs')
   assert.ok(!cities.includes('Guwahati'))

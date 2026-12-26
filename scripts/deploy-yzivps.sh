@@ -29,7 +29,7 @@ echo "1/6 checking the code (build $BUILD)"
 node --check server/index.js
 TEST_OUT=$(npm test --silent 2>&1 || true)
 echo "$TEST_OUT" | grep -E "^ℹ (tests|pass|fail)"
-echo "$TEST_OUT" | grep -q "^ℹ fail 0" || { echo "Tests failed, nothing was deployed."; echo "$TEST_OUT" | grep -E "^✖" | head; exit 1; }
+printf '%s\n' "$TEST_OUT" | grep -E "^ℹ fail 0" >/dev/null || { echo "Tests failed, nothing was deployed."; printf '%s\n' "$TEST_OUT" | grep -E "^✖" | head; exit 1; }
 
 echo "2/6 backing up and uploading the server files"
 # The Prisma client the server loads (server/db/generated, gitignored) and `prisma migrate deploy` uses.

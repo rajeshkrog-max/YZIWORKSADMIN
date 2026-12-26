@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { canManageJobs } from '../../netlify/lib/marketplace/projections.js'
 import { applyAllowed, withoutBoardName } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
-import { feedJobOut } from './feedJobs.js'
+import { CONFIDENTIAL_EMPLOYER, feedJobOut } from './feedJobs.js'
 import { actorOf, logCreate, logView } from './activity.js'
 import { cleanFileName, RESUME_MAX_BYTES } from './resumes.js'
 import { MarketplaceError, forbidden, notFound, unprocessable } from './errors.js'
@@ -51,7 +51,7 @@ export async function appliedFeedJobIds(prisma, userId) {
 }
 
 /** The person's own applications for the Dashboard, newest first. Only YZI listed jobs take an application here, so the company is
- *  always Undisclosed and the title is shown without the board's name (the stored title is the raw one). A job that has gone
+ *  always Confidential Employer and the title is shown without the board's name (the stored title is the raw one). A job that has gone
  *  (expired or purged) still shows, as no longer listed. */
 export async function listMyFeedApplications(prisma, userId, { limit = 100 } = {}) {
   const rows = await prisma.feedJobApplication.findMany({
@@ -66,7 +66,7 @@ export async function listMyFeedApplications(prisma, userId, { limit = 100 } = {
       id: r.id,
       jobId: r.feedJob?.active ? r.feedJob.id : null,
       title: job?.title ?? withoutBoardName(r.jobTitle),
-      company: 'Undisclosed',
+      company: CONFIDENTIAL_EMPLOYER,
       listed: Boolean(r.feedJob?.active),
       appliedAt: r.createdAt.toISOString(),
     }

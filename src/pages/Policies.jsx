@@ -5,7 +5,7 @@ import BackLink from '../components/BackLink'
 import { usePageSeo } from '../hooks/usePageSeo'
 import { PUBLIC_ROUTES_SEO } from '../config/seo'
 
-const UPDATED = '22 December 2026'
+const UPDATED = '26 December 2026'
 const CONTACT_EMAIL = 'support@yziworks.com'
 const DATA_EMAIL = 'data@yziworks.com'
 
@@ -65,7 +65,7 @@ const PAGES = {
         // wording itself is unchanged on 22 Dec 2026; only this explanation says "recruitment team" instead of "HR team".
         heading: 'Your profile on YZI Works (version 2026-11-30)',
         body: [
-          'To apply for work on YZI Works you create a profile: your name, date of birth, city, the kinds of work you want, how you want to work, your availability, your skills, and if you choose, expected pay, a short description and a PDF resume.',
+          'To apply for work on YZI Works you create a profile: your name, date of birth, PIN code, city and state, the kinds of work you want, how you want to work, your availability, your skills, and if you choose, expected pay, a short description and a PDF resume.',
           'When you tick "YZI may use my profile to match me with work", we use your profile to show you opportunities that fit, to send your applications to our recruitment team, and to let our team match you with work. Our recruitment team sees your profile and resume only for opportunities you apply to, and every time they open your resume it is recorded.',
           'When you tick "YZI may share my profile with employers it matches me with", we may share your profile (not your email, phone number or date of birth) with an employer we match you with. This is optional.',
           `You can turn either off at any time in My profile, under Privacy. Turning off the first one takes you out of matching straight away and stops our recruitment team seeing your profile and resume; your past applications stay on record. To have your data deleted, write to ${DATA_EMAIL}.`,
@@ -82,6 +82,12 @@ const PAGES = {
         heading: 'Liability',
         body: [
           'We work to keep the service available but cannot promise it will never fail. If an interview fails because of us, our Refund Policy applies. Beyond that, to the extent the law allows, our liability is limited to the amount you paid us for the service concerned.',
+        ],
+      },
+      {
+        heading: 'Location data sources',
+        body: [
+          'PIN code and town reference data used in location pickers are sourced from the Department of Posts (All India Pincode Directory) and the Local Government Directory (Ministry of Panchayati Raj), Government of India.',
         ],
       },
       {

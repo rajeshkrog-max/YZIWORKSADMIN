@@ -2,7 +2,7 @@
 // for the Work page with filters and cursor pages. Public data only: nothing here is personal.
 import { CATEGORY_LABELS } from '../../netlify/lib/marketplace/feedJobs/categories.js'
 import { POSTED_WINDOWS } from '../../netlify/lib/marketplace/feedJobs/filters.js'
-import { SOURCES, SOURCE_KEYS, YZI_SOURCES, withoutBoardName } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
+import { SOURCES, SOURCE_KEYS, WEB_SOURCES, YZI_SOURCES, withoutBoardName } from '../../netlify/lib/marketplace/feedJobs/normalize.js'
 import { MarketplaceError, notFound } from './errors.js'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -64,6 +64,7 @@ export async function purgeFeedJobs(prisma, now = new Date()) {
 // ---- reading ----------------------------------------------------------------------------------------------------
 
 const SNIPPET = 280
+export const CONFIDENTIAL_EMPLOYER = 'Confidential Employer'
 
 /** What the browser gets. The list carries a short snippet; the detail the whole plain text. */
 export function feedJobOut(row, { detail = false } = {}) {
@@ -80,7 +81,7 @@ export function feedJobOut(row, { detail = false } = {}) {
     sourceHome: yzi ? null : (src?.home ?? null),
     url: yzi ? null : row.url,
     title: yzi ? withoutBoardName(row.title) : row.title,
-    company: yzi ? 'Undisclosed' : row.company, // the board is a recruiter, not the employer
+    company: yzi ? CONFIDENTIAL_EMPLOYER : row.company, // the board is a recruiter, not the employer
     locationText: row.locationText,
     country: row.country,
     remote: row.remote,
@@ -104,7 +105,17 @@ export function feedWhere(filters = {}, now = Date.now()) {
   if (filters.country) and.push({ country: { equals: filters.country, mode: 'insensitive' } })
   if (filters.posted) and.push({ postedAt: { gte: new Date(now - POSTED_WINDOWS[filters.posted]) } })
   for (const word of filters.words ?? []) {
-    and.push({ OR: [{ title: { contains: word, mode: 'insensitive' } }, { company: { contains: word, mode: 'insensitive' } }, { description: { contains: word, mode: 'insensitive' } }] })
+    const matches = [
+      { title: { contains: word, mode: 'insensitive' } },
+      { company: { contains: word, mode: 'insensitive' } },
+      { description: { contains: word, mode: 'insensitive' } },
+    ]
+    const hiddenTerm = word === 'emt' || word.includes('oneemt')
+    and.push(
+      hiddenTerm
+        ? { AND: [{ source: { notIn: YZI_SOURCES } }, { OR: matches }] }
+        : { OR: [matches[0], matches[2], { AND: [{ source: { notIn: YZI_SOURCES } }, matches[1]] }] },
+    )
   }
   return { AND: and }
 }
@@ -143,7 +154,7 @@ export async function feedFacets(prisma, { now = Date.now(), ttlMs = 5 * 60 * 10
   const [source, category, jobType, country, remote] = await Promise.all([by('source'), by('category'), by('jobType'), by('country'), by('remote')])
   const rows = (list, field) => list.filter((r) => r[field]).map((r) => ({ value: r[field], count: r._count._all })).sort((a, b) => b.count - a.count)
   const value = {
-    sources: SOURCE_KEYS.map((key) => ({ value: key, label: SOURCES[key].label, count: source.find((r) => r.source === key)?._count._all ?? 0 })),
+    sources: WEB_SOURCES.map((key) => ({ value: key, label: SOURCES[key].label, count: source.find((r) => r.source === key)?._count._all ?? 0 })),
     categories: rows(category, 'category').map((r) => ({ ...r, label: CATEGORY_LABELS[r.value] ?? r.value })),
     types: rows(jobType, 'jobType'),
     countries: rows(country, 'country').slice(0, 20),

@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import { CARD, Badge, CompanyAvatar, Meta } from './ui'
 import Icon from './icons'
+import ShareButton from './ShareButton'
 import { EXPIRED_LABEL, applyByLabel, daysLeft, formatPay, jobPath, postedLabel, workModeLabel } from './format'
 
 export const MASK = '********'
@@ -23,13 +24,16 @@ export function JobCard({ job, index = 0 }) {
   const where = [job.city, workModeLabel(job.workMode)].filter(Boolean).join(' · ')
   const closing = !job.expired && applyByLabel(job.applyBy)
   const urgent = !job.expired && daysLeft(job.applyBy) != null && daysLeft(job.applyBy) <= 3
-  const body = (
+  const visibleCompany = job.company && job.company !== MASK ? job.company : ''
+  const shareTitle = `${job.title}${visibleCompany ? ` at ${visibleCompany}` : ''} — YZI Works`
+  const shareText = `Check out this opportunity: ${job.title}${visibleCompany ? ` at ${visibleCompany}` : ''} on YZI Works`
+  const top = (
     <>
       <div className="flex items-start gap-4">
         <CompanyAvatar name={job.company} />
         <div className="min-w-0 flex-1">
           <p className="flex text-sm text-fg/60"><CompanyLine company={job.company} /></p>
-          <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg">{job.title}</h3>
+          <h3 className="mt-0.5 text-lg font-semibold leading-snug text-fg transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
         </div>
         {!job.expired && (
           <Icon name="arrowRight" className="mt-1 h-5 w-5 text-fg/25 transition group-hover:translate-x-0.5 group-hover:text-accent-orange-fg" />
@@ -40,36 +44,52 @@ export function JobCard({ job, index = 0 }) {
         <Meta icon="briefcase">{job.engagementType?.label}</Meta>
         <Meta icon="pin">{where}</Meta>
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-fg/[0.07] pt-4">
-        {pay ? <span className="text-[15px] font-semibold text-fg">{pay}</span> : <span className="text-sm text-fg/45">Pay on request</span>}
+    </>
+  )
+  const footer = (
+    <div className="mt-4 flex items-center justify-between gap-3 border-t border-fg/[0.07] pt-3.5 sm:pt-4">
+      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
+        <div className="min-w-0">
+          {pay ? <span className="text-[15px] font-semibold text-fg">{pay}</span> : <span className="text-sm text-fg/45">Pay on request</span>}
+        </div>
         {job.expired ? (
-          <span className="text-sm font-medium text-fg/70">{EXPIRED_LABEL}</span>
+          <span className="mt-1 block text-sm font-medium text-fg/70 sm:mt-0">{EXPIRED_LABEL}</span>
         ) : (
-          <span className="flex flex-wrap items-center gap-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:mt-0">
             {closing && <Badge tone={urgent ? 'warn' : 'neutral'} icon="clock">{closing}</Badge>}
             {!closing && postedLabel(job.publishedAt) && <span className="text-xs text-fg/45">{postedLabel(job.publishedAt)}</span>}
-          </span>
+          </div>
         )}
       </div>
-    </>
+      {!job.expired && (
+        <div className="relative z-10 shrink-0">
+          <ShareButton url={jobPath(job)} title={shareTitle} text={shareText} jobTitle={job.title} />
+        </div>
+      )}
+    </div>
   )
   if (job.expired) {
     return (
       <li style={{ '--i': Math.min(index, 9) }} className="motion-safe:animate-rise">
-        <div aria-disabled="true" className={`${CARD} h-full select-none p-5 opacity-50 grayscale cursor-default`}>
-          {body}
+        <div aria-disabled="true" className={`${CARD} flex h-full select-none flex-col p-4 sm:p-5 opacity-50 grayscale cursor-default`}>
+          <div className="flex-1">{top}</div>
+          {footer}
         </div>
       </li>
     )
   }
   return (
-    <li style={{ '--i': Math.min(index, 9) }} className="motion-safe:animate-rise">
-      <Link
-        to={jobPath(job)}
-        className={`${CARD} group block h-full p-5 transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yzi-orange/60`}
-      >
-        {body}
-      </Link>
+    <li style={{ '--i': Math.min(index, 9) }} className="relative motion-safe:animate-rise has-[[aria-expanded='true']]:z-30">
+      <div className={`${CARD} group relative flex h-full flex-col p-4 sm:p-5 transition duration-300 ease-out hover:-translate-y-1 hover:border-yzi-orange/40 hover:shadow-[0_22px_44px_-22px_rgba(255,94,0,0.38)] has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-yzi-orange/60`}>
+        <Link
+          to={jobPath(job)}
+          data-card-link=""
+          className="flex flex-1 flex-col rounded-xl focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+        >
+          {top}
+        </Link>
+        {footer}
+      </div>
     </li>
   )
 }

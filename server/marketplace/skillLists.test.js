@@ -28,11 +28,12 @@ const typed = async (user, names) => {
 }
 const entry = async (who, q) => (await who.get(`/hr/lists?kind=skill&q=${encodeURIComponent(q)}`)).body.items.find((i) => i.label.toLowerCase() === q.toLowerCase())
 
-test('AC-9: only HR, admins and owners may open the Lists screen; only skills for now', async () => {
+test('AC-9: only HR, admins and owners may open the Lists screen (skills and cities)', async () => {
   assert.equal((await app.guest('/hr/lists?kind=skill')).status, 401)
   assert.equal((await seeker.get('/hr/lists?kind=skill')).status, 403)
   assert.equal((await hr.get('/hr/lists?kind=skill')).status, 200)
-  assert.equal((await hr.get('/hr/lists?kind=city')).status, 422)
+  assert.equal((await hr.get('/hr/lists?kind=city')).status, 200)
+  assert.equal((await hr.get('/hr/lists?kind=language')).status, 422)
   assert.equal((await hr.get('/hr/lists?kind=skill&view=nope')).status, 422)
 })
 

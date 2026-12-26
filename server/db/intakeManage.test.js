@@ -161,10 +161,10 @@ test('AC-6, AC-7: drafts save with a chosen or new employer, new tags and the JD
   const storage = memoryStorage()
   const jd = await draftFromJd(t.prisma, hr, { text: 'JD text' }, { storage, llmCall: goodModel, today: TODAY })
   const base = { title: 'Delivery rider', description: 'Deliver orders', engagementTypeTagId: fullTime.id, workMode: 'on_site', status: 'draft', jdFileId: jd.fileId }
-  const draft = await createJob(t.prisma, hr, { ...base, employer: { name: 'Fresh Foods', contactName: 'Ravi', contactPhone: '+91 98765 43210', website: 'freshfoods.in' }, newCities: ['Nashik'], newSkills: ['Two wheeler', 'Billing'] }, { today: TODAY })
+  const draft = await createJob(t.prisma, hr, { ...base, employer: { name: 'Fresh Foods', contactName: 'Ravi', contactPhone: '+91 98765 43210', website: 'freshfoods.in' }, cityTagId: pune.id, newSkills: ['Two wheeler', 'Billing'] }, { today: TODAY })
   assert.equal(draft.status, 'draft')
   assert.equal(draft.visible, false)
-  assert.equal(draft.city?.label, 'Nashik')
+  assert.equal(draft.city?.label, 'Pune')
   assert.deepEqual(draft.skills.map((x) => x.label).sort(), ['Billing', 'Two wheeler'])
   const emp = await t.prisma.employer.findFirst({ where: { name: 'Fresh Foods' } })
   assert.deepEqual([emp.contactName, emp.approvalStatus], ['Ravi', 'approved'])

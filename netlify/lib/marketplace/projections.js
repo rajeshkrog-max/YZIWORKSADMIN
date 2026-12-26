@@ -152,7 +152,8 @@ const OPP_MEMBER_FIELDS = [
 ]
 const OPP_ADMIN_FIELDS = [...OPP_MEMBER_FIELDS, 'createdById', 'ownerAdminId']
 // Spec 0007 (YW-2): HR and admins also see the three switches, the two name columns and the import link.
-const OPP_HR_FIELDS = [...OPP_ADMIN_FIELDS, 'active', 'visible', 'masked', 'companyName', 'maskedCompanyName', 'importRunId']
+// Spec 0011: HR and admins also see pinCode (never in public_jobs or non-HR answers).
+const OPP_HR_FIELDS = [...OPP_ADMIN_FIELDS, 'active', 'visible', 'masked', 'companyName', 'maskedCompanyName', 'importRunId', 'pinCode']
 
 /**
  * Who sees what of a job (spec 0007, AC-12 to AC-18):
@@ -229,7 +230,7 @@ export function projectUser(row, viewer) {
 }
 
 const PROFILE_FIELDS = [
-  'id', 'headline', 'about', 'workMode', 'yearsExperience', 'expectedPayPaise', 'expectedPayUnit', 'resumeFileId',
+  'id', 'headline', 'about', 'workMode', 'pinCode', 'yearsExperience', 'expectedPayPaise', 'expectedPayUnit', 'resumeFileId',
   'availability', 'availableFrom', 'hoursPerWeek', 'availabilityUpdatedAt', 'noticePeriodDays', 'willingToRelocate',
   'hasTwoWheeler', 'hasDrivingLicence', 'linkedinUrl', 'portfolioUrl', 'showSeraReport', 'version', 'createdAt',
   'updatedAt',
@@ -241,8 +242,8 @@ const PROFILE_EMPLOYER_FIELDS = [
   'id', 'headline', 'about', 'workMode', 'yearsExperience', 'availability', 'availableFrom', 'hoursPerWeek',
   'noticePeriodDays', 'willingToRelocate', 'hasTwoWheeler', 'hasDrivingLicence', 'portfolioUrl',
 ]
-// What HR sees of an applicant's profile (spec 0008, AC-19).
-const PROFILE_HR_FIELDS = ['id', 'headline', 'workMode', 'availability', 'availableFrom', 'hoursPerWeek', 'expectedPayPaise', 'expectedPayUnit']
+// What HR sees of an applicant's profile (spec 0008, AC-19; spec 0011 adds pinCode).
+const PROFILE_HR_FIELDS = ['id', 'headline', 'workMode', 'pinCode', 'availability', 'availableFrom', 'hoursPerWeek', 'expectedPayPaise', 'expectedPayUnit']
 // Employer browsing (feature 33): skills, experience, availability and city, nothing else.
 const PROFILE_BROWSE_FIELDS = ['id', 'yearsExperience', 'availability', 'availableFrom', 'hoursPerWeek']
 

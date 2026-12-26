@@ -155,8 +155,9 @@ test('spec 0013 AC-12: a role can be given to an email with no account; it works
 // YW-1: import
 // ---------------------------------------------------------------------------------------------
 
-test('AC-3, AC-5, AC-6, AC-8: a valid CSV imports with safe defaults, employers and tags made', async () => {
+test('AC-3, AC-5, AC-6, AC-8: a valid CSV imports with safe defaults, employers and skill tags made (cities must exist)', async () => {
   const b = await base()
+  await createTag(t.prisma, b.adminV, { kind: 'city', slug: 'nashik', label: 'Nashik', state: 'Maharashtra' })
   const res = await importJobs(t.prisma, b.hrV, {
     fileName: 'jobs.csv',
     buffer: csv(
@@ -267,7 +268,7 @@ test('AC-10, AC-11, AC-7: HR edits fields and switches; renames move one job; du
   })
   assert.equal(other.employer.id, job.employer.id, 'same employer by normalised name')
 
-  const shown = await updateJob(t.prisma, b.hrV, { ref: job.ref, version: job.version, data: { visible: true, masked: false } })
+  const shown = await updateJob(t.prisma, b.hrV, { ref: job.ref, version: job.version, data: { visible: true, masked: false, pinCode: '411001' } })
   assert.deepEqual([shown.visible, shown.masked], [true, false])
   assert.ok(shown.publishedAt)
   assert.equal((await httpError(updateJob(t.prisma, b.hrV, { ref: job.ref, version: job.version, data: { title: 'x' } }))).body.error, 'stale_version')
@@ -314,6 +315,7 @@ async function seedStates(b, tag = '') {
       companyName: 'Acme Pvt Ltd',
       engagementTypeTagId: b.fullTime.id,
       cityTagId: b.pune.id,
+      pinCode: '411001',
       workMode: 'on_site',
     })
     return updateJob(t.prisma, b.hrV, { ref: j.ref, version: j.version, data })
@@ -400,10 +402,10 @@ test('AC-19, AC-21 (spec 0008 AC-13): apply order, profile first, HR sees applic
   assert.deepEqual(await httpError(apply(t.prisma, v, { ref: s.s2a.ref }, { today: TODAY })), { status: 403, body: { error: 'not_open' } })
   assert.deepEqual(await httpError(apply(t.prisma, v, { ref: s.s3.ref }, { today: TODAY })), {
     status: 422,
-    body: { error: 'profile_required', missing: ['name', 'birth_date', 'work_mode', 'city', 'engagement_type', 'consent'] },
+    body: { error: 'profile_required', missing: ['name', 'birth_date', 'work_mode', 'pin_code', 'city', 'engagement_type', 'consent'] },
   })
 
-  const profile = { name: 'Ravi', birthDate: '2000-01-01', workMode: 'on_site', cityTagId: b.pune.id, engagementTypeTagIds: [b.fullTime.id] }
+  const profile = { name: 'Ravi', birthDate: '2000-01-01', workMode: 'on_site', pinCode: '411001', cityTagId: b.pune.id, engagementTypeTagIds: [b.fullTime.id] }
   // No consent: nothing is written.
   assert.deepEqual(await httpError(saveProfile(t.prisma, v, profile, { today: TODAY })), { status: 422, body: { error: 'consent_required' } })
   // Under 18: refused, nothing saved.

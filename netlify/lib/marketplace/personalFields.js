@@ -5,7 +5,7 @@
 export const PERSONAL_FIELDS = Object.freeze({
   file: Object.freeze(['originalName']),
   user: Object.freeze(['email', 'emailVerifiedAt', 'phone', 'googleSub', 'name', 'birthDate']),
-  candidate_profile: Object.freeze(['headline', 'about', 'linkedinUrl', 'portfolioUrl', 'resumeFileId', 'location']),
+  candidate_profile: Object.freeze(['headline', 'about', 'linkedinUrl', 'portfolioUrl', 'resumeFileId', 'location', 'pinCode']),
   guardian_consent: Object.freeze(['guardianName', 'guardianPhone']),
   application: Object.freeze(['note', 'matchReason', 'statusReason']),
   engagement: Object.freeze(['statusReason']),

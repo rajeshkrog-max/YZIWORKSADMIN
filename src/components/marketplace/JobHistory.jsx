@@ -6,7 +6,7 @@ import { errorMessage } from '../../services/marketplaceApi'
 // Keys are the column names the activity log stores (snake_case).
 const FIELD_LABELS = {
   status: 'Status', active: 'Active', visible: 'Visible', masked: 'Masked', title: 'Title', description: 'Description',
-  responsibilities: 'What they will do', qualifications: 'What they need', engagement_type_tag_id: 'Kind of work', city_tag_id: 'City',
+  responsibilities: 'What they will do', qualifications: 'What they need', engagement_type_tag_id: 'Kind of work', city_tag_id: 'City', pin_code: 'PIN code',
   work_mode: 'Work mode', pay_min_paise: 'Pay from', pay_max_paise: 'Pay to', pay_unit: 'Pay per', pay_disclosed: 'Pay shown',
   openings: 'Openings', start_date: 'Start date', apply_by: 'Apply by', duration_value: 'Duration', duration_unit: 'Duration unit',
   experience_min_years: 'Experience', work_hours: 'Hours', perks: 'Perks', employer_id: 'Employer', jd_file_id: 'JD file', slug: 'Address',

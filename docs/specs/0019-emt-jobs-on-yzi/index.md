@@ -22,7 +22,7 @@ EMT jobs were buried among web jobs. They show under **On YZI Works** without th
 `server/marketplace/feedApply.test.js` (name never exposed, 401/404/415/422, stored once, HR list and logged CV, survives listing deletion); full `npm test`, lint and build pass. Not yet checked in a browser or with a real recruiter account.
 
 ## Amendments, 23 Dec
-- EMT jobs show the company as "Undisclosed": EMT is a recruiter, not the employer.
+- EMT jobs show the company as "Confidential Employer" with a shield-check logo: EMT is a recruiter, not the employer.
 - EMT applications are screened by our recruiters, who forward the CVs that fit to the employer by hand. Nothing goes to EMT or the employer automatically, and a candidate never applies on EMT's own page.
 - Save, Prepare and Apply all need an account. A guest pressing Apply on a web job signs in first and comes back to that job; the link itself is still in the public job data, so this gate is in the page only.
 - Source `campus`: hand picked fresher hiring pages in `netlify/lib/marketplace/feedJobs/campusJobs.js` (Genpact campus, TCS National Qualifier Test, HCLTech freshers), under Around the Web, Apply opens the company's page. To add or retire one, edit the list and deploy. The TCS link was sent twice and is listed once. The description texts are short and general: check them against each page.

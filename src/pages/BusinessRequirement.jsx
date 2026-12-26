@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import MpShell from '../components/marketplace/MpShell'
-import CityPicker from '../components/marketplace/CityPicker'
+import LocationPicker from '../components/marketplace/LocationPicker'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Field, INPUT, Notice, PageHeader, SELECT, Spinner, Switch } from '../components/marketplace/ui'
 import { useMe } from '../components/marketplace/useMe'
 import { draftRequirementFromJd, sendRequirement } from '../services/businessService'
@@ -14,10 +14,10 @@ import { jobScreen } from '../../netlify/lib/fields/forms.js'
 
 // Spec 0020: the job rules for the keys this page has; server field codes → page keys.
 const KEYS = ['title', 'description', 'openings', 'payMin', 'payMax', 'startDate']
-const CODE_TO_KEY = { title: 'title', description: 'description', openings: 'openings', pay_min_paise: 'payMin', pay_max_paise: 'payMax', start_date: 'startDate' }
+const CODE_TO_KEY = { title: 'title', description: 'description', openings: 'openings', pay_min_paise: 'payMin', pay_max_paise: 'payMax', start_date: 'startDate', pin_code: 'pinCode' }
 const NUMBER_KEYS = new Set(['openings', 'payMin', 'payMax'])
 
-const FIELD_WORDS = { title: 'the role title', description: 'what the person will do', work_mode: 'where the work is done', engagement_type_tag_id: 'the kind of work', city_tag_id: 'the city', openings: 'how many people you need', pay_min_paise: 'the lowest pay', pay_max_paise: 'the highest pay', start_date: 'the start date' }
+const FIELD_WORDS = { title: 'the role title', description: 'what the person will do', work_mode: 'where the work is done', engagement_type_tag_id: 'the kind of work', city_tag_id: 'the city', pin_code: 'the PIN code', openings: 'how many people you need', pay_min_paise: 'the lowest pay', pay_max_paise: 'the highest pay', start_date: 'the start date' }
 const JD_ERRORS = {
   unsupported_type: "We can't read that kind of file. Use a PDF, Word, Excel, PowerPoint, text file or a photo of the JD.",
   too_large: 'That file is too big. The limit is 10 MB (20,000 characters for pasted text).',
@@ -31,7 +31,7 @@ export default function BusinessRequirement() {
   const navigate = useNavigate()
   const [types, setTypes] = useState([])
   const [cities, setCities] = useState([])
-  const [form, setForm] = useState({ title: '', description: '', workMode: 'on_site', engagementTypeTagId: '', city: { cityTagId: '', newCity: '' }, openings: '1', payMin: '', payMax: '', payUnit: 'month', startDate: '', showName: false })
+  const [form, setForm] = useState({ title: '', description: '', workMode: 'on_site', engagementTypeTagId: '', city: { pinCode: '', state: '', cityTagId: '', cityLabel: '' }, openings: '1', payMin: '', payMax: '', payUnit: 'month', startDate: '', showName: false })
   const [busy, setBusy] = useState(false)
   const fv = useFieldForm(jobScreen)
   const { checkAll } = fv
@@ -90,7 +90,7 @@ export default function BusinessRequirement() {
         description: parts.filter(Boolean).join('\n\n').slice(0, 10000) || f.description,
         workMode: draft.workMode ?? f.workMode,
         engagementTypeTagId: matches.typeTagId ?? f.engagementTypeTagId,
-        city: matches.cityTagId || matches.cityNew ? { cityTagId: matches.cityTagId ?? '', newCity: matches.cityNew ?? '' } : f.city,
+        city: matches.cityTagId ? { ...f.city, cityTagId: matches.cityTagId, state: cities.find((c) => c.id === matches.cityTagId)?.state ?? f.city.state, cityLabel: cities.find((c) => c.id === matches.cityTagId)?.label ?? f.city.cityLabel } : f.city,
         openings: String(draft.openings ?? f.openings),
         payMin: draft.payMinPaise == null ? f.payMin : rupees(draft.payMinPaise),
         payMax: draft.payMaxPaise == null ? f.payMax : rupees(draft.payMaxPaise),
@@ -120,6 +120,7 @@ export default function BusinessRequirement() {
       workMode: form.workMode,
       engagementTypeTagId: form.engagementTypeTagId,
       cityTagId: form.city.cityTagId || null,
+      pinCode: form.city.pinCode || null,
       openings: Number(form.openings) || 1,
       ...(hasPay ? { payMinPaise: min ?? max, payMaxPaise: max ?? min, payUnit: form.payUnit, payDisclosed: true } : {}),
       startDate: form.startDate || null,
@@ -184,7 +185,12 @@ export default function BusinessRequirement() {
           </Field>
         </div>
         {form.workMode !== 'remote' && (
-          <Field label="City" htmlFor="r-city"><CityPicker id="r-city" cities={cities} value={form.city} onChange={(city) => setForm((f) => ({ ...f, city }))} /></Field>
+          <LocationPicker
+            idPrefix="r-loc"
+            pinHint="Fills the State and suggests a town."
+            value={form.city}
+            onChange={(city) => setForm((f) => ({ ...f, city }))}
+          />
         )}
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label="People needed" htmlFor="r-open"><input id="r-open" className={`${INPUT} ${badClass(fv, 'openings')}`} inputMode="numeric" value={form.openings} onChange={set('openings')} onBlur={check('openings')} {...fv.props('openings')} /><FieldError fv={fv} name="openings" /></Field>

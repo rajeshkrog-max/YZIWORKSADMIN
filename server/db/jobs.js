@@ -20,6 +20,10 @@ import { MarketplaceError, forbidden, invalid, isUniqueViolation, notFound, unpr
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { dateColumn, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf } from './shared.js'
 import { assertTag, assertTags, newTagNames, tagsFromNames } from './tags.js'
+import { validatePinWithCity } from './locations.js'
+
+const RELOAD_FOR_CITY = () => new MarketplaceError(422, { error: 'invalid', field: 'new_cities', message: 'Please reload the page and try again.' })
+const PIN_REQUIRED = () => new MarketplaceError(422, { error: 'pin_required', field: 'pin_code', message: 'Add a 6 digit PIN code before making an on site or hybrid job visible.' })
 import { updateVersioned } from './versioned.js'
 import { employerForm, jobForm } from '../../netlify/lib/fields/forms.js'
 import { marketplaceFields } from '../fieldRules.js'
@@ -35,6 +39,7 @@ const jobBefore = (row) => ({
   workHours: row.workHours,
   perks: row.perks,
   workMode: row.workMode,
+  pinCode: row.pinCode,
   payMinPaise: row.payMinPaise,
   payMaxPaise: row.payMaxPaise,
   payUnit: row.payUnit,
@@ -204,7 +209,9 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
     const checked = marketplaceFields(employerForm, input.employer)
     if (checked.website) input = { ...input, employer: { ...input.employer, website: checked.website } }
   }
-  const { newCities, newSkills } = newTagNames(input)
+  // Spec 0011 AC-3: typed cities are no longer accepted; an old page left open gets a reload message.
+  if (Array.isArray(input?.newCities) && input.newCities.length > 0) throw RELOAD_FOR_CITY()
+  const { newSkills } = newTagNames({ newSkills: input?.newSkills })
   const data = cleanJobFields(input)
   if (!data.title) throw invalid('title')
   if (!data.description) throw invalid('description')
@@ -224,9 +231,11 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
         if (!check.ok) throw unprocessable(check.error)
         if (!input?.engagementTypeTagId) throw invalid('engagement_type_tag_id')
         await assertTag(tx, input.engagementTypeTagId, 'engagement_type', 'engagement_type_tag_id')
-        let city = await assertTag(tx, input?.cityTagId, 'city', 'city_tag_id')
-        if (!city && newCities.length) city = (await tagsFromNames(tx, viewer, 'city', newCities))[0]
+        const city = await assertTag(tx, input?.cityTagId, 'city', 'city_tag_id')
         if (!city && data.workMode !== 'remote') throw invalid('city_tag_id')
+        const pinCode = has(input, 'pinCode') ? await validatePinWithCity(tx, { pinCode: input.pinCode, cityTag: city }) : null
+        // Spec 0011 AC-5: a non-remote job cannot start Visible without a PIN code.
+        if (data.visible && data.workMode !== 'remote' && !pinCode) throw PIN_REQUIRED()
         const skills = [...(await assertTags(tx, input?.skillTagIds ?? [], 'skill', 'skill_tag_ids')), ...(await tagsFromNames(tx, viewer, 'skill', newSkills))]
         let jdFileId = null
         if (input?.jdFileId) {
@@ -243,6 +252,7 @@ export async function createJob(prisma, viewer, input, { today = indiaToday() } 
             employerId: employer.id,
             engagementTypeTagId: input.engagementTypeTagId,
             cityTagId: city?.id ?? null,
+            pinCode,
             status: isDraft ? 'draft' : 'open',
             jdFileId,
             slug: opportunitySlug(data.title, city?.label),
@@ -282,7 +292,9 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
   requireHr(viewer)
   const v = requireVersion(version)
   const data = cleanJobFields(input)
-  const { newCities, newSkills } = newTagNames(input)
+  // Spec 0011 AC-3: typed cities are no longer accepted.
+  if (Array.isArray(input?.newCities) && input.newCities.length > 0) throw RELOAD_FOR_CITY()
+  const { newSkills } = newTagNames({ newSkills: input?.newSkills })
   let keyInfo = null
 
   const updated = await withDuplicateCheck(
@@ -307,18 +319,22 @@ export async function updateJob(prisma, viewer, { ref, version, data: input }, {
           change.engagementTypeTagId = input.engagementTypeTagId
         }
         let city = row.cityTag
-        const cityChanged = has(input, 'cityTagId') || newCities.length > 0
+        const cityChanged = has(input, 'cityTagId')
         if (has(input, 'cityTagId')) {
           city = await assertTag(tx, input.cityTagId, 'city', 'city_tag_id')
           change.cityTagId = city?.id ?? null
         }
-        // Spec 0010 AC-2: a city or skills typed on Edit job are created (or reused by name) here too.
-        if (newCities.length && !(has(input, 'cityTagId') && input.cityTagId)) {
-          city = (await tagsFromNames(tx, viewer, 'city', newCities, 'job_edit'))[0]
-          change.cityTagId = city.id
-        }
         const workMode = change.workMode ?? row.workMode
         if (!city && workMode !== 'remote') throw invalid('city_tag_id')
+        if (has(input, 'pinCode')) {
+          change.pinCode = await validatePinWithCity(tx, { pinCode: input.pinCode, cityTag: city })
+        } else if (cityChanged && row.pinCode) {
+          await validatePinWithCity(tx, { pinCode: row.pinCode, cityTag: city })
+        }
+        // Spec 0011 AC-5: a non-remote job cannot switch Visible on or be saved while Visible without a PIN.
+        const nextVisible = has(change, 'visible') ? change.visible : row.visible
+        const nextPin = has(change, 'pinCode') ? change.pinCode : row.pinCode
+        if (nextVisible && workMode !== 'remote' && !nextPin) throw PIN_REQUIRED()
         let skills = has(input, 'skillTagIds') ? await assertTags(tx, input.skillTagIds ?? [], 'skill', 'skill_tag_ids') : null
         if (newSkills.length) {
           const kept = skills ?? row.tags.filter((t) => t.tag?.kind === 'skill').map((t) => t.tag)

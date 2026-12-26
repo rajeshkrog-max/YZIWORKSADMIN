@@ -13,12 +13,12 @@ export default function Jobs() {
       <section className="relative motion-safe:animate-rise">
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[70%] -translate-x-1/2 rounded-full bg-gradient-to-r from-yzi-orange/20 via-yzi-pink/15 to-yzi-blue/15 blur-3xl" />
         <div className="relative">
-          <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
             Find work that{' '}
             <span className="bg-gradient-to-r from-yzi-orange via-yzi-pink to-yzi-purple bg-clip-text text-transparent">fits you</span>
           </h1>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-fg/60">
-            Real opportunities on YZI Works and from across the web, newest first. Prepare for any interview with Sera, save it for later, or apply when you are ready.
+          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-fg/60 sm:mt-4 sm:text-[15px]">
+            Real opportunities on YZI Works and from across the web, newest first. Prepare with Sera, save for later, or apply when ready.
           </p>
         </div>
       </section>

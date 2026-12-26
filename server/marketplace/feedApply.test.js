@@ -36,19 +36,27 @@ const apply = (cookie, id, body = PDF, headers = {}) =>
     body,
   }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))
 
-test('the partner board is never named: no company, link or board label on a YZI listed job, and web jobs still link out', async () => {
+test('the partner board is never named: no company, link, source key or board label on a YZI listed job, and web jobs still link out', async () => {
   const a = await fetch(`${app.base}/api/marketplace/feed-jobs/${EMT}`).then((r) => r.json())
   assert.equal(a.job.applyVia, 'yzi')
-  assert.equal(a.job.company, 'Undisclosed')
+  assert.equal(a.job.company, 'Confidential Employer')
   assert.equal(a.job.url, null)
   assert.equal(a.job.sourceLabel, '')
-  assert.ok(!JSON.stringify(a).replace('"source":"oneemt"', '').match(/EMT/i), 'no EMT in the answer (only the internal source key)')
+  assert.equal('source' in a.job, false)
+  assert.ok(!JSON.stringify(a).match(/EMT|oneemt/i), 'no EMT or source key anywhere in the answer')
   assert.match(a.job.description, /job code: 77/i)
   const w = await fetch(`${app.base}/api/marketplace/feed-jobs/${WEB}`).then((r) => r.json())
   assert.equal(w.job.applyVia, 'link')
   assert.equal(w.job.url, 'https://remotive.com/jobs/1')
-  const list = await fetch(`${app.base}/api/marketplace/feed-jobs?source=oneemt`).then((r) => r.json())
-  assert.ok(!JSON.stringify(list).replaceAll('"source":"oneemt"', '').match(/EMT/i))
+  assert.equal('source' in w.job, false)
+  assert.equal((await fetch(`${app.base}/api/marketplace/feed-jobs?source=oneemt`)).status, 400)
+  const list = await fetch(`${app.base}/api/marketplace/feed-jobs?tab=yzi`).then((r) => r.json())
+  assert.equal(list.items.length, 1)
+  assert.ok(!JSON.stringify(list).match(/EMT|oneemt/i))
+  const search = await fetch(`${app.base}/api/marketplace/feed-jobs?tab=yzi&q=emt`).then((r) => r.json())
+  assert.equal(search.items.length, 0, 'searching the hidden company name matches nothing')
+  const facets = await fetch(`${app.base}/api/marketplace/feed-jobs/facets`).then((r) => r.json())
+  assert.ok(!JSON.stringify(facets).match(/EMT|oneemt/i), 'facets never expose the partner board')
 })
 
 test('a guest cannot apply; a web job cannot be applied for here; the file must be a PDF', async () => {
@@ -117,7 +125,7 @@ test('the Dashboard lists the person\'s own applications, with the board never n
   assert.equal(live.title, 'Sales Manager')
   assert.equal(old.jobId, null)
   assert.equal(old.listed, false)
-  assert.ok(r.body.items.every((i) => i.company === 'Undisclosed'))
+  assert.ok(r.body.items.every((i) => i.company === 'Confidential Employer'))
   assert.ok(!JSON.stringify(r.body).match(/EMT/i), 'no board name, not even in a gone job\'s stored title')
   // Another person sees none of them.
   const fay = await app.signIn('apply-fay@app.test', 'Fay')

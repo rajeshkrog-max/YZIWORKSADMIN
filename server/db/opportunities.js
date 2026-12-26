@@ -12,10 +12,11 @@ import { forbidden, invalid, notFound, unprocessable } from './errors.js'
 import { OPPORTUNITY_INCLUDE } from './includes.js'
 import { allowed, dateColumn, inTransaction, pageArgs, pageResult, requireVersion, scalarsOf, textOrNull } from './shared.js'
 import { assertTag, assertTags } from './tags.js'
+import { validatePinWithCity } from './locations.js'
 import { updateVersioned } from './versioned.js'
 
 const MEMBER_FIELDS = [
-  'title', 'description', 'responsibilities', 'qualifications', 'experienceMinYears', 'engagementTypeTagId', 'cityTagId',
+  'title', 'description', 'responsibilities', 'qualifications', 'experienceMinYears', 'engagementTypeTagId', 'cityTagId', 'pinCode',
   'workMode', 'payMinPaise', 'payMaxPaise', 'payUnit', 'payDisclosed', 'openings', 'startDate', 'durationValue',
   'durationUnit', 'applyBy', 'workHours', 'perks', 'jdFileId',
 ]
@@ -67,6 +68,7 @@ export async function createOpportunity(prisma, viewer, input) {
     if (!data.engagementTypeTagId) throw invalid('engagement_type_tag_id')
     await assertTag(tx, data.engagementTypeTagId, 'engagement_type', 'engagement_type_tag_id')
     const city = await assertTag(tx, data.cityTagId, 'city', 'city_tag_id')
+    if ('pinCode' in data) data.pinCode = await validatePinWithCity(tx, { pinCode: data.pinCode, cityTag: city })
     const tagIds = (await linkTags(tx, input)) ?? []
 
     const created = await tx.opportunity.create({
@@ -93,6 +95,11 @@ export async function updateOpportunity(prisma, viewer, { id, version, data: inp
     const data = cleanFields(input, admin ? ADMIN_FIELDS : MEMBER_FIELDS)
     if ('engagementTypeTagId' in data) await assertTag(tx, data.engagementTypeTagId, 'engagement_type', 'engagement_type_tag_id')
     const city = 'cityTagId' in data ? await assertTag(tx, data.cityTagId, 'city', 'city_tag_id') : row.cityTag
+    if ('pinCode' in data) {
+      data.pinCode = await validatePinWithCity(tx, { pinCode: data.pinCode, cityTag: city })
+    } else if ('cityTagId' in data && row.pinCode) {
+      await validatePinWithCity(tx, { pinCode: row.pinCode, cityTag: city })
+    }
     if ('title' in data || 'cityTagId' in data) data.slug = opportunitySlug(data.title ?? row.title, city?.label)
     const tagIds = await linkTags(tx, input)
 

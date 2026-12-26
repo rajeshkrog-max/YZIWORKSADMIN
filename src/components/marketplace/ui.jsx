@@ -109,8 +109,9 @@ const AVATAR_GRADIENTS = [
   'from-amber-400 to-yzi-orange',
 ]
 const MASK = '********'
+const CONFIDENTIAL_NAMES = new Set(['confidential employer', 'undisclosed'])
 
-/** A company's initials on a brand gradient; a lock when the name is hidden (masked jobs, AC-16). */
+/** A company's initials on a brand gradient; a shield-check when confidential; a lock when the name is hidden (masked jobs, AC-16). */
 export function CompanyAvatar({ name, size = 'md' }) {
   const sizes = { sm: 'h-9 w-9 text-xs rounded-lg', md: 'h-11 w-11 text-sm rounded-xl', lg: 'h-14 w-14 text-base rounded-2xl' }
   const hidden = !name || name === MASK
@@ -118,6 +119,13 @@ export function CompanyAvatar({ name, size = 'md' }) {
     return (
       <span className={`grid place-items-center border border-fg/10 bg-fg/[0.06] text-fg/45 ${sizes[size]}`} aria-hidden="true">
         <Icon name="lock" className="h-[45%] w-[45%]" />
+      </span>
+    )
+  }
+  if (CONFIDENTIAL_NAMES.has(String(name).trim().toLowerCase())) {
+    return (
+      <span className={`grid place-items-center border border-fg/10 bg-fg/[0.06] text-fg/65 ${sizes[size]}`} aria-hidden="true">
+        <Icon name="shieldCheck" className="h-[52%] w-[52%]" />
       </span>
     )
   }

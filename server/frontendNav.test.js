@@ -91,7 +91,7 @@ test('spec 0009 AC-11: History has a label for every job field HR can change, ke
   const labels = new Set([...between(history, 'const FIELD_LABELS = {', '\n}\n').matchAll(/(\w+):\s*'/g)].map((m) => m[1]))
   const fields = [
     'status', 'active', 'visible', 'masked', 'title', 'description', 'responsibilities', 'qualifications', 'engagementTypeTagId',
-    'cityTagId', 'workMode', 'payMinPaise', 'payMaxPaise', 'payUnit', 'payDisclosed', 'openings', 'startDate', 'applyBy',
+    'cityTagId', 'pinCode', 'workMode', 'payMinPaise', 'payMaxPaise', 'payUnit', 'payDisclosed', 'openings', 'startDate', 'applyBy',
     'durationValue', 'durationUnit', 'experienceMinYears', 'workHours', 'perks', 'employerId',
   ]
   const missing = fields.map(toColumnName).filter((c) => !labels.has(c))
@@ -116,13 +116,13 @@ test('spec 0010 AC-8: any unknown address renders the Page not found page with t
   assert.match(page, /Page not found/)
 })
 
-test('spec 0010 AC-1, AC-3, AC-4: city is typed with search on the profile and job forms; Find Work filters ask only for what has jobs', () => {
-  for (const file of ['src/pages/Profile.jsx', 'src/pages/HrJobEdit.jsx']) {
+test('spec 0011 AC-2: PIN, State and City picker is used on the profile and job forms', () => {
+  for (const file of ['src/pages/Profile.jsx', 'src/pages/HrJobEdit.jsx', 'src/pages/BusinessRequirement.jsx']) {
     const text = read(file)
-    assert.match(text, /<CityPicker/, `${file} uses the city picker`)
+    assert.match(text, /<LocationPicker/, `${file} uses the location picker`)
     assert.doesNotMatch(text, /New cities come in through an import/, `${file} no longer sends people to an import for a city`)
   }
   assert.match(read('src/pages/Profile.jsx'), /newSkills/, 'candidates can add new skills')
-  assert.match(read('src/pages/HrJobEdit.jsx'), /newCities: !form\.cityTagId && newCity\.trim\(\)/, 'every job form save sends a typed city')
+  assert.doesNotMatch(read('src/pages/HrJobEdit.jsx'), /newCities:/, 'job form no longer sends typed cities')
   // The old Find Work city and skill pickers (which listed only tags with public jobs) went when /work became one list (23 Dec 2026).
 })

@@ -7,6 +7,7 @@ import http from 'node:http'
 import { createTestDb } from '../db/testDb.js'
 import { createMarketplaceHandler, MARKETPLACE_PREFIX } from '../marketplace.js'
 import { grantRole } from '../db/admins.js'
+import { createTag } from '../db/tags.js'
 import { resolveViewer } from '../db/viewer.js'
 import { MOCK_GOOGLE_TOKEN } from '../../netlify/lib/seraLogin/index.js'
 
@@ -148,6 +149,8 @@ test('AC-4 to AC-9, AC-14 to AC-20 over HTTP: import, switch on, guest board, si
   const big = await hr.call('POST', '/api/marketplace/hr/jobs/import?name=a.csv', { raw: Buffer.alloc(5 * 1024 * 1024 + 10, 0x41) })
   assert.deepEqual([big.status, big.data.error], [413, 'file_too_large'])
 
+  // Seed Indore so the CSV row matches the official city list (spec 0011 AC-6).
+  await createTag(t.prisma, await resolveViewer(t.prisma, { userId: ownerRow.id, issuedAt: Date.now(), method: 'google' }, { ownerEmails: new Set([OWNER]) }), { kind: 'city', slug: 'indore', label: 'Indore', state: 'Madhya Pradesh' })
   const file = [HEADER, 'Delivery partner,Zoom Couriers,Deliver for Zoom Couriers,Part time,On site,Indore,Yes', 'Bad,Zoom Couriers,x,Gig,On site,Indore,'].join('\n')
   const imp = await hr.call('POST', '/api/marketplace/hr/jobs/import?name=jobs.xlsx', { raw: Buffer.from(file) })
   assert.equal(imp.status, 200)
@@ -164,8 +167,10 @@ test('AC-4 to AC-9, AC-14 to AC-20 over HTTP: import, switch on, guest board, si
   assert.ok(!(await guest.call('GET', '/api/marketplace/jobs')).data.items.some((i) => i.ref === job.ref))
   assert.equal((await guest.call('GET', `/api/marketplace/jobs/${job.ref}`)).status, 404)
 
-  // Switch on, then the guest sees it masked, with no name anywhere in the raw answer.
-  const on = await hr.call('PATCH', `/api/marketplace/hr/jobs/${job.ref}`, { json: { version: job.version, visible: true } })
+  // Non-remote Visible without PIN is refused (spec 0011 AC-5); with PIN it goes live masked.
+  const noPin = await hr.call('PATCH', `/api/marketplace/hr/jobs/${job.ref}`, { json: { version: job.version, visible: true } })
+  assert.deepEqual([noPin.status, noPin.data.error], [422, 'pin_required'])
+  const on = await hr.call('PATCH', `/api/marketplace/hr/jobs/${job.ref}`, { json: { version: job.version, visible: true, pinCode: '452001' } })
   assert.equal(on.status, 200)
   const guestList = await guest.call('GET', '/api/marketplace/jobs')
   const card = guestList.data.items.find((i) => i.ref === job.ref)
@@ -184,7 +189,7 @@ test('AC-4 to AC-9, AC-14 to AC-20 over HTTP: import, switch on, guest board, si
   // Spec 0008 AC-13: apply says what the profile lacks; the profile is saved first, then apply takes a note.
   const needs = await cand.call('POST', `/api/marketplace/jobs/${job.ref}/apply`, { json: {} })
   assert.deepEqual([needs.status, needs.data.error], [422, 'profile_required'])
-  assert.deepEqual(needs.data.missing, ['birth_date', 'work_mode', 'city', 'engagement_type', 'consent'])
+  assert.deepEqual(needs.data.missing, ['birth_date', 'work_mode', 'pin_code', 'city', 'engagement_type', 'consent'])
   const types = await cand.call('GET', '/api/marketplace/tags?kind=engagement_type')
   assert.ok(types.data.items.length >= 10)
   const profile = { name: 'Kiran', workMode: 'remote', engagementTypeTagIds: [types.data.items[0].id], consentProfile: true }

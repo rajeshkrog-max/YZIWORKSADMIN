@@ -11,6 +11,8 @@ export function switchError(r) {
       return 'A paused or closed job cannot be made active again here.'
     case 'duplicate':
       return `This would duplicate job #${r.data.ref} (same company, title and city).`
+    case 'pin_required':
+      return r.data?.message || 'Add a 6 digit PIN code before making an on site or hybrid job visible.'
     default:
       return errorMessage(r)
   }

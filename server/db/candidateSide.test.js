@@ -67,7 +67,7 @@ async function base() {
   const job = await createJob(
     t.prisma,
     adminV,
-    { title: 'Counter help', companyName: 'Shop Co', description: 'Billing', engagementTypeTagId: partTime.id, cityTagId: pune.id, workMode: 'on_site', skillTagIds: [billing.id], visible: true, active: true, masked: false },
+    { title: 'Counter help', companyName: 'Shop Co', description: 'Billing', engagementTypeTagId: partTime.id, cityTagId: pune.id, pinCode: '411001', workMode: 'on_site', skillTagIds: [billing.id], visible: true, active: true, masked: false },
     { today: TODAY },
   )
   await createJob(
@@ -80,7 +80,7 @@ async function base() {
   return shared
 }
 
-const profileOf = (b, over = {}) => ({ name: 'Asha', workMode: 'on_site', cityTagId: b.pune.id, engagementTypeTagIds: [b.partTime.id], skillTagIds: [b.billing.id], ...over })
+const profileOf = (b, over = {}) => ({ name: 'Asha', workMode: 'on_site', pinCode: '411001', cityTagId: b.pune.id, engagementTypeTagIds: [b.partTime.id], skillTagIds: [b.billing.id], ...over })
 
 test('AC-7: the first save asks for the new consent even after a spec 0007 apply consent, and leaves one active row', async () => {
   const b = await base()
@@ -222,9 +222,9 @@ async function boardJobs() {
   const types = await listTags(t.prisma, { kind: 'engagement_type' })
   const freelance = types.find((x) => x.slug === 'freelance')
   const mk = (over) =>
-    createJob(t.prisma, adminV, { description: 'Work', engagementTypeTagId: b.partTime.id, workMode: 'on_site', cityTagId: b.pune.id, visible: true, active: true, masked: false, ...over }, { today: TODAY })
+    createJob(t.prisma, adminV, { description: 'Work', engagementTypeTagId: b.partTime.id, workMode: 'on_site', cityTagId: b.pune.id, pinCode: '411001', visible: true, active: true, masked: false, ...over }, { today: TODAY })
   const masked = await mk({ title: 'Courier rider', companyName: 'Zeta Couriers', description: 'Ride for Zeta Couriers', masked: true, payMinPaise: 60000, payMaxPaise: 80000, payUnit: 'day' })
-  const remote = await mk({ title: 'Remote designer', companyName: 'Pixel Co', engagementTypeTagId: freelance.id, workMode: 'remote', cityTagId: null, skillTagIds: [b.billing.id] })
+  const remote = await mk({ title: 'Remote designer', companyName: 'Pixel Co', engagementTypeTagId: freelance.id, workMode: 'remote', cityTagId: null, pinCode: null, skillTagIds: [b.billing.id] })
   const far = await mk({ title: 'Delhi cashier', companyName: 'North Shop', cityTagId: delhi.id, skillTagIds: [b.billing.id], payMinPaise: 1500000, payUnit: 'month' })
   b.board = { delhi, freelance, masked, remote, far }
   return b.board
@@ -277,7 +277,7 @@ test('AC-14 to AC-16: two candidates get different ranked matches with reasons; 
   const pune = await viewerOf((await person(uniq('punec'))).id)
   await saveProfile(t.prisma, pune, profileOf(b, { consentProfile: true }), { today: TODAY })
   const remoteOnly = await viewerOf((await person(uniq('remotec'))).id)
-  await saveProfile(t.prisma, remoteOnly, profileOf(b, { workMode: 'remote', cityTagId: null, engagementTypeTagIds: [j.freelance.id], skillTagIds: [b.billing.id], consentProfile: true }), { today: TODAY })
+  await saveProfile(t.prisma, remoteOnly, profileOf(b, { workMode: 'remote', cityTagId: null, pinCode: null, engagementTypeTagIds: [j.freelance.id], skillTagIds: [b.billing.id], consentProfile: true }), { today: TODAY })
 
   const mp = await matchContextFor(t.prisma, pune)
   assert.equal(mp.state, 'ok')

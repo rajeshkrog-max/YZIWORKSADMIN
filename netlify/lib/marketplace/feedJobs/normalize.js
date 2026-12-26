@@ -10,8 +10,8 @@ export const SOURCES = {
   arbeitnow: { label: 'Arbeitnow', home: 'https://www.arbeitnow.com/', hosts: ['arbeitnow.com', 'arbeitnow.co.uk', 'arbeitnow.fr', 'arbeitnow.ch', 'arbeitnow.nl'] },
   oneemt: { label: 'EMT HR Solutions', home: 'https://careers.oneemt.in/', hosts: ['careers.oneemt.in'] },
   freelancer: { label: 'Freelancer.com', home: 'https://www.freelancer.com/', hosts: ['freelancer.com'] },
-  // Hand picked campus and fresher hiring pages (campusJobs.js): each is the company's own page.
-  campus: { label: 'Campus hiring', home: null, hosts: ['genpact.com', 'tcsion.com', 'hcltech.com'] },
+  // Hand picked direct job listings from company career sites (campusJobs.js): each is a real role, never a test or portal page.
+  campus: { label: 'Campus hiring', home: null, hosts: ['genpact.wd108.myworkdayjobs.com', 'careers.hcltech.com'] },
 }
 /** Is Practice offered for jobs from this board? On by default; FEED_PRACTICE_OFF="arbeitnow,freelancer" turns boards off without a deploy. */
 export const practiceAllowed = (source, env = {}) =>
@@ -184,7 +184,7 @@ export function fromFreelancer(raw, now = Date.now()) {
   }, now)
 }
 
-/** A hand picked campus post (campusJobs.js). The link must be on one of the companies' own hosts. */
+/** A hand picked direct job post (campusJobs.js). The link must be on one of the allowed company career hosts. */
 export function fromCampus(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object') return null
   return finish('campus', {
@@ -193,12 +193,12 @@ export function fromCampus(raw, now = Date.now()) {
     title: raw.title,
     company: raw.company,
     description: raw.description,
-    location: 'India',
-    remote: false,
+    location: raw.location || 'India',
+    remote: Boolean(raw.remote),
     countryFallback: 'India',
-    jobType: 'full_time',
+    jobType: raw.jobType || 'full_time',
     sourceCategory: null,
-    tags: ['Freshers'],
+    tags: Array.isArray(raw.tags) && raw.tags.length ? raw.tags : ['Freshers'],
     posted: raw.posted ? `${String(raw.posted)}T00:00:00+05:30` : null,
   }, now)
 }

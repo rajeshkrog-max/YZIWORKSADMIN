@@ -123,14 +123,14 @@ test('job types, categories and countries', () => {
   assert.equal(countryOf('Berlin', 'Germany'), 'Germany')
 })
 
-test('campus posts: each is a company\'s own https page, India, full time, open to freshers, and none is repeated', () => {
+test('campus posts: each is a direct company job page, India, full time or internship, and none is repeated', () => {
   const jobs = CAMPUS_JOBS.map((raw) => NORMALISERS.campus(raw, NOW))
   assert.ok(jobs.every(Boolean))
   assert.equal(new Set(CAMPUS_JOBS.map((j) => j.url)).size, CAMPUS_JOBS.length)
   assert.equal(new Set(CAMPUS_JOBS.map((j) => j.id)).size, CAMPUS_JOBS.length)
   for (const j of jobs) {
     assert.equal(j.country, 'India')
-    assert.equal(j.jobType, 'full_time')
+    assert.ok(['full_time', 'internship'].includes(j.jobType), `${j.sourceId} jobType=${j.jobType}`)
     assert.ok(j.company)
   }
   assert.equal(NORMALISERS.campus({ ...CAMPUS_JOBS[0], url: 'https://evil.example/genpact.com' }, NOW), null)

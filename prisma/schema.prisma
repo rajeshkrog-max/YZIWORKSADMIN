@@ -363,6 +363,8 @@ model Tag {
   // Spec 0013 (HR Lists screen): old names of a renamed or merged skill, in nameKey form, so typing one still finds it.
   // A merged tag is switched off for good and points at the tag it was merged into (check tags_merge_rules).
   searchAliases String[] @default([]) @map("search_aliases")
+  // Spec 0011: official Local Government Directory town code (null for standalone or non-city tags).
+  sourceCode    String?  @unique @map("source_code")
   mergedIntoId  String?  @map("merged_into_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -418,6 +420,8 @@ model CandidateProfile {
   headline              String?
   about                 String?
   cityTagId             String?            @map("city_tag_id") @db.Uuid
+  // Spec 0011: 6-digit Indian PIN code (no FK to postal_codes so refreshes never break old rows).
+  pinCode               String?            @map("pin_code") @db.Char(6)
   workMode              WorkMode?          @map("work_mode")
   yearsExperience       Int?               @map("years_experience") @db.SmallInt
   expectedPayPaise      Int?               @map("expected_pay_paise")
@@ -537,6 +541,8 @@ model Opportunity {
   experienceMinYears  Int?              @map("experience_min_years") @db.SmallInt
   engagementTypeTagId String            @map("engagement_type_tag_id") @db.Uuid
   cityTagId           String?           @map("city_tag_id") @db.Uuid
+  // Spec 0011: 6-digit Indian PIN code (HR/admin only; never exposed in public_jobs view).
+  pinCode             String?           @map("pin_code") @db.Char(6)
   workMode            WorkMode          @map("work_mode")
   payMinPaise         Int?              @map("pay_min_paise")
   payMaxPaise         Int?              @map("pay_max_paise")
@@ -844,4 +850,16 @@ model FeedJobApplication {
   @@unique([userId, feedJobId])
   @@index([createdAt(sort: Desc)])
   @@map("feed_job_applications")
+}
+
+// Spec 0011: local copy of the Department of Posts PIN directory (no FK from candidate_profiles or opportunities).
+model PostalCode {
+  pinCode     String   @map("pin_code") @db.Char(6)
+  state       String
+  district    String   @default("")
+  officeNames String[] @default([]) @map("office_names")
+
+  @@id([pinCode, state, district])
+  @@index([state])
+  @@map("postal_codes")
 }

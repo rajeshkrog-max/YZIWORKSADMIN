@@ -8,7 +8,7 @@ import ApplicantCard from '../components/marketplace/ApplicantCard'
 import EmployerPicker from '../components/marketplace/EmployerPicker'
 import JobStatusBar from '../components/marketplace/JobStatusBar'
 import JobHistory from '../components/marketplace/JobHistory'
-import CityPicker from '../components/marketplace/CityPicker'
+import LocationPicker from '../components/marketplace/LocationPicker'
 import { jdFileUrl } from '../services/hrJobsService'
 import { createHrJob, getHrJob, listApplicants, listTags, updateHrJob } from '../services/hrJobsService'
 import { errorMessage } from '../services/marketplaceApi'
@@ -36,7 +36,10 @@ const EMPTY = {
   responsibilities: '',
   qualifications: '',
   engagementTypeTagId: '',
+  pinCode: '',
+  state: '',
   cityTagId: '',
+  cityLabel: '',
   skillTagIds: [],
   workMode: 'on_site',
   payMin: '',
@@ -68,7 +71,10 @@ function fromIntake(intake) {
     responsibilities: d.responsibilities ?? '',
     qualifications: d.qualifications ?? '',
     engagementTypeTagId: m.typeTagId ?? '',
+    pinCode: d.pinCode ?? '',
+    state: m.cityState ?? '',
     cityTagId: m.cityTagId ?? '',
+    cityLabel: m.cityLabel ?? '',
     skillTagIds: m.skillTagIds ?? [],
     workMode: d.workMode ?? 'on_site',
     payMin: rupees(d.payMinPaise),
@@ -96,7 +102,10 @@ function fromJob(j) {
     responsibilities: j.responsibilities ?? '',
     qualifications: j.qualifications ?? '',
     engagementTypeTagId: j.engagementTypeTagId ?? '',
+    pinCode: j.pinCode ?? '',
+    state: j.city?.state ?? '',
     cityTagId: j.cityTagId ?? '',
+    cityLabel: j.city?.label ?? '',
     skillTagIds: (j.skills ?? []).map((s) => s.id),
     workMode: j.workMode,
     payMin: j.payMinPaise != null ? String(j.payMinPaise / 100) : '',
@@ -130,6 +139,7 @@ function toBody(f) {
     qualifications: f.qualifications,
     engagementTypeTagId: f.engagementTypeTagId,
     cityTagId: f.cityTagId || null,
+    pinCode: f.pinCode || null,
     skillTagIds: f.skillTagIds,
     workMode: f.workMode,
     payMinPaise: paise(f.payMin),
@@ -157,6 +167,7 @@ const FIELD_NAMES = {
   work_mode: 'Work mode',
   engagement_type_tag_id: 'Engagement type',
   city_tag_id: 'City (needed unless the job is remote)',
+  pin_code: 'PIN code (6 digits)',
   pay_unit: 'Pay unit',
   apply_by: 'Apply by',
   start_date: 'Start date',
@@ -167,7 +178,7 @@ const FIELD_NAMES = {
 }
 
 // Server field codes → this page's keys, so a refused save shows under its field (spec 0020).
-const CODE_TO_KEY = { title: 'title', company_name: 'companyName', description: 'description', responsibilities: 'responsibilities', qualifications: 'qualifications', workHours: 'workHours', perks: 'perks', payMinPaise: 'payMin', payMaxPaise: 'payMax', openings: 'openings', experienceMinYears: 'experienceMinYears', durationValue: 'durationValue', start_date: 'startDate', apply_by: 'applyBy' }
+const CODE_TO_KEY = { title: 'title', company_name: 'companyName', description: 'description', responsibilities: 'responsibilities', qualifications: 'qualifications', workHours: 'workHours', perks: 'perks', payMinPaise: 'payMin', payMaxPaise: 'payMax', openings: 'openings', experienceMinYears: 'experienceMinYears', durationValue: 'durationValue', start_date: 'startDate', apply_by: 'applyBy', pin_code: 'pinCode' }
 const NUMBER_KEYS = new Set(['payMin', 'payMax', 'openings', 'experienceMinYears', 'durationValue'])
 
 function saveError(r) {
@@ -367,9 +378,9 @@ export function Editor({ jobRef, intake = null }) {
         ...(employer.mode === 'existing' ? { employerId: employer.id } : { employer: { name: employer.name, contactName: employer.contactName, contactPhone: employer.contactPhone, website: employer.website } }),
       }
     }
-    // Spec 0010 AC-1, AC-2: a typed city and new skills go with every save, not only intake.
+    // Spec 0011 AC-3: cities come from the official list; only new skills are sent.
     const allNewSkills = [...new Set([...newSkills, ...typedSkills])]
-    body = { ...body, cityTagId: form.cityTagId || null, newCities: !form.cityTagId && newCity.trim() ? [newCity.trim()] : [], newSkills: allNewSkills }
+    body = { ...body, cityTagId: form.cityTagId || null, newSkills: allNewSkills }
     const r = isNew ? await createHrJob(body) : await updateHrJob(jobRef, { ...body, version: job.version })
     setBusy(false)
     if (!r.ok) {
@@ -460,18 +471,21 @@ export function Editor({ jobRef, intake = null }) {
                   {WORK_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="City" hint="Type to search. Not needed for remote jobs. A city not in the list is added when you save." htmlFor="f-city">
-                <CityPicker
-                  id="f-city"
-                  cities={tags.city}
-                  value={{ cityTagId: form.cityTagId, newCity }}
-                  onChange={({ cityTagId, newCity: typed }) => {
+              <div className="sm:col-span-2">
+                <LocationPicker
+                  idPrefix="f-loc"
+                  optional={form.workMode === 'remote'}
+                  pinHint={form.workMode === 'remote' ? 'Not needed for remote jobs.' : 'Fills the State and suggests a town.'}
+                  invalidPin={Boolean(fv.errors?.pinCode)}
+                  errorPin={fv.errors?.pinCode || ''}
+                  value={{ pinCode: form.pinCode, state: form.state, cityTagId: form.cityTagId, cityLabel: form.cityLabel }}
+                  onChange={({ pinCode, state, cityTagId, cityLabel }) => {
                     setSaved('')
-                    setForm((f) => ({ ...f, cityTagId }))
-                    setNewCity(typed)
+                    setForm((f) => ({ ...f, pinCode, state, cityTagId, cityLabel }))
+                    if (cityTagId) setNewCity('')
                   }}
                 />
-              </Field>
+              </div>
               <Field label="Openings" htmlFor="f-openings"><input id="f-openings" className={`${INPUT} ${badClass(fv, 'openings')}`} inputMode="numeric" value={form.openings} onChange={set('openings')} onBlur={check('openings')} {...fv.props('openings')} /><FieldError fv={fv} name="openings" /></Field>
             </div>
           </Section>

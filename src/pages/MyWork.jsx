@@ -5,6 +5,7 @@ import AvailabilityCard from '../components/marketplace/AvailabilityCard'
 import AssessmentCard from '../components/marketplace/AssessmentCard'
 import EngagementsCard from '../components/marketplace/EngagementsCard'
 import SavedJobsCard from '../components/marketplace/SavedJobsCard'
+import ShareButton from '../components/marketplace/ShareButton'
 import { BTN_GHOST, BTN_PRIMARY, CARD, Badge, CompanyAvatar, EmptyState, Notice, PageHeader, Skeleton, Spinner } from '../components/marketplace/ui'
 import Icon from '../components/marketplace/icons'
 import { formatDate, formatPay, jobPath, workModeLabel } from '../components/marketplace/format'
@@ -94,21 +95,33 @@ function Matches() {
       )}
       {data?.state === 'ok' && data.items.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">
-          {data.items.map((job) => (
-            <li key={job.ref}>
-              <Link to={jobPath(job)} className={`${CARD} group block h-full p-5 transition hover:-translate-y-0.5 hover:border-yzi-orange/40`}>
-                <div className="flex items-start gap-3">
-                  <CompanyAvatar name={job.company} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs text-fg/55">{job.company}</p>
-                    <h3 className="font-semibold leading-snug">{job.title}</h3>
+          {data.items.map((job) => {
+            const url = jobPath(job)
+            const visibleCompany = job.company && job.company !== '********' ? job.company : ''
+            const title = `${job.title}${visibleCompany ? ` at ${visibleCompany}` : ''} — YZI Works`
+            return (
+              <li key={job.ref} className="relative has-[[aria-expanded='true']]:z-30">
+                <div className={`${CARD} group relative h-full p-5 transition hover:-translate-y-0.5 hover:border-yzi-orange/40 has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-yzi-orange/60`}>
+                  <div className="flex items-start gap-3">
+                    <CompanyAvatar name={job.company} size="sm" />
+                    <Link
+                      to={url}
+                      data-card-link=""
+                      className="min-w-0 flex-1 rounded-md focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                    >
+                      <p className="truncate text-xs text-fg/55">{job.company}</p>
+                      <h3 className="font-semibold leading-snug transition-colors duration-200 group-hover:text-yzi-orange">{job.title}</h3>
+                    </Link>
+                    <div className="relative z-10 -mr-1 -mt-1">
+                      <ShareButton url={url} title={title} text={`Check out this opportunity: ${title}`} jobTitle={job.title} />
+                    </div>
                   </div>
+                  <p className="mt-3 text-xs font-medium text-accent-orange-fg">{job.matchReason}</p>
+                  <p className="mt-2 text-sm text-fg/60">{[formatPay(job.pay), [job.city, workModeLabel(job.workMode)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')}</p>
                 </div>
-                <p className="mt-3 text-xs font-medium text-accent-orange-fg">{job.matchReason}</p>
-                <p className="mt-2 text-sm text-fg/60">{[formatPay(job.pay), [job.city, workModeLabel(job.workMode)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')}</p>
-              </Link>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
