@@ -7,6 +7,7 @@ import { INTERVIEW_LENGTH_LABEL } from '../../../config/seraRounds'
 import { VERIFY_PENDING, createOrder, verifyPayment } from '../../../services/seraPaymentService'
 import { isMockMode } from '../../../services/seraAuthService'
 import { loadRazorpayScript, openRazorpayCheckout } from '../../../utils/razorpay'
+import { getMetaCookies, trackMetaPurchase } from '../../../utils/metaPixel'
 import { takeMockPayOutcome } from '../../../services/seraMockCall'
 
 const FAILED = "Payment didn't go through. You haven't been charged — try again."
@@ -28,6 +29,7 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState(null)
   const lockRef = useRef(false) // one order per click, even on a fast double-click
+  const orderRef = useRef(null) // actual server order { orderId, amountPaise, currency } for the Purchase event
 
   const release = (message = null) => {
     lockRef.current = false
@@ -38,7 +40,18 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
   const confirm = async ({ orderId, paymentId, signature }) => {
     setStatus('verifying')
     const result = await verifyPayment({ orderId, paymentId, signature, sessionId: session?.sessionId })
-    if (result.ok) onPaymentSuccess({ orderId, paymentId: result.paymentId })
+    if (result.ok) {
+      if (!(import.meta.env.DEV && isMockMode())) {
+        const order = orderRef.current?.orderId === orderId ? orderRef.current : null
+        trackMetaPurchase({
+          valuePaise: order?.amountPaise ?? SERA_VISITOR_PLAN.pricePaise,
+          currency: order?.currency ?? SERA_VISITOR_PLAN.currency,
+          orderId,
+          contentName: session?.practice ? 'Sera AI Interview (Practice)' : 'Sera AI Interview',
+        })
+      }
+      onPaymentSuccess({ orderId, paymentId: result.paymentId })
+    }
     // Razorpay already took the money here: never tell them they weren't charged.
     else release(result.error === 'Payment signature mismatch' ? FAILED : VERIFY_PENDING)
   }
@@ -49,7 +62,7 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
     setError(null)
     setStatus('opening')
 
-    const order = await createOrder({ sessionId: session?.sessionId })
+    const order = await createOrder({ sessionId: session?.sessionId, meta: getMetaCookies() })
     if (!order.ok) {
       release(order.error || FAILED)
       return
@@ -60,6 +73,7 @@ function SeraPay({ session, fileName, onPaymentSuccess, onChangeResume }) {
       onPaymentSuccess({ orderId: order.orderId, paymentId: order.paymentId })
       return
     }
+    orderRef.current = { orderId: order.orderId, amountPaise: order.amountPaise, currency: order.currency }
 
     // DEV ONLY — mock pass-through: a short "Processing…", then straight into
     // the interview. Failure / closed are armed from the DEV panel instead.

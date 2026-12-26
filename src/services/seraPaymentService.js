@@ -34,7 +34,7 @@ export const VERIFY_PENDING =
 // → { ok: true, orderId, amountPaise, currency, keyId }
 //   | { ok: true, alreadyPaid: true, orderId, paymentId } — this email has a verified, unused payment
 //   | { ok: false, error }
-export async function createOrder({ sessionId }) {
+export async function createOrder({ sessionId, meta }) {
   if (import.meta.env.DEV && isMockMode()) {
     await wait(400)
     return {
@@ -46,7 +46,7 @@ export async function createOrder({ sessionId }) {
     }
   }
 
-  const data = await postJson('/api/sera/payment/create-order', { sessionId })
+  const data = await postJson('/api/sera/payment/create-order', { sessionId, ...(meta ? { meta } : {}) })
   if (!data || typeof data.ok !== 'boolean') return { ok: false, error: FRIENDLY_ERROR }
   return data
 }

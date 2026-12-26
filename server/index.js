@@ -105,6 +105,7 @@ import {
   pickPaidPayment,
   unusedPayment,
 } from '../netlify/lib/seraPayment/index.js'
+import { sanitizeMetaCookies, sendMetaPurchaseEvent } from '../netlify/lib/seraPayment/metaCapi.js'
 import { createShutdown, installProcessHandlers } from './shutdown.js'
 import { MAX_REPORT_ATTEMPTS, canClaimReport, createRecovery } from './recovery.js'
 import { roundsFor } from '../src/config/seraRounds.js'
@@ -295,6 +296,26 @@ const publicLogin = (session) => ({
 })
 
 const isRazorpayConfigured = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+
+// Sends a server-side Meta Conversions API Purchase event at most once per order (deduplicated
+// against the browser pixel via event_id === orderId). Non-blocking; never fails payment flows.
+function triggerMetaPurchaseCapi(orderId) {
+  if (!process.env.META_CAPI_ACCESS_TOKEN?.trim() || !orderId) return
+  void (async () => {
+    const claim = await store.updateOrder(orderId, (o) => {
+      if (!o || o.status !== 'verified' || o.metaCapiSentAt) return { update: null, claimed: false }
+      return { update: { metaCapiSentAt: new Date().toISOString() }, claimed: true }
+    })
+    if (!claim.claimed) return
+    const result = await sendMetaPurchaseEvent({ order: claim.order })
+    if (result.ok) {
+      console.log(`[Meta CAPI] Purchase sent for order ${String(orderId).slice(0, 64)}`)
+    } else if (!result.skipped) {
+      console.warn(`[Meta CAPI] Purchase failed for order ${String(orderId).slice(0, 64)}: ${result.error}`)
+      await store.updateOrder(orderId, () => ({ update: { metaCapiSentAt: null } }))
+    }
+  })().catch((err) => console.warn('[Meta CAPI] unexpected error:', err?.name || 'error'))
+}
 
 // A verified, unused payment for this email, after asking Razorpay about orders that were paid but never
 // verified by the browser. Never throws: a Razorpay outage only means nothing new is found.
@@ -1275,6 +1296,10 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         return sendJson(res, 502, { ok: false, error: "Couldn't initiate payment. You haven't been charged — please try again." })
       }
 
+      const meta = sanitizeMetaCookies(body.meta)
+      const ip = clientIp(req.headers, req.socket.remoteAddress)
+      const userAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 512) : null
+
       await store.saveOrder(orderData.id, {
         email,
         phone: session.phone,
@@ -1283,6 +1308,9 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         amountPaise: 24900,
         currency: 'INR',
         status: 'created',
+        ...(meta ? { meta } : {}),
+        ...(ip ? { clientIp: ip } : {}),
+        ...(userAgent ? { clientUserAgent: userAgent } : {}),
         ...(session.practice ? { practiceJobId: session.practice.jobId } : {}), // a practice payment only ever counts for its own job
       })
       await mutateSession(session.sessionId, (s) => {
@@ -1332,6 +1360,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         })
       }
 
+      triggerMetaPurchaseCapi(orderId)
       return sendJson(res, 200, { ok: true, paymentId: order.paymentId ?? paymentId })
     }
 
@@ -1354,6 +1383,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
           : applyPaymentEvent(null, body)
       // Event, order and outcome only: never the payer's email, phone, card or UPI id.
       console.log(`[Payment] webhook ${String(body?.event).slice(0, 40)} order ${String(orderId).slice(0, 64)}: ${outcome}`)
+      if (outcome === 'verified' || outcome === 'already_verified') triggerMetaPurchaseCapi(orderId)
       return sendJson(res, 200, { ok: true })
     }
 
@@ -1663,6 +1693,7 @@ ${RESUME_PROFILE_INSTRUCTIONS}
         },
         razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
         razorpayWebhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
+        metaCapi: Boolean(process.env.META_CAPI_ACCESS_TOKEN),
         login: { googleClientId: Boolean(process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID), msg91Verification: Boolean(process.env.MSG91_AUTH_KEY) },
         demoCode: Boolean(process.env.SERA_DEMO_CODE),
         forms: formsStatus(),
